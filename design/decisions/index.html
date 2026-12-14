@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Borrowed Bodies · decision tree</title>
+<style>
+  :root {
+    --bg: #f5f3ee;
+    --panel: #fbfaf7;
+    --card: #ffffff;
+    --ink: #22211e;
+    --muted: #6d6a63;
+    --rule: #dcd8ce;
+    --link: #b9b4a8;
+    --built: #2e7d5b;
+    --decided: #2a62b0;
+    --proposed: #7b52ab;
+    --open: #c26a00;
+    --parked: #8b8983;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1a18;
+      --panel: #232220;
+      --card: #2a2926;
+      --ink: #ece9e2;
+      --muted: #a39f96;
+      --rule: #3b3935;
+      --link: #5a574f;
+      --built: #5fbf93;
+      --decided: #74a7ee;
+      --proposed: #b592e0;
+      --open: #f0a23c;
+      --parked: #99968f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column;
+    background: var(--bg); color: var(--ink);
+    font: 14px/1.45 var(--font);
+  }
+  .s-built { --c: var(--built); }
+  .s-decided { --c: var(--decided); }
+  .s-proposed { --c: var(--proposed); }
+  .s-open { --c: var(--open); }
+  .s-parked { --c: var(--parked); }
+  .s-lasts { --c: var(--ink); }
+
+  header {
+    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 28px;
+    padding: 14px 20px 12px; border-bottom: 1px solid var(--rule);
+  }
+  header .title { flex: 1 1 320px; min-width: 0; }
+  h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: 0.01em; }
+  #reading { margin: 3px 0 0; color: var(--muted); max-width: 68ch; }
+  #note { margin: 7px 0 0; padding-left: 8px; border-left: 3px solid var(--open); max-width: 68ch; font-size: 12.5px; }
+  #hint { flex: 1 0 100%; margin: 0; color: var(--muted); font-size: 12.5px; }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .tools .group { display: inline-flex; gap: 6px; margin-left: 10px; }
+  button { font: inherit; color: inherit; }
+  .chip, .plain {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px;
+    border: 1.5px solid var(--rule); background: var(--card);
+    font-size: 12.5px; cursor: pointer; white-space: nowrap;
+  }
+  .chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+  .chip b { font-weight: 600; }
+  .chip span { color: var(--muted); }
+  .chip.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 16%, var(--card)); }
+  .chip:hover, .plain:hover { border-color: var(--muted); }
+  .chip:focus-visible, .plain:focus-visible, .card:focus-visible, .fold:focus-visible {
+    outline: 2px solid var(--ink); outline-offset: 2px;
+  }
+
+  #problems {
+    display: none; margin: 0; padding: 8px 20px;
+    background: #b3261e; color: #fff; font-size: 13px;
+  }
+  #problems.show { display: block; }
+
+  main { flex: 1; min-height: 0; display: flex; }
+  #canvas { flex: 1; min-width: 0; overflow: auto; }
+  #stage { position: relative; }
+  #links { position: absolute; left: 0; top: 0; pointer-events: none; }
+  #links path { fill: none; stroke: var(--link); stroke-width: 1.5; }
+  #links.fresh { animation: fade 0.3s ease; }
+  @keyframes fade { from { opacity: 0; } 60% { opacity: 0; } to { opacity: 1; } }
+
+  .node {
+    position: absolute; width: 168px; height: 48px;
+    transition: left 0.18s ease, top 0.18s ease, opacity 0.18s ease;
+  }
+  .card {
+    all: unset; box-sizing: border-box; cursor: pointer;
+    width: 100%; height: 100%; display: flex; align-items: center;
+    padding: 0 15px 0 14px;
+    border: 1.5px solid var(--c); border-radius: 7px;
+    background: color-mix(in srgb, var(--c) 12%, var(--card));
+    box-shadow: inset 5px 0 0 var(--c);
+    font: 600 12.5px/1.25 var(--font); color: var(--ink);
+  }
+  .is-choice .card { border-radius: 24px; padding-left: 18px; border-width: 2px; box-shadow: none; }
+  .s-proposed .card { border-style: dashed; }
+  .s-open .card { border-style: dotted; border-width: 2px; }
+  .s-parked .card { color: var(--muted); }
+  .label {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .node.sel .card { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+  .node.ghost .card { background: var(--card); box-shadow: none; border-color: var(--rule); color: var(--muted); font-weight: 500; }
+  .inf {
+    position: absolute; top: -7px; right: 22px;
+    padding: 0 5px; border-radius: 8px;
+    border: 1px solid var(--c); background: var(--card); color: var(--c);
+    font: 700 11px/13px var(--font); pointer-events: none;
+  }
+  .node.ghost .inf { display: none; }
+  .fold {
+    all: unset; box-sizing: border-box; cursor: pointer;
+    position: absolute; right: -14px; top: 13px;
+    min-width: 28px; height: 22px; padding: 0 5px;
+    border-radius: 11px; border: 1.5px solid var(--muted);
+    background: var(--card); color: var(--ink);
+    font: 600 11px/19px var(--font); text-align: center;
+  }
+  .fold:hover { border-color: var(--ink); }
+  .fold[hidden] { display: none; }
+  .dots {
+    position: absolute; left: 187px; top: 21px;
+    display: flex; gap: 3px; pointer-events: none;
+  }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+
+  main { flex-direction: column; }
+  aside {
+    flex: 0 0 auto; max-height: 44%; overflow: auto;
+    padding: 14px 20px 6px; border-top: 1px solid var(--rule);
+    background: var(--panel);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; align-content: start;
+  }
+  aside .wide { grid-column: 1 / -1; }
+  aside .small:first-child { margin-top: 0; }
+  @media (min-width: 1100px) {
+    main { flex-direction: row; }
+    aside { flex: 0 0 330px; max-height: none; border-top: 0; border-left: 1px solid var(--rule); display: block; padding-top: 18px; }
+  }
+  aside[hidden] { display: none; }
+  .close {
+    all: unset; cursor: pointer; position: sticky; top: 0; float: right; margin: -4px -8px 0 8px;
+    width: 26px; height: 26px; border-radius: 13px; text-align: center;
+    font: 18px/26px var(--font); color: var(--muted);
+  }
+  .close:hover { color: var(--ink); background: var(--rule); }
+  .close:focus-visible { outline: 2px solid var(--ink); }
+  aside h2 { margin: 2px 0 8px; font-size: 18px; line-height: 1.25; font-weight: 650; }
+  aside p { margin: 0 0 12px; }
+  .crumbs { color: var(--muted); font-size: 12px; }
+  .tag {
+    display: inline-block; padding: 1px 9px; border-radius: 999px;
+    border: 1.5px solid var(--c); color: var(--ink);
+    background: color-mix(in srgb, var(--c) 16%, var(--card));
+    font-size: 12px; font-weight: 600;
+  }
+  .wait { color: var(--muted); font-size: 13px; margin-left: 6px; }
+  .line { font-size: 15px; }
+  .small { font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 16px 0 4px; }
+  blockquote {
+    margin: 0 0 10px; padding: 2px 0 2px 12px;
+    border-left: 3px solid var(--rule); font-style: italic;
+  }
+  .source, .ident { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+  .ident code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .key { list-style: none; margin: 0 0 14px; padding: 0; }
+  .key li { display: flex; gap: 9px; align-items: baseline; margin-bottom: 6px; font-size: 13px; }
+  .key .sw { flex: 0 0 34px; height: 14px; border: 1.5px solid var(--c); border-radius: 3px; background: color-mix(in srgb, var(--c) 12%, var(--card)); box-shadow: inset 4px 0 0 var(--c); transform: translateY(2px); }
+  .key .sw.s-proposed { border-style: dashed; }
+  .key .sw.s-open { border-style: dotted; }
+  .key .sw.round { border-radius: 8px; --c: var(--muted); box-shadow: none; }
+  .key .sw.mark { border: 0; background: none; box-shadow: none; font-weight: 700; text-align: center; transform: none; --c: var(--ink); }
+  .key b { font-weight: 600; }
+  .key span { color: var(--muted); }
+
+  @media (max-width: 560px) {
+    aside { display: block; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="title">
+    <h1 id="title">Borrowed Bodies · decision tree</h1>
+    <p id="reading"></p>
+    <p id="note" hidden></p>
+  </div>
+  <div class="tools" id="tools"></div>
+  <p id="hint">Click a box to read it. A rounded box is a choice. ∞ means it lasts past the run.</p>
+</header>
+<p id="problems" role="alert"></p>
+<main>
+  <div id="canvas"><div id="stage"><svg id="links" aria-hidden="true"></svg></div></div>
+  <aside id="detail" aria-live="polite" hidden></aside>
+</main>
+
+<script>
+(async function () {
+  const STATUS = [
+    { id: 'built',    label: 'Built',    means: 'in the playable today' },
+    { id: 'decided',  label: 'Decided',  means: 'Andy said yes, or try it' },
+    { id: 'proposed', label: 'Proposed', means: 'a paper’s pick, not answered' },
+    { id: 'open',     label: 'Open',     means: 'waiting on Andy or a session' },
+    { id: 'parked',   label: 'Parked',   means: 'set aside for now' }
+  ];
+  const W = 168, H = 48, GX = 38, GY = 10, PAD = 16;
+
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const problems = [];
+  const showProblems = () => {
+    const p = $('#problems');
+    p.textContent = problems.join('  ·  ');
+    p.classList.toggle('show', problems.length > 0);
+  };
+
+  let data;
+  const inline = document.getElementById('tree-data');   // a one-file copy carries its tree inside it
+  try {
+    if (inline) data = JSON.parse(inline.textContent);
+    else {
+      const r = await fetch('tree.json?t=' + Date.now());
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      data = await r.json();
+    }
+  } catch (e) {
+    // Opened as a plain file, the page cannot fetch tree.json: offer to pick it by hand.
+    data = await new Promise((done) => {
+      const panel = $('#detail'), box = el('div', 'wide');
+      panel.hidden = false; panel.append(box);
+      box.append(el('p', 'small', 'The tree was not read'));
+      box.append(el('p', null, 'This page reads tree.json. Start the canvas preview and open http://localhost:8072, or choose tree.json here.'));
+      const pick = el('input'); pick.type = 'file'; pick.accept = '.json,application/json'; pick.id = 'pick';
+      pick.addEventListener('change', async () => {
+        try { const d = JSON.parse(await pick.files[0].text()); panel.replaceChildren(); panel.hidden = true; done(d); }
+        catch (err) { problems.length = 0; problems.push('That file is not valid JSON: ' + err.message); showProblems(); }
+      });
+      box.append(pick);
+    });
+    problems.length = 0; showProblems();
+  }
+
+  // ---- read the tree -------------------------------------------------
+  const byId = {}, kids = {};
+  let root = null;
+  const known = new Set(STATUS.map((s) => s.id));
+  for (const n of data.nodes || []) {
+    if (!n.id) { problems.push('An entry has no id'); continue; }
+    if (byId[n.id]) { problems.push('Two entries share the id "' + n.id + '"'); continue; }
+    if (!known.has(n.status)) problems.push('"' + n.id + '" has an unknown status: ' + n.status);
+    byId[n.id] = n; kids[n.id] = [];
+  }
+  for (const n of Object.values(byId)) {
+    if (n.parent == null) {
+      if (root) problems.push('"' + n.id + '" has no parent, but "' + root.id + '" is already the top');
+      else root = n;
+    } else if (!byId[n.parent]) {
+      problems.push('"' + n.id + '" hangs from "' + n.parent + '", which is not in the file');
+    } else kids[n.parent].push(n);
+  }
+  showProblems();
+  if (!root) return;
+
+  const ancestors = (n) => { const a = []; let p = byId[n.parent]; while (p && a.length < 50) { a.push(p); p = byId[p.parent]; } return a; };
+  const below = (n, out = []) => { for (const k of kids[n.id]) { out.push(k); below(k, out); } return out; };
+  const all = [root, ...below(root)];
+  const defaults = () => new Set(all.filter((n) => n === root || n.open).map((n) => n.id));
+
+  let open = defaults();
+  let selected = null;
+  let filter = null;           // null, a status id, or 'lasts'
+  let pos = {};
+  const els = {};
+
+  const hits = (n) => (filter === 'lasts' ? !!n.lasts : n.status === filter);
+  let keep = null;
+  const setKeep = () => {
+    if (!filter) { keep = null; return; }
+    keep = new Set();
+    for (const n of all) if (hits(n)) { keep.add(n.id); ancestors(n).forEach((a) => keep.add(a.id)); }
+    keep.add(root.id);
+  };
+  const shown = (n) => (keep ? kids[n.id].filter((k) => keep.has(k.id)) : open.has(n.id) ? kids[n.id] : []);
+
+  // ---- header --------------------------------------------------------
+  document.title = data.title || document.title;
+  $('#title').textContent = data.title || 'Decision tree';
+  $('#reading').textContent = data.reading || '';
+  $('#note').textContent = data.note || '';
+  $('#note').hidden = !data.note;
+  const tools = $('#tools');
+  const chips = {};
+  const chip = (id, label, count) => {
+    const b = el('button', 'chip s-' + id);
+    b.type = 'button';
+    b.append(el('i'), el('b', null, label), el('span', null, String(count)));
+    b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => { filter = filter === id ? null : id; setKeep(); render(); $('#canvas').scrollTo({ left: 0, top: 0 }); });
+    chips[id] = b; tools.append(b);
+  };
+  for (const s of STATUS) chip(s.id, s.label, all.filter((n) => n.status === s.id).length);
+  chip('lasts', '∞ Lasts', all.filter((n) => n.lasts).length);
+  chips.lasts.querySelector('i').remove();
+  const group = el('span', 'group'); tools.append(group);
+  const plain = (label, fn) => { const b = el('button', 'plain', label); b.type = 'button'; b.addEventListener('click', fn); group.append(b); };
+  plain('Open all', () => { filter = null; setKeep(); open = new Set(all.map((n) => n.id)); render(); });
+  plain('Key', () => { if (selected == null && !$('#detail').hidden) { $('#detail').hidden = true; return; } select(null); detail(true); });
+  plain('Fold', () => { filter = null; setKeep(); open = defaults(); render(); $('#canvas').scrollTo({ left: 0, top: 0 }); });
+
+  // ---- drawing -------------------------------------------------------
+  const stage = $('#stage'), svg = $('#links'), canvas = $('#canvas');
+
+  function makeNode(n) {
+    const box = el('div', 'node s-' + n.status + (n.kind === 'choice' ? ' is-choice' : ''));
+    const card = el('button', 'card'); card.type = 'button';
+    card.append(el('span', 'label', n.label));
+    card.addEventListener('click', () => select(n.id));
+    box.append(card);
+    if (n.lasts) { const m = el('span', 'inf', '∞'); m.title = 'Leaves something for later bodies'; box.append(m); }
+    if (kids[n.id].length) {
+      const f = el('button', 'fold'); f.type = 'button';
+      f.addEventListener('click', () => toggle(n.id));
+      box.append(f, el('span', 'dots'));
+    }
+    return box;
+  }
+
+  function render() {
+    const old = pos; pos = {};
+    const vis = []; let row = 0, deep = 0;
+    (function place(n, depth) {
+      const ks = shown(n);
+      let y;
+      if (!ks.length) y = row++ * (H + GY);
+      else { ks.forEach((k) => place(k, depth + 1)); y = (pos[ks[0].id].y + pos[ks[ks.length - 1].id].y) / 2; }
+      pos[n.id] = { x: depth * (W + GX), y };
+      deep = Math.max(deep, depth); vis.push(n);
+    })(root, 0);
+
+    const width = (deep + 1) * (W + GX) + PAD * 2 + 30, height = row * (H + GY) - GY + PAD * 2;
+    stage.style.width = width + 'px'; stage.style.height = height + 'px';
+    svg.setAttribute('width', width); svg.setAttribute('height', height);
+    svg.innerHTML = vis.filter((n) => n.parent != null).map((n) => {
+      const p = pos[n.parent], c = pos[n.id];
+      const x1 = PAD + p.x + W + 14, y1 = PAD + p.y + H / 2, x2 = PAD + c.x, y2 = PAD + c.y + H / 2, mx = (x1 + x2) / 2;
+      return '<path d="M' + x1 + ' ' + y1 + ' C' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' + x2 + ' ' + y2 + '"/>';
+    }).join('');
+    svg.classList.remove('fresh'); void svg.getBoundingClientRect(); svg.classList.add('fresh');
+
+    const seen = new Set();
+    for (const n of vis) {
+      seen.add(n.id);
+      let e = els[n.id];
+      if (!e) {
+        e = els[n.id] = makeNode(n);
+        const from = (n.parent != null && old[n.parent]) || pos[n.id];
+        e.style.left = PAD + from.x + 'px'; e.style.top = PAD + from.y + 'px'; e.style.opacity = 0;
+        stage.append(e);
+      }
+      e.classList.toggle('sel', n.id === selected);
+      e.classList.toggle('ghost', !!keep && !hits(n));
+      const f = e.querySelector('.fold');
+      if (f) {
+        const isOpen = open.has(n.id);
+        f.hidden = !!keep;
+        f.textContent = isOpen ? '–' : '+' + kids[n.id].length;
+        f.setAttribute('aria-expanded', String(isOpen));
+        f.setAttribute('aria-label', (isOpen ? 'Fold ' : 'Open ') + n.label);
+        const d = e.querySelector('.dots');
+        d.replaceChildren();
+        if (!isOpen && !keep) {
+          const inside = new Set(below(n).map((k) => k.status));
+          for (const s of STATUS) if (inside.has(s.id)) d.append(el('i', 's-' + s.id));
+        }
+      }
+    }
+    for (const id of Object.keys(els)) if (!seen.has(id)) { els[id].remove(); delete els[id]; }
+    void stage.offsetWidth;
+    for (const n of vis) {
+      const e = els[n.id];
+      e.style.left = PAD + pos[n.id].x + 'px'; e.style.top = PAD + pos[n.id].y + 'px'; e.style.opacity = 1;
+    }
+    for (const id of Object.keys(chips)) {
+      chips[id].classList.toggle('on', filter === id);
+      chips[id].setAttribute('aria-pressed', String(filter === id));
+    }
+  }
+
+  function reveal(ids) {
+    const ps = ids.map((id) => pos[id]).filter(Boolean);
+    if (!ps.length) return;
+    const x0 = Math.min(...ps.map((p) => p.x)), x1 = Math.max(...ps.map((p) => p.x)) + W + PAD * 2 + 30;
+    const y0 = Math.min(...ps.map((p) => p.y)), y1 = Math.max(...ps.map((p) => p.y)) + H + PAD * 2;
+    let left = canvas.scrollLeft, top = canvas.scrollTop;
+    if (x1 > left + canvas.clientWidth) left = x1 - canvas.clientWidth;
+    if (x0 < left) left = x0;
+    if (y1 > top + canvas.clientHeight) top = y1 - canvas.clientHeight;
+    if (y0 < top) top = y0;
+    canvas.scrollTo({ left, top, behavior: 'smooth' });
+  }
+
+  function toggle(id) {
+    if (open.has(id)) open.delete(id); else open.add(id);
+    render();
+    if (open.has(id)) reveal([id, ...kids[id].map((k) => k.id)]);
+  }
+
+  function select(id, quiet) {
+    selected = id;
+    if (!quiet) { try { history.replaceState(null, '', '#' + (id || '')); } catch (e) { /* a page opened as a plain file has no address to update */ } }
+    if (id && !keep && kids[id].length) open.add(id);
+    render();
+    detail();
+    if (id) reveal([id, ...shown(byId[id]).map((k) => k.id)]);
+  }
+
+  // ---- the side panel --------------------------------------------------
+  function detail(key) {
+    const box = $('#detail');
+    box.replaceChildren();
+    const n = byId[selected];
+    box.hidden = !n && !key;
+    if (box.hidden) return;
+    const top = el('div', 'wide'), a = el('div'), b = el('div');
+    const x = el('button', 'close', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close');
+    x.addEventListener('click', () => select(null));
+    top.append(x);
+    box.append(top);
+    if (!n) {
+      top.append(el('p', 'small', 'How to read it'));
+      a.append(el('p', null, 'Click a box to read it. The round button on its edge opens its branch, and the dots beside it show what is folded inside. Click a colour at the top to see only that status.'));
+      const ul = el('ul', 'key');
+      for (const s of STATUS) {
+        const li = el('li');
+        li.append(el('i', 'sw s-' + s.id), el('b', null, s.label), el('span', null, s.means));
+        ul.append(li);
+      }
+      const r = el('li'); r.append(el('i', 'sw round'), el('b', null, 'Rounded'), el('span', null, 'a choice the player makes')); ul.append(r);
+      const m = el('li'); m.append(el('i', 'sw mark', '∞'), el('b', null, 'Lasts'), el('span', null, 'leaves something for later bodies')); ul.append(m);
+      b.append(ul);
+      a.append(el('p', 'source', all.length + ' boxes. Updated ' + (data.updated || '') + '. To add one, see README.md in design-canvas.'));
+      box.append(a, b);
+      return;
+    }
+    const path = ancestors(n).reverse().map((k) => k.label).join(' › ');
+    if (path) top.append(el('p', 'crumbs', path));
+    top.append(el('h2', null, n.label));
+    const st = STATUS.find((s) => s.id === n.status);
+    const p = el('p');
+    p.append(el('span', 'tag s-' + n.status, st ? st.label : n.status));
+    p.append(el('span', 'wait', n.waiting ? 'waiting on ' + n.waiting : (st ? st.means : '')));
+    a.append(p);
+    a.append(el('p', 'line', n.line || ''));
+    if (n.kind === 'choice') a.append(el('p', 'source', 'A choice the player makes.'));
+    if (n.lasts) { a.append(el('p', 'small', '∞ What lasts')); a.append(el('p', null, n.lasts)); }
+    if (n.andy) {
+      b.append(el('p', 'small', 'Andy’s words'));
+      for (const q of [].concat(n.andy)) b.append(el('blockquote', null, '“' + q + '”'));
+    }
+    b.append(el('p', 'small', 'From'));
+    b.append(el('p', 'source', n.source || 'No source given.'));
+    const idp = el('p', 'ident'); idp.append('In tree.json: ', el('code', null, n.id)); b.append(idp);
+    box.append(a, b);
+  }
+
+  function fromHash() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (byId[id]) {
+      filter = null; setKeep();
+      ancestors(byId[id]).forEach((a) => open.add(a.id));
+      select(id, true);
+    } else { select(null, true); }
+  }
+  window.addEventListener('hashchange', fromHash);
+  canvas.addEventListener('click', (e) => { if (e.target === canvas || e.target === stage) select(null); });
+  fromHash();
+})();
+</script>
+</body>
+</html>

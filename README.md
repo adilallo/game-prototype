@@ -1,0 +1,28 @@
+# Borrowed Bodies
+
+A browser game about building a body, wearing it out and meeting it again on the road. Each stop gives you a chance to prepare for a three-turn test. Bring a full key to the last test and pass it to get out.
+
+## Play locally
+
+Use Python 3.9+ and Node.js 22 with npm. The game is plain HTML, CSS and JavaScript. There are no packages to install or assets to build.
+
+```sh
+npm start
+```
+
+Open [the game](http://127.0.0.1:8079/). Choose **What you know** for the rules you've encountered. You can [practice a big test](http://127.0.0.1:8079/?try=stress) separately or [review the log](http://127.0.0.1:8079/log.html). Press Ctrl+C in the terminal to stop the server.
+
+**Resuming a pt050 save?** Browser storage belongs to the exact address and browser profile. If you played at `http://127.0.0.1:8078/`, stop the old preview, run `npm run start:resume` here and return to [that address](http://127.0.0.1:8078/) in the same browser. Port 8079 has separate progress. There is no automatic transfer between addresses.
+
+## Work on the game
+
+| Location | Contents |
+| --- | --- |
+| [game](game/) | The playable, practice mode and local log. Serve just this folder. |
+| [tests](tests/) | Fixed scenarios for the engine, interface, saves and log. Run `npm test`. |
+| [Playtest guide](docs/playtesting.md) | Test rules, interactions, practice and interpreting results. |
+| [Design tools](design/) | Decision tree and dialogue experiments. Run `npm run design` to explore them. |
+
+The starting point is the December 14, 2026 version of **pt050 · Six big tests**. The rules and content files match that build byte for byte at import. [Development notes](docs/development.md) cover the code, provenance and testing boundaries.
+
+Keep one working copy of the game in `game/`. Use Git commits and branches for revisions.

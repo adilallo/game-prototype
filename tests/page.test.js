@@ -1,0 +1,241 @@
+// Render fixed states in an in-memory page and exercise the real click handlers.
+'use strict';
+const test = require('node:test');
+const D = require('../game/data.js');
+const E = require('../game/engine.js');
+const TRACKS = Object.keys(D.TRACKS);
+const NAMES = new RegExp(TRACKS.join('|'), 'i');
+const FAMS = E.FAMILY_IDS;
+// The System's own names for you are taken out before looking for a family's name: one of them holds one.
+const SYSTEM_WORDS = [].concat(...Object.keys(D.FAMILIES).map(f => [D.FAMILIES[f].name, D.FAMILIES[f].trait]));
+const FAMILY_WORD = new RegExp('\\b(' + FAMS.join('|') + ')\\b');
+const namesFamily = text => { const x = SYSTEM_WORDS.reduce((t, w) => t.split(w).join(' '), text); const m = x.match(FAMILY_WORD); return m ? x.slice(Math.max(0, m.index - 80), m.index + 40) : null; };
+const strip = html => html.replace(/<[^>]*>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ');
+const stageOf = html => { const m = html.match(/<section class="stage[^"]*">([\s\S]*?)<\/section>/); return m ? m[1] : ''; };
+
+// ---------- the stand-in page
+let store, app, listener;
+function load(search) {
+  app = {innerHTML: '', addEventListener: (type, fn) => { if (type === 'click') listener = fn; }};
+  global.window = global;
+  global.PLEB_DATA = D;
+  global.PLEB_ENGINE = E;
+  global.PLEB_LOG = require('../game/testlog.js');
+  global.document = {getElementById: id => (id === 'app' ? app : null)};
+  global.location = {search};
+  global.localStorage = {getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; }};
+  global.confirm = () => true;
+  delete require.cache[require.resolve('../game/ui.js')];
+  require('../game/ui.js');
+}
+// A click on the element whose opening tag matched.
+function click(attrs) {
+  const el = {dataset: attrs, closest: () => null};
+  const target = {closest: sel => {
+    if (sel === '[data-ui]') return attrs.ui !== undefined ? el : null;
+    if (sel === '[data-key]') return attrs.key !== undefined ? el : null;
+    if (sel === '[data-pick]') return attrs.pick !== undefined ? el : null;
+    return null;
+  }};
+  listener({target});
+}
+const unesc = v => v.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const has = re => re.test(app.innerHTML);
+const state = () => JSON.parse(store['plebtown-pt050-run']);
+
+let screens = 0, reloads = 0, named = 0, cards = 0, keys = 0, blind = 0, marksSeen = 0;
+const looks = {};
+const s0 = () => state();
+function look(showOn) {
+  screens += 1;
+  const html = app.innerHTML, text = html.replace(/<[^>]*>/g, ' ');
+  if (/undefined|NaN|\[object/.test(text)) throw Error(`the page prints a blank value: ${text.match(/.{0,60}(undefined|NaN|\[object).{0,40}/)[0]}`);
+  // A win: one blank screen. A line, a button, and nothing else.
+  if (s0().over && s0().over.win) {
+    if (!/^<div class="winscreen"><p>[^<]*<\/p><button class="btn primary" data-ui="newgame">[^<]*<\/button><\/div>$/.test(html)) throw Error('the win screen is not blank');
+    return;
+  }
+  if (showOn) { if (!/class="showline"/.test(html)) throw Error('?show=1 is on and its line is missing'); return; }
+  if (/class="showline"/.test(html)) throw Error('the test line shows without ?show=1');
+  const m = html.match(NAMES);
+  if (m) throw Error(`the page names a way: …${html.slice(Math.max(0, m.index - 80), m.index + 40)}…`);
+  const fam = namesFamily(html);
+  if (fam) throw Error(`the page names a family: …${fam}…`);
+  const open = /class="overlay"/.test(html);
+  if (/Not now|Parts counter|not on your file|Not on file|Take a part/i.test(html)) throw Error('the page shows something that was removed');
+  // The key: on every screen once a boon is held, and never before. One gap or one piece for each of its places, and no number.
+  {
+    const w = s0().way, boxes = html.match(/<div class="keybox">[\s\S]*?<\/div>/g) || [], holds = TRACKS.some(t => w.held[t]);
+    if (boxes.length !== (holds ? 1 : 0)) throw Error(holds ? 'a boon is held and the key is not on the page' : 'the key shows with no boon held');
+    if (holds) {
+      const all = (boxes[0].match(/<i class="piece[^"]*"/g) || []), gaps = all.filter(x => /gap/.test(x)).length;
+      if (all.length !== D.RULES.keySize || all.length - gaps !== w.key.length) throw Error('the key does not show one place for each piece, filled as the record has it');
+      if (/\d/.test(strip(boxes[0]))) throw Error('the key shows a number');
+      keys += 1;
+    }
+  }
+  // With Offload at its mark, the roll and the aim are not on the page until you have acted.
+  if (!s0().over && s0().phase === 'act' && !open) {
+    const sees = E.sees(s0()), shows = /[Mm]arket roll|Check aimed at|Check lands here|Check aimed here|will stop the check|will take the check|The check is aimed/.test((html.match(/<div class="turnbox">[\s\S]*?<\/div><\/div>/) || [''])[0] + (html.match(/class="flags">[\s\S]*?<\/div>/g) || []).join(''));
+    if (!sees && shows) throw Error('the roll or the aim is on the page before you have acted, with Offload at its mark');
+    if (sees && !/[Mm]arket roll/.test(html)) throw Error('the roll is not on the page');
+    if (!sees && /rolltoken/.test(html)) throw Error('the roll token is on the page before you have acted, with Offload at its mark');
+    // Where a hold would put the roll is drawn on that card and on Hold, and nowhere once the roll has landed.
+    const t0 = s0().test, aimed = t0.aim === null ? null : E.byUid(s0(), t0.aim), rests = (html.match(/rolltoken [a-z]+ rest/g) || []).length;
+    const open0 = t0.variant !== 'open' && sees && D.RULES.rollOnUsedPart && D.RULES.holdRollOnAim && t0.landed === null && !t0.played && aimed && aimed.shown && E.working(aimed);
+    if (open0 && rests !== 2) throw Error(`where a hold puts the roll is drawn ${rests} times, not on one card and on Hold`);
+    if (open0 && !new RegExp(`data-part="${aimed.uid}"[^>]*><span class="rolltoken [a-z]+ rest"`).test(html)) throw Error('the waiting roll is not on the part the check is aimed at');
+    if (!open0 && rests) throw Error('a waiting roll is drawn when no hold would place it');
+    if (sees && D.RULES.rollOnUsedPart && t0.landed !== null && E.byUid(s0(), t0.landed) && !new RegExp(`data-part="${t0.landed}"[^>]*><span class="rolltoken [a-z]+ set"`).test(html)) throw Error('the roll is not drawn on the part it landed on');
+    if (!sees) blind += 1;
+  }
+  // At a turning: take away every line said and every reply on offer. What is left may hold no number.
+  if (!s0().over && s0().phase === 'turning' && !open) {
+    let rest = strip(stageOf(html));
+    const words = s0().turning.lines.map(l => l.text).concat(E.legalActions(s0()).map(a => a.label)).sort((a, b) => b.length - a.length);
+    for (const w of words) rest = rest.split(w).join(' ');
+    if (/\d/.test(rest)) throw Error(`a turning shows a number that nobody said: ${rest.replace(/\s+/g, ' ').trim()}`);
+    if (s0().turning.stage === 'yes' && s0().way.held[s0().turning.way]) throw Error('a boon that is held is offered again');
+  }
+  // The sign screen: nothing of the road, the System or the log; no word before the pick; no sign that carries a boon.
+  if (!s0().over && s0().phase === 'sign' && !open) {
+    if (/class="path"|class="status"|id="log"/.test(html)) throw Error('the sign screen is not a screen of its own');
+    if (!/<section class="zone">/.test(html)) throw Error('the body is not in view at the sign screen');
+    if (!s0().sign.picked) {
+      if (!D.RULES.boonToldAtPick && strip(stageOf(html)).trim()) throw Error(`the sign screen has words before a sign is picked: ${strip(stageOf(html)).trim()}`);
+      const keys = (html.match(/data-key="sign:\d+"/g) || []).map(k => Number(k.match(/\d+/)[0]));
+      if (!keys.length) throw Error('the sign screen shows no sign');
+      for (const k of keys) if (s0().way.boons[FAMS[k]]) throw Error('the sign screen offers a sign that carries a boon');
+    }
+  }
+  const s = state();
+  // No challenge, and with RULES.nameAsks off no ask and no pay for one.
+  if (s.phase === 'challenge' || /class="[^"]*\b(try|challenge)\b/.test(html)) throw Error('a challenge screen');
+  if (!D.RULES.nameAsks && /label-box|It asks|what it asked/.test(html)) throw Error('the page shows an ask or its pay');
+  // The System's name for you: one box, on every screen, never empty. A name of your own is shown as dealt.
+  const boxes = html.match(/<div class="namebox[^"]*">[\s\S]*?<\/div>/g) || [];
+  if (boxes.length !== 1) throw Error(`the name box is on the page ${boxes.length} times`);
+  if (!strip(boxes[0]).replace('The System calls you', '').trim()) throw Error('the name box is empty');
+  if (!strip(boxes[0]).includes(s.name.standing)) throw Error('the name box does not end on the standing');
+  if (s.name.own) {
+    if (!strip(boxes[0]).includes(s.name.own.join(' '))) throw Error('a name of your own is dealt and the box does not show it');
+    if (/class="(gap|nw)"/.test(boxes[0])) throw Error('a mark shows on a name of your own');
+    named += 1;
+  } else for (const word of s.name.words) for (const x of word) if (!boxes[0].includes(D.PARTS[x.id].word.replace(/&/g, '&amp;'))) throw Error('a word is missing from the name box');
+  // A boon's look: on every card of its family, wherever a card shows, and on no other card.
+  const lookFor = fam => (s.way.boons[fam] ? TRACKS.indexOf(s.way.boons[fam]) : -1);
+  for (const m3 of html.matchAll(/<div class="(card[^"]*)" data-(part|card)="([^"]+)"/g)) {
+    const part = m3[2] === 'part' ? s.parts.find(p => String(p.uid) === m3[3]) : {id: m3[3]};
+    if (!part || !D.PARTS[part.id]) throw Error(`a card on the page is no part: ${m3[0]}`);
+    const want = lookFor(D.PARTS[part.id].family), got = (m3[1].match(/\blook-(\d)\b/g) || []).map(x => Number(x.slice(5)));
+    if (want < 0 && got.length) throw Error(`a part without a boon shows a look: ${D.PARTS[part.id].name}`);
+    if (want >= 0 && (got.length !== 1 || got[0] !== want)) throw Error(`a part with a boon shows ${got.length ? 'the wrong look' : 'no look'}: ${D.PARTS[part.id].name}`);
+    if (want >= 0) looks[want] = (looks[want] || 0) + 1;
+    cards += 1;
+  }
+  if (/class="card[^"]*look-\d[^"]*"(?! data-(part|card)=)/.test(html)) throw Error('a look shows on something that is not a part');
+  // The body is in view on every screen of a body that is alive: one card for each part you hold.
+  if (!s.over && !open) for (const p of s.parts) if (!html.includes(`data-part="${p.uid}"`)) throw Error(`a part you hold has no card: ${D.PARTS[p.id].name}`);
+  // An old body: nothing to press but the way on, no card of a part, and one mark for each boon that has looked into it.
+  if (!s.over && s.phase === 'body' && !open) {
+    const stage = stageOf(html), b = E.bodyHere(s);
+    for (const k of stage.match(/data-key="[^"]*"/g) || []) if (k !== 'data-key="walk"') throw Error(`an old body offers something else: ${k}`);
+    if (/data-card=/.test(stage)) throw Error('an old body shows a part');
+    if ((stage.match(/class="piece mark/g) || []).length !== b.seen.length) throw Error('an old body does not show one mark for each boon that has looked into it');
+    if (/look-\d/.test(stage)) throw Error('a mark on an old body looks like a card’s look');
+    if (!stage.includes(`run ${b.run}`)) throw Error('an old body does not say when it ended');
+    marksSeen += b.seen.length;
+  }
+  if (/class="stat label"/.test(html)) throw Error('a borrowed name or a scrambled file is on the page');
+  if (D.RULES.onePerBoon && s.phase !== 'sign') for (const f of FAMS) if (s.way.boons[f] && s.parts.filter(q => q.shown && D.PARTS[q.id].family === f).length > 1) throw Error('two parts of a boon’s sign are in view');
+  // The Dev count, where the Dev bar is open: one row a part, as the record has it.
+  if (/class="counts"/.test(html)) {
+    const rows = html.match(/<tr><td>[^<]*<\/td>(<td>\d+<\/td>){5}<\/tr>/g) || [];
+    if (rows.length !== Object.keys(D.PARTS).length) throw Error('the Dev count does not have one row for each part');
+    Object.keys(D.PARTS).forEach((id, i) => {
+      const c = s.way.count[id] || {}, want = ['offered', 'taken', 'shown', 'used', 'broke'].map(k => c[k] || 0).join(',');
+      if ((rows[i].match(/<td>(\d+)<\/td>/g) || []).map(x => x.replace(/\D/g, '')).join(',') !== want) throw Error(`the Dev count is wrong for ${id}`);
+    });
+  }
+  // A bond is drawn from both ends.
+  for (const p of s.parts) if (p.bind && !s.over && !html.includes(`data-part="${p.uid}" data-bond="${p.bind}"`)) throw Error('a bound part does not say what it is bound to');
+  // The System never waits for an answer. A test, its result and the end of a run are its screens.
+  const system = s.over || ['setup', 'act', 'result'].includes(s.phase);
+  if (system && !/class="overlay"/.test(html)) {
+    // The Dev bar is a test tool, not a System screen.
+    const m2 = html.replace(/<div class="devbar">[\s\S]*?<\/div>/, '').match(/<button[^>]*>\s*(yes|no)\b[^<]*/i) || html.match(/offer-box|the offer/i);
+    if (m2) throw Error(`a System screen asks for an answer: ${m2[0]}`);
+  }
+  if (!s.over && ['setup', 'act', 'result'].includes(s.phase) && /data-ui="inbox"/.test(html)) throw Error('the thread can be opened inside a test');
+  if (!D.RULES.inbox && /data-ui="inbox"/.test(html)) throw Error('the thread shows with the inbox off');
+}
+// Loading the page again with what the browser holds must bring back the same run and the same hidden record.
+function reload(showOn) {
+  const keep = ['run', 'way', 'kept', 'bodies'].map(k => store['plebtown-pt050-' + k]);
+  load(showOn ? '?show=1' : '');
+  const now = ['run', 'way', 'kept', 'bodies'].map(k => store['plebtown-pt050-' + k]);
+  if (JSON.stringify(keep) !== JSON.stringify(now)) throw Error('a reload changed the run, what was spoken, the boons, the bond, the name or the thread');
+  reloads += 1;
+}
+// Press the button for one engine action, the way the page offers it.
+function press(a) {
+  const key = a.key.replace(/"/g, '&quot;');
+  const group = E.legalActions(state()).filter(x => x.key === a.key);
+  const n = group.findIndex(x => JSON.stringify(x) === JSON.stringify(a));
+  if (!app.innerHTML.includes(`data-key="${key}"`)) throw Error(`no button on the page for ${a.key} (${a.label}) in phase ${state().phase}`);
+  if (a.pick) {
+    click({key: unesc(key)});
+    const target = a.target !== undefined ? a.target : a.uid;
+    if (!app.innerHTML.includes(`data-pick="${target}"`)) throw Error(`no part to pick for ${a.key}`);
+    click({pick: String(target)});
+    if (a.heal && a.heal.length > 1) { if (!app.innerHTML.includes(`data-pick="${a.heal[1]}"`)) throw Error('no second part to pick for the Bud'); click({pick: String(a.heal[1])}); }
+    return;
+  }
+  click({key: unesc(key), n: String(Math.max(0, n))});
+}
+
+test('each big test at every Depth, visible and blind', t => {
+  const assert = require('node:assert/strict');
+  const ids = Object.keys(D.BIG);
+  function show(s) {
+    store = {'plebtown-pt050-run': JSON.stringify(s)};
+    load(''); look(false);
+  }
+  for (const [i,id] of ids.entries()) for (const step of [1,3,5]) for (const offload of [0,2]) {
+    const s = E.newRun(7+i);
+    const d = Math.floor(step / 2);
+    s.schedule = ids.filter(k=>k!==id).slice(0,2);
+    s.schedule.splice(d,0,id);
+    s.step = step-1;
+    s.seen = s.schedule.slice(0,d+1).map(k=>'big:'+k);
+    s.bills.offload = offload; s.doses=['insulation'];
+    show(s);
+    assert(app.innerHTML.includes(D.BIG[id].cue));
+    for(const k of s.schedule.slice(d+1)) assert(!app.innerHTML.includes(D.BIG[k].name));
+    s.step = step;
+    E.apply(s,{type:'leave'});
+    show(s);
+    click({key:'begin'});look(false);reload(false);
+    const t=state().test;
+    assert.equal(t.variant,id);
+    if(offload) {
+      assert(!has(/class="checktoken/) || id==='pressure');
+      assert(!has(/class="rolltoken/));
+      // Changing the hidden outcome cannot change the rendered page.
+      const clone=state(); show(clone); const first=app.innerHTML;
+      Object.assign(clone.test,{aim:3,second:2,face:2,field:{1:-2,2:-2,3:1}});
+      if(id==='stress')clone.test.strength=3;
+      show(clone);assert.equal(app.innerHTML,first);
+      show({...clone,test:t});
+    }
+    click({key:'hold'});look(false);
+    assert(E.sees(state()));reload(false);
+    press(E.legalActions(state()).find(a=>a.type==='dose'));look(false);
+    if(state().test.turn===1)click({key:'end'});
+    look(false);
+    assert.equal(state().test.turn,2);
+    assert.equal(state().test.strength===1||id==='stress',true);
+    if(offload && id==='falling')assert(app.innerHTML.includes('Standing'));
+  }
+  t.diagnostic(screens + ' screens, ' + reloads + ' reloads');
+});

@@ -1,0 +1,1329 @@
+/* Plebtown · six big tests · rules engine.
+   No screen code: a plain state object goes in, the same kind of object comes out.
+   legalActions(state) lists every move open right now; apply(state, action) makes one.
+   A step is: an old body (if one of yours lies here), a stop, a test. Before the first small test of every body after the
+   first there is a turning: one conversation with the other voice, in which your four replies are the four ways.
+   Speaking one way often enough brings the offer of its boon. It is accepted, and the sign screen puts it on one family, for good.
+   With a boon, each old body gives one piece of the key. A full key and a passed last test is a win, and the game ends.
+   The System never waits for an answer: no action in a test is a yes or a no.
+   s.way carries from body to body, out of sight: what was spoken, what is on offer, the boons, the key, the count of how
+   each part was used. The screen must never print it, except s.way.inbox (the thread), the boons, the key, and the count
+   behind the Dev button.
+   s.fx is what the last move did that the screen may animate. It changes no rule. */
+(function (root) {
+  'use strict';
+  const D = (typeof module !== 'undefined' && module.exports) ? require('./data.js') : root.PLEB_DATA;
+  const R = D.RULES, PARTS = D.PARTS, FAMILIES = D.FAMILIES, DOSES = D.DOSES, STOPS = D.STOPS,
+    CHANGES = D.CHANGES, OPENS = D.OPENS, KEY = D.KEY, TRACKS = D.TRACKS, TALK = D.TALK, BOONS = D.BOONS, MASKNAME = D.MASKNAME;
+  const TRACK_IDS = Object.keys(TRACKS);
+  // The order the signs are drawn in. A sign is known to the screen by its place in this list, never by its family's name.
+  const FAMILY_IDS = Object.keys(D.SIGNS);
+  const BILL_NAMES = {debt: 'Debt', offload: 'Offload', load: 'Load'};
+  const BILLS = ['debt', 'offload', 'load'];
+  const STEPS = R.targets.length;
+  const targetOf = step => R.targets[step];
+
+  // ---------- helpers
+  const clone = o => JSON.parse(JSON.stringify(o));
+  // The generator's position is part of the state, so a copied state replays the same way.
+  function rnd(s) {
+    let t = (s.rng = (s.rng + 0x6D2B79F5) | 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  const pick = (s, list) => list[Math.floor(rnd(s) * list.length)];
+  const roll = s => 1 + Math.floor(rnd(s) * 6);
+  function shuffle(s, list) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd(s) * (i + 1)); const x = a[i]; a[i] = a[j]; a[j] = x; }
+    return a;
+  }
+  const def = p => PARTS[p.id];
+  const working = p => p.cond > 0;
+  // isShown: it has a place in the body, so it counts, it acts, the System sees it and a check can be aimed at it.
+  // A carried part is none of those, whatever boon it has.
+  const isShown = p => p.shown;
+  const inPlay = isShown;
+  const boonKind = p => (p.boon ? BOONS[p.boon].kind : null);
+  // A part that does things twice: each thing of its own runs twice for one use and one charge.
+  const times = p => (boonKind(p) === 'twice' ? 2 : 1);
+  // Whatever a part does goes through here, and its charge never does.
+  function again(s, p, fn) {
+    for (let i = 0; i < times(p); i++) fn();
+    if (times(p) > 1) s.fx.push({kind: 'twice', uid: p.uid});
+  }
+  // A part no check can land on is off the System's file, so it cannot be certified.
+  const certifiable = p => !(R.ghostNoCertify && boonKind(p) === 'unseen');
+  const has = (p, id) => p.changes.includes(id);
+  const byUid = (s, uid) => s.parts.find(p => p.uid === uid);
+  const shownCount = s => s.parts.filter(p => p.shown).length;
+  // One shown part for each boon: a sign that carries a boon has one place in a body. A second part of that sign is
+  // carried, and can only take its sign-mate's place. A sign with no boon has no limit. leaving: a part about to go out of view.
+  const signFull = (s, fam, leaving) => R.onePerBoon && Boolean(s.way.boons[fam]) &&
+    s.parts.some(p => p.shown && p !== leaving && PARTS[p.id].family === fam);
+  // How far this body can grow. It rises over the playthrough, by body number. Nothing on the page explains it.
+  const MAX_SLOTS = R.slots[R.slots.length - 1];
+  const ceiling = s => (R.ceilingByBody ? R.ceilingByBody[Math.min(s.run, R.ceilingByBody.length) - 1] : MAX_SLOTS);
+  const slotsAt = (s, step) => Math.min(R.slots[Math.min(Math.floor(step / 2), R.slots.length - 1)], ceiling(s));
+  const slotsOf = s => slotsAt(s, s.step);
+  // Which parts exist yet: six of the 18 arrive later in the playthrough.
+  const arrived = (s, id) => !PARTS[id].late || !R.thirdPartsFromBody || s.run >= R.thirdPartsFromBody;
+  // The count behind the Dev button: how each kind of part fared over the whole playthrough.
+  const tally = (s, id, what) => { const c = s.way.count[id] = s.way.count[id] || {offered: 0, taken: 0, shown: 0, used: 0, broke: 0}; c[what] += 1; };
+  const isBig = s => s.step % 2 === 1;
+  const say = (s, text, kind) => { s.log.push({text, kind: kind || 'info'}); };
+  // What this run has met. The screen keeps these between runs as "What you know".
+  const see = (s, key) => { if (!s.seen.includes(key)) s.seen.push(key); };
+  const passive = (s, type) => s.parts.find(q => inPlay(q) && def(q).passive && def(q).passive.type === type && working(q));
+  // A part that steps in by itself does so once a test: twice, if it does things twice, the repeat waiting for the next such thing.
+  const defender = (s, type) => s.parts.find(q => inPlay(q) && def(q).trigger && def(q).trigger.type === type && working(q) && q.fired < times(q));
+  function fire(s, q) {
+    q.fired += 1;
+    if (q.fired >= times(q)) q.spent = true;
+    if (q.fired > 1) s.fx.push({kind: 'twice', uid: q.uid});
+    tally(s, q.id, 'used');
+    evidence(s, q);
+  }
+  function costText(c) {
+    const out = [];
+    for (const b of BILLS) if (c[b]) out.push(`+${c[b]} ${BILL_NAMES[b]}`);
+    if (c.credit) out.push(`${c.credit} Credit`);
+    if (c.cond) out.push(`${c.cond} Condition`);
+    return out.join(' · ');
+  }
+
+  // ---------- what has appeared yet (data.js OPENS)
+  const isOpen = (s, key) => s.all || !OPENS[key] || s.step + 1 >= OPENS[key].step;
+  // Once Offload is at the mark you act before you see the roll and the aim. Both are shown once you have acted.
+  const sees = s => R.showFirst && !(s && s.test && s.test.blind && !s.test.played);
+
+  // ---------- bills, body, value
+  // When a missed test ends the run, a body with too few working parts just misses: no separate rule.
+  const MIN_WORKING = R.missEnds ? 0 : R.minWorking;
+  const billLimit = s => { const vault = passive(s, 'carry'); return R.billMax + (vault ? times(vault) : 0); };
+  // A run that ends leaves its body where it fell. Later runs can come across it.
+  function leaveBody(s, why) {
+    // seen: the ways whose boon has looked into it. Each takes one piece of the key from it, once.
+    s.bodies.push({id: `r${s.run}-${s.seed}`, run: s.run, step: s.step, name: nameText(s), why, read: false, seen: []});
+    while (s.bodies.length > R.bodiesMax) s.bodies.shift();
+  }
+  // A run ends three ways: a fall, a harvest (the last test passed with a short key: you are brought round), or a win
+  // (the last test passed with a full key: the game ends).
+  function end(s, kind, why) {
+    if (s.over) return;
+    s.over = {kind, win: kind === 'win', why, step: s.step};
+    say(s, (kind === 'fall' ? 'The run ends. ' : '') + why, kind === 'fall' ? 'bad' : 'good');
+    s.way.ended += 1;
+    refreshName(s);
+    if (kind === 'fall' || (kind === 'harvest' && R.passLeavesBody)) leaveBody(s, why);
+    if (kind === 'harvest') see(s, 'harvest');
+    post(s, kind);
+  }
+  function checkEnd(s) {
+    if (s.over) return;
+    for (const k of BILLS) if (s.bills[k] >= billLimit(s)) return end(s, 'fall', `${BILL_NAMES[k]} reached its limit.`);
+    if (s.parts.filter(working).length < MIN_WORKING) return end(s, 'fall', `Fewer than ${R.minWorking} of your parts still work.`);
+  }
+  function refuser(s) {
+    const v = s.test && s.test.turn > 0 && s.phase === 'act' ? defender(s, 'refuse') : null;
+    return v && (!R.valveChosen || v.armed) ? v : null;
+  }
+  // A refusal is a price the part pays by itself, so nothing steps in and it can break the part.
+  function refuse(s, valve, what) {
+    fire(s, valve);
+    say(s, `${def(valve).name} refuses ${what}.`, 'good');
+    const wear = def(valve).trigger.wear || 0;
+    if (!wear || valve.cond <= 0) return;
+    valve.cond = Math.max(0, valve.cond - wear);
+    say(s, `${def(valve).name} loses ${wear} Condition.${valve.cond === 0 ? ' It is broken.' : ''}`, 'hurt');
+    if (valve.cond === 0) tally(s, valve.id, 'broke');
+  }
+  function addBill(s, name, n, why) {
+    if (n <= 0) return;
+    const valve = refuser(s);
+    if (valve) return refuse(s, valve, `+${n} ${BILL_NAMES[name]}${why ? ' (' + why + ')' : ''}`);
+    s.bills[name] += n;
+    see(s, 'bill:' + name);
+    if (s.test && s.test.turn > 0 && !s.test.result) s.test.billed = true;
+    say(s, `+${n} ${BILL_NAMES[name]}${why ? ' (' + why + ')' : ''}: now ${s.bills[name]} of ${billLimit(s)}.`, 'bill');
+    checkEnd(s);
+  }
+  // raw: outside a test, where nothing can step in.
+  function damage(s, p, n, why, raw) {
+    const plate = raw ? null : defender(s, 'restore');
+    if (plate) { fire(s, plate); say(s, `${def(p).name} would lose ${n} Condition${why ? ' (' + why + ')' : ''}. ${def(plate).name} prevents it.`, 'good'); return; }
+    if (p.cond <= 0) return;
+    const took = Math.min(n, p.cond);
+    p.cond -= took;
+    say(s, `${def(p).name} loses ${took} Condition${why ? ' (' + why + ')' : ''}.${p.cond === 0 ? ' It is broken.' : ''}`, 'hurt');
+    if (p.cond === 0) tally(s, p.id, 'broke');
+  }
+  function heal(s, p, n) { const before = p.cond; p.cond = Math.min(p.max, p.cond + n); return p.cond - before; }
+  function healMostDamaged(s, n) {
+    let done = 0;
+    for (let i = 0; i < n; i++) {
+      let worst = null;
+      for (const p of s.parts) if (p.cond < p.max && (!worst || p.max - p.cond > worst.max - worst.cond)) worst = p;
+      if (!worst) break;
+      done += heal(s, worst, 1);
+    }
+    return done;
+  }
+  // What is printed on the card, as it is read: doubled (or more) by the boon of kind 'worth'.
+  const printed = p => def(p).value * (boonKind(p) === 'worth' ? BOONS[p.boon].times : 1);
+  // What a part is worth before anything it earns in a test.
+  function standing(p) {
+    let v = printed(p) + p.bonus + (R.grow ? (p.lv || 0) * R.grow.gain : 0);
+    if (has(p, 'certified')) v += CHANGES.certified.gain;
+    return v;
+  }
+  // The bond (the boon of kind 'bind'): two parts, for the rest of the body. A bound part at 0 still counts while the
+  // other works in view. Both at 0: neither counts. A part at 0 does nothing either way.
+  const mate = (s, p) => (p.bind ? byUid(s, p.bind) : null);
+  function counts(s, p) {
+    if (!p.shown) return false;
+    if (working(p)) return true;
+    const q = mate(s, p);
+    return Boolean(q && !p.lapsed && q.shown && working(q));
+  }
+  const partValue = (s, p) => (counts(s, p) ? Math.max(0, standing(p) + p.temp) : 0);
+  const quote = s => s.parts.reduce((n, p) => n + partValue(s, p), 0);
+  // The System only learns from parts it can see doing something.
+  const evidence = (s, p) => {
+    if (!isShown(p)) return;
+    learn(s, p);
+    const f = def(p).family;
+    s.evidence[f] = (s.evidence[f] || 0) + 1;
+  };
+  function gain(s, p, n, why) {
+    if (!inPlay(p)) return;
+    p.temp += n;
+    say(s, `${def(p).name} +${n} value${why ? ' (' + why + ')' : ''}.`, 'gain');
+  }
+  function lose(s, p, n, why) {
+    const plate = defender(s, 'restore');
+    if (plate) { fire(s, plate); say(s, `${def(p).name} would lose ${n} value${why ? ' (' + why + ')' : ''}. ${def(plate).name} prevents it.`, 'good'); return; }
+    p.temp -= n;
+    say(s, `${def(p).name} −${n} value${why ? ' (' + why + ')' : ''}.`, 'hurt');
+  }
+
+  // ---------- parts
+  function addPart(s, id, opts) {
+    const d = PARTS[id];
+    // A new part goes into the body only while there is an open place and its sign, if it carries a boon, has none in view. Otherwise it is carried.
+    const p = {uid: s.nextUid++, id, cond: d.cond, max: d.cond, bonus: 0, temp: 0, shown: shownCount(s) < slotsOf(s) && !signFull(s, d.family), spent: false, played: false,
+      echo: 0, once: false, frees: 0, fired: 0, primed: false, armed: false, changes: [], bind: null, lapsed: false, boon: null};
+    Object.assign(p, opts || {});
+    p.lv = levelOf(s.kept[id]);
+    // A boon is on the family, so every part that wears the sign has it, in every body.
+    p.boon = s.way.boons[d.family] || null;
+    s.parts.push(p);
+    tally(s, id, 'taken');
+    meet(s, d.family);
+    if (!p.shown) see(s, 'carry');
+    if (R.certifiedKept && s.kept[id] && s.kept[id].changes.includes('certified') && !has(p, 'certified') && certifiable(p)) p.changes.push('certified');
+    return p;
+  }
+  // s.kept: {partId: {changes, uses}}, a record by kind of part that lasts across bodies. It holds 'certified' only when
+  // RULES.certifiedKept is on, and the count of uses only when the RULES.grow trial is on. Both are off.
+  const levelOf = k => (R.grow && k ? R.grow.at.filter(n => (k.uses || 0) >= n).length : 0);
+  function learn(s, p) {
+    if (!R.grow || p.learned || s.over || !['setup', 'act'].includes(s.phase)) return;
+    p.learned = true;
+    const k = keptRec(s, p.id), was = levelOf(k);
+    k.uses = (k.uses || 0) + 1;
+    const lv = levelOf(k);
+    if (lv === was) return;
+    for (const q of s.parts) if (q.id === p.id) q.lv = lv;
+    see(s, 'level');
+    say(s, `${def(p).name} grows: level ${lv + 1}.`, 'good');
+  }
+  const keptRec = (s, id) => (s.kept[id] = s.kept[id] || {changes: []});
+  const keptChanges = (s, id) => (R.certifiedKept && s.kept[id] ? s.kept[id].changes.slice() : []);
+  const canSwap = () => R.swap;
+  const room = s => s.parts.length < slotsOf(s) + R.carryMax;
+  // Whether this kind of part can be taken now. One that its sign keeps out of view needs a carried place of its own.
+  // A heap never shows one that cannot.
+  function canTake(s, id) {
+    if (!room(s)) return false;
+    const comesOut = shownCount(s) < slotsOf(s) && !signFull(s, PARTS[id].family);
+    return comesOut || s.parts.length - shownCount(s) < R.carryMax;
+  }
+  const notOwned = s => { const owned = s.parts.map(p => p.id); return Object.keys(PARTS).filter(x => !owned.includes(x)); };
+  function certify(s, p) {
+    p.changes.push('certified');
+    if (R.certifiedKept) {
+      const k = keptRec(s, p.id);
+      if (!k.changes.includes('certified')) k.changes.push('certified');
+      for (const q of s.parts) if (q !== p && q.id === p.id && !has(q, 'certified') && certifiable(q)) q.changes.push('certified');
+    }
+    see(s, 'change:certified');
+  }
+  function removePart(s, p) {
+    // P: a bound part that is destroyed is simply gone. The other is unbound, and may bind again.
+    const q = mate(s, p);
+    if (q) { q.bind = null; q.lapsed = false; }
+    s.parts.splice(s.parts.indexOf(p), 1);
+    if (s.test && s.test.aim === p.uid) s.test.aim = null;
+    if (s.test && s.test.second === p.uid) s.test.second = null;
+  }
+
+  // ---------- the hidden record: what was spoken, what is on offer, the boons. It all carries from body to body.
+  const zero = () => { const o = {}; for (const t of TRACK_IDS) o[t] = 0; return o; };
+  // spoken: times you have spoken each way, ever. side: lines of that way's side heard so far.
+  // ready: its boon has been offered and the body was given up before the yes. held: you said yes to it, for good.
+  // recent: the ways in the order last spoken, latest first. lastSaid: the one last line on a held way has been said. boons: {family: way}, for good. met: families met on a card.
+  // story: parts of the story told. mail: what has happened since the last turning. inbox: the thread. ended: bodies that have ended.
+  // key: the pieces of the key, each the way whose boon took it. count: {partId: {offered, taken, shown, used, broke}}.
+  function newWay(w) {
+    const x = Object.assign({spoken: {}, side: {}, ready: {}, held: {}, lastSaid: {}, boons: {}, met: [], story: 0, mail: [], inbox: [], ended: 0, recent: [], key: [], count: {}}, clone(w || {}));
+    for (const k of ['spoken', 'side']) x[k] = Object.assign(zero(), x[k]);
+    return x;
+  }
+  function post(s, cause) { s.way.mail.push(cause); }
+  const meet = (s, fam) => { if (!s.way.met.includes(fam)) s.way.met.push(fam); };
+  // For testing: a record that starts part-way along, e.g. {spoken: {mask: 2}, boons: {ghost: 'Exit'}, pieces: 4}. A family may be given by its place in the list of signs.
+  function wayWith(way, given) {
+    const w = newWay(way), g = given || {};
+    for (const t of TRACK_IDS) {
+      if (g.spoken && g.spoken[t] !== undefined) w.spoken[t] = Math.max(0, Math.floor(Number(g.spoken[t])) || 0);
+      const x = g.boons ? g.boons[t] : undefined, fam = FAMILY_IDS.includes(x) ? x : FAMILY_IDS[Number(x)];
+      if (x === undefined || x === '' || !fam || w.boons[fam] || w.held[t]) continue;
+      w.boons[fam] = t;
+      w.held[t] = true;
+      if (!w.met.includes(fam)) w.met.push(fam);
+    }
+    // pieces: the key starts with that many, taken as the first held boon's.
+    const first = TRACK_IDS.find(t => w.held[t]);
+    if (first) while (w.key.length < Math.min(R.keySize, Math.floor(Number(g.pieces)) || 0)) w.key.push(first);
+    // The other voice is silent through the first body. Starting part-way along means that body is behind you.
+    w.ended = Math.max(w.ended, 1);
+    return w;
+  }
+
+  // ---------- a turning: one conversation with the other voice. News, then this body's part of the story, then your reply:
+  // four of them, one for each way, in the same order every time, with no label. The voice goes on along that way's side.
+  // Where it stands: before the first small test of every body after the first. s.silent: this is the first body, which has none.
+  const turningAt = (s, step) => step === 0 && !s.silent;
+  // Everything said at a turning goes on the screen and into the thread. Nothing of the System's is ever passed here.
+  function voice(s, text, you) {
+    s.turning.lines.push({text, you: Boolean(you)});
+    if (R.inbox) s.way.inbox.push({text, you: Boolean(you), run: s.run});
+  }
+  const opening = g => (g.part === null ? TALK.standing : TALK.story[g.part]);
+  function startTurning(s) {
+    const w = s.way;
+    s.stop = null;
+    const g = s.turning = {stage: 'reply', lines: [], way: null, part: null, side: null};
+    s.phase = 'turning';
+    say(s, `${TALK.place}.`, 'move');
+    const news = w.mail.map(c => TALK.news[c]);
+    w.mail = [];
+    news.filter((x, i) => x && news.indexOf(x) === i).forEach(x => voice(s, x));
+    if (w.story < TALK.story.length) { g.part = w.story; w.story += 1; }
+    voice(s, opening(g).voice);
+  }
+  const talks = w => TRACK_IDS.reduce((n, t) => n + w.spoken[t], 0);
+  const everOffered = w => TRACK_IDS.some(t => w.ready[t] || w.held[t]);
+  // The way spoken most. On a tie, the one spoken latest among those tied.
+  function mostSpoken(w) {
+    const top = Math.max(...TRACK_IDS.map(t => w.spoken[t]));
+    return (w.recent || []).concat(TRACK_IDS).find(t => w.spoken[t] === top);
+  }
+  function turningActions(s) {
+    const g = s.turning, out = [];
+    // i is a place in a list. Nothing in a reply's button tells which way it is.
+    const talk = (type, i, label) => out.push({type, i, key: `${type}:${i}`, at: 'talk', label});
+    if (g.stage === 'reply') TRACK_IDS.forEach((t, i) => talk('t-reply', i, opening(g).replies[t]));
+    if (g.stage === 'further') TALK.sides[g.way][g.side].further.forEach((f, i) => talk('t-further', i, f.you));
+    // An offer cannot be turned down: the two replies are both a yes.
+    if (g.stage === 'yes') TALK.offer[g.way].yes.forEach((y, i) => talk('t-yes', i, y));
+    if (g.stage === 'end') out.push({type: 't-go', key: 't-go', at: 'flow', label: 'Go on'});
+    return out;
+  }
+  function applyTurning(s, a) {
+    const g = s.turning, w = s.way;
+    if (a.type === 't-reply') {
+      const t = g.way = TRACK_IDS[a.i];
+      voice(s, opening(g).replies[t], true);
+      w.spoken[t] += 1;
+      w.recent = [t].concat((w.recent || []).filter(x => x !== t));
+      // Held: the way is still one of the four. One last line on it, then a plain one.
+      if (w.held[t]) { voice(s, w.lastSaid[t] ? TALK.held[t].plain : TALK.held[t].last); w.lastSaid[t] = true; g.stage = 'end'; return; }
+      // Its boon is offered once the way has been spoken often enough.
+      // The floor: by R.offerFloorTalks talks with no boon ever offered, the way spoken most is offered instead. That
+      // offer is an offer like any other, so it can only come once.
+      let offer = w.ready[t] || w.spoken[t] >= R.speaksToOffer ? t : null;
+      if (!offer && R.offerFloorTalks > 0 && !everOffered(w) && talks(w) >= R.offerFloorTalks) offer = mostSpoken(w);
+      if (offer) {
+        voice(s, w.ready[offer] ? TALK.offer[offer].again : TALK.offer[offer].voice);
+        w.ready[offer] = true;
+        g.way = offer;
+        g.stage = 'yes';
+        return;
+      }
+      const lines = TALK.sides[t];
+      g.side = Math.min(w.side[t], lines.length - 1);
+      w.side[t] += 1;
+      voice(s, lines[g.side].voice);
+      g.stage = R.furtherReplies ? 'further' : 'end';
+      return;
+    }
+    if (a.type === 't-further') { const f = TALK.sides[g.way][g.side].further[a.i]; voice(s, f.you, true); voice(s, f.voice); g.stage = 'end'; return; }
+    // Either yes accepts the boon at once. Which one was said changes nothing.
+    if (a.type === 't-yes') { voice(s, TALK.offer[g.way].yes[a.i], true); return accept(s, g.way); }
+    if (a.type === 't-go') { s.turning = null; return goOn(s, g.back); }
+  }
+  // The boon is yours from the yes, whatever becomes of this body. The sign screen follows.
+  function accept(s, t) {
+    const back = s.turning.back;
+    s.way.held[t] = true;
+    s.way.ready[t] = false;
+    s.turning = null;
+    s.fx.push({kind: 'accept'});
+    startSign(s, t);
+    s.sign.back = back;
+  }
+  // After the talk: the small test ahead, played as normal. back: the talk was brought on early by offerNow, and the
+  // body goes on from where it stood, with no second talk.
+  function goOn(s, back) {
+    if (!back) return startTest(s);
+    s.silent = true;
+    s.phase = back;
+  }
+  // For testing only: the voice offers a way's boon at the first stop of a body, without the talk. i: the way's place in the list.
+  function offerNow(s, i) {
+    const t = TRACK_IDS[i];
+    if (!t || s.over || !['stop', 'body'].includes(s.phase) || s.step !== 0 || s.test || s.way.held[t]) return false;
+    s.turning = {stage: 'yes', lines: [], way: t, part: null, side: null, back: s.phase};
+    s.phase = 'turning';
+    voice(s, s.way.ready[t] ? TALK.offer[t].again : TALK.offer[t].voice);
+    s.way.ready[t] = true;
+    return true;
+  }
+
+  // ---------- the sign screen: it opens the moment a boon is accepted. One sign is picked, and the boon is on its family for good.
+  function signsOpen(s) {
+    const free = FAMILY_IDS.filter(f => !s.way.boons[f]), met = free.filter(f => s.way.met.includes(f));
+    // If every sign you have met already carries a boon, the rest are shown.
+    return R.signsOffered === 'met' && met.length ? met : free;
+  }
+  // A boon accepted whose sign was never picked: the body was given up at the sign screen. The yes is final, so it is owed.
+  const owed = s => TRACK_IDS.find(t => s.way.held[t] && !Object.keys(s.way.boons).some(f => s.way.boons[f] === t));
+  // waking: an owed sign, picked on waking in the next body.
+  function startSign(s, t, waking) {
+    s.sign = {track: t, signs: signsOpen(s), picked: null, waking: Boolean(waking), back: null};
+    s.phase = 'sign';
+    say(s, 'A sign.', 'move');
+  }
+  function signActions(s) {
+    const g = s.sign;
+    if (g.picked) return [{type: 'sign-go', key: 'sign-go', at: 'flow', label: 'Go on'}];
+    return g.signs.map(f => ({type: 'sign-pick', i: FAMILY_IDS.indexOf(f), key: 'sign:' + FAMILY_IDS.indexOf(f), at: 'sign', label: ''}));
+  }
+  function applySign(s, a) {
+    const g = s.sign;
+    if (a.type === 'sign-pick') {
+      const f = FAMILY_IDS[a.i];
+      s.way.boons[f] = g.track;
+      g.picked = f;
+      for (const p of s.parts) if (def(p).family === f) {
+        p.boon = g.track;
+        // P: a part certified earlier in this body loses that the moment no check can land on it.
+        if (!certifiable(p)) p.changes = p.changes.filter(c => c !== 'certified');
+      }
+      // The sign now has one place in the body: of its parts in view, the first stays and the rest are carried.
+      if (R.onePerBoon) s.parts.filter(p => p.shown && def(p).family === f).slice(1).forEach(p => { p.shown = false; see(s, 'carry'); say(s, `You carry ${def(p).name}.`, 'info'); });
+      // With every carried place taken, a carried part that can come out takes the place left open.
+      while (s.parts.length - shownCount(s) > R.carryMax) {
+        const c = s.parts.find(p => !p.shown && !signFull(s, def(p).family));
+        if (!c) break;
+        c.shown = true;
+        say(s, `You bring out ${def(c).name}.`, 'info');
+      }
+      s.fx.push({kind: 'look', i: a.i});
+      say(s, BOONS[g.track].text, 'change');
+      return;
+    }
+    s.sign = null;
+    if (g.waking) return owed(s) ? startSign(s, owed(s), true) : enterStep(s);
+    // The small test ahead is played as normal, for its normal pay.
+    goOn(s, g.back);
+  }
+
+  // ---------- a new run
+  // opts.bodies: the bodies earlier runs left. opts.runs: runs ended so far. opts.met: old bodies met so far.
+  // opts.all: everything open from the start. opts.kept: what is kept by kind of part (see addPart).
+  // opts.way: what was spoken, the boons and the thread, carried from body to body.
+  function newRun(seed, opts) {
+    const o = opts || {};
+    // Keep the shuffle off the deal's stream. The schedule belongs to this body alone.
+    const schedule = shuffle({rng: seed ^ 0x5054050}, Object.keys(D.BIG)).slice(0, STEPS / 2);
+    const s = {version: 50, schedule, seed, rng: seed | 0, run: (o.runs || 0) + 1, runsEnded: o.runs || 0, met: o.met || 0, all: Boolean(o.all),
+      credit: R.startCredit, bills: {debt: 0, offload: 0, load: 0}, parts: [], nextUid: 1, doses: [],
+      step: 0, phase: 'stop', meet: null, stop: null, route: null, test: null, name: null, maskName: null, labels: [],
+      turning: null, sign: null, fx: [],
+      evidence: {}, bodies: clone(o.bodies || []), kept: clone(o.kept || {}), way: newWay(o.way), metRun: [], seen: [], log: [], over: null};
+    s.silent = !s.all && s.way.ended < 1;
+    // A record written while certified was for good may still hold it. With the switch off it is dropped here.
+    if (!R.certifiedKept) for (const id of Object.keys(s.kept)) s.kept[id].changes = s.kept[id].changes.filter(c => c !== 'certified');
+    const ids = Object.keys(PARTS).filter(id => arrived(s, id)), of = role => ids.filter(id => PARTS[id].role === role);
+    const usable = id => Boolean(PARTS[id].work || (PARTS[id].act && PARTS[id].act.type !== 'inherit'));
+    // Waking deals at most one part of a sign that carries a boon.
+    const start = [];
+    const fits = id => !(R.onePerBoon && s.way.boons[PARTS[id].family] && start.some(x => PARTS[x].family === PARTS[id].family));
+    const from = (role, also) => { const all = of(role).filter(id => !also || also(id)), ok = all.filter(fits); return pick(s, ok.length ? ok : all); };
+    start.push(from('producer'));
+    start.push(from('defender'));
+    // With only one part to use, a three-part test plays itself: a defender that acts by itself comes with a support you can use.
+    start.push(from('support', usable(start[1]) ? null : usable));
+    const rest = shuffle(s, ids.filter(id => !start.includes(id)));
+    while (start.length < R.startParts && rest.length) { const id = rest.pop(); if (fits(id)) start.push(id); }
+    for (const id of start.slice(0, Math.max(1, R.startParts))) {
+      tally(s, id, 'offered');
+      addPart(s, id);
+      // P: a Vault you wake with comes with a dose too, dealt, since waking has no moment to choose.
+      if (PARTS[id].withDose && s.doses.length < R.doseMax) s.doses.push(pick(s, standardDoses()));
+    }
+    say(s, `Run ${s.run}. You come to with ${s.parts.length} parts and ${s.credit} Credit.`, 'depth');
+    if (owed(s)) startSign(s, owed(s), true); else enterStep(s);
+    refreshName(s);
+    return s;
+  }
+  // Each step opens on the road. If one of your bodies ended at this step, you may meet it before the stop: once to read
+  // it, and again whenever a boon you hold has not yet looked into it.
+  // An old body holds nothing by itself. Each boon sees one piece of the key in it, once: free, at once, with no choice.
+  const keyFull = s => s.way.key.length >= R.keySize;
+  function enterStep(s) {
+    s.stop = null;
+    s.test = null;
+    s.meet = null;
+    if (!isBig(s)) see(s, 'big:' + s.schedule[s.step / 2]);
+    say(s, `Step ${s.step + 1}.`, 'depth');
+    const held = TRACK_IDS.filter(t => s.way.held[t]);
+    const fresh = b => !keyFull(s) && held.some(t => !b.seen.includes(t));
+    const here = s.bodies.filter(b => b.step === s.step && !s.metRun.includes(b.id) && (!b.read || fresh(b)));
+    if (!here.length) return reachStop(s);
+    const b = pick(s, here.some(fresh) ? here.filter(fresh) : here);
+    s.metRun.push(b.id);
+    s.met += 1;
+    b.read = true;
+    const pieces = [];
+    for (const t of held) if (!b.seen.includes(t) && !keyFull(s)) { b.seen.push(t); s.way.key.push(t); pieces.push(TRACK_IDS.indexOf(t)); }
+    s.meet = {id: b.id, run: b.run, pieces};
+    s.phase = 'body';
+    see(s, 'body');
+    say(s, `One of your bodies lies here. It ended on run ${b.run}.`, 'move');
+    if (pieces.length) { s.fx.push({kind: 'piece', n: pieces.length}); say(s, pieces.map(() => KEY.piece).join(' '), 'good'); }
+  }
+  function reachStop(s) {
+    s.meet = null;
+    makeStop(s);
+  }
+  const bodyHere = s => (s.meet ? s.bodies.find(b => b.id === s.meet.id) || null : null);
+  function meetActions(s) {
+    return arrangeActions(s).concat({type: 'walk', key: 'walk', at: 'flow', label: 'Walk on'});
+  }
+  function applyMeet(s) { reachStop(s); }
+
+  // ---------- a stop: one thing is there. Use it, pay to look again, or move on.
+  const supplyUseful = (s, id) => (id === 'clinic' ? s.parts.some(p => p.cond < p.max)
+    : id === 'dispensary' ? s.doses.length < R.doseMax || s.bills.load > 0
+    : id === 'desk' ? s.bills.offload > 0 || (R.deskChoice && s.step < STEPS - 1) : id === 'certifier' ? s.parts.some(p => !has(p, 'certified') && certifiable(p)) : true);
+  function drawSupply(s, had) {
+    const bag = [];
+    for (const id of Object.keys(STOPS)) if (!had.includes(id) && supplyUseful(s, id)) for (let i = 0; i < STOPS[id].weight; i++) bag.push(id);
+    return bag.length ? pick(s, bag) : 'lender';
+  }
+  function makeSupply(s, id) {
+    const d = STOPS[id], th = {kind: 'supply', id, done: false, first: null, result: null};
+    if (id === 'dispensary') th.offers = shuffle(s, standardDoses()).slice(0, d.offers);
+    if (id === 'heap') {
+      // Only parts that have arrived, and never one that could be neither shown nor carried.
+      const can = Object.keys(PARTS).filter(x => arrived(s, x) && canTake(s, x)), other = can.filter(x => notOwned(s).includes(x));
+      th.price = s.step > 0 ? R.heapPrice : 0;
+      th.parts = shuffle(s, other.length >= d.offers ? other : can).slice(0, d.offers)
+        .map(x => ({id: x, worn: rnd(s) < R.wornChance, gone: false}));
+      for (const it of th.parts) { meet(s, PARTS[it.id].family); tally(s, it.id, 'offered'); }
+    }
+    return th;
+  }
+  const standardDoses = () => Object.keys(DOSES).filter(id => R.extraDoses || !DOSES[id].extra);
+  // The stops you can be sent to. The heap is not one: it stands where it stands.
+  const ROUTES = ['clinic', 'lender', 'dispensary', 'certifier'];
+  function setThing(s, th) {
+    const st = s.stop;
+    st.thing = th;
+    if (th.kind === 'supply') { st.had.push(th.id); see(s, 'stop:' + th.id); say(s, `${STOPS[th.id].name}.`, 'move'); }
+    if (th.kind === 'nothing') say(s, 'Nothing here.', 'info');
+  }
+  function makeStop(s) {
+    s.stop = {looks: 0, die: null, thing: null, had: [], routed: false};
+    s.phase = 'stop';
+    // The heap is the only place a part comes from. One at the start of every run, one each time the body gains a place.
+    const heap = (R.heapAtStart && s.step === 0) || (R.heapAtGrowth && s.step > 0 && slotsAt(s, s.step) > slotsAt(s, s.step - 1));
+    // A stop you chose waits for the next stop that is not a heap.
+    const chosen = !heap && s.route ? s.route : null;
+    if (chosen) s.route = null;
+    say(s, 'You stop.', 'info');
+    setThing(s, makeSupply(s, heap ? 'heap' : chosen || drawSupply(s, [])));
+  }
+  // One choice of road a stop, and none at the last step, where no stop follows.
+  const canRoute = s => !s.stop.routed && s.step < STEPS - 1;
+  const canLook = s => isOpen(s, 'look') && s.stop.looks < R.looks && s.credit >= R.lookPrice;
+  function stopActions(s) {
+    const st = s.stop, th = st.thing, out = [];
+    if (th.kind === 'supply') {
+      const d = STOPS[th.id];
+      if (th.id === 'clinic') for (const p of s.parts) if (p.cond < p.max && s.credit >= d.price) out.push({type: 'heal', uid: p.uid, key: 'heal:' + p.uid, at: 'part', label: 'Heal 1', cost: `${d.price} Credit`});
+      if (th.id === 'lender') out.push({type: 'borrow', key: 'borrow', at: 'stop', label: `Borrow ${d.give} Credit`, cost: '+1 Debt', fatal: fatalBill(s, 'debt', 1)});
+      if (d.pays && s.bills[d.pays] > 0 && s.credit >= d.repay) out.push({type: 'repay', bill: d.pays, key: 'repay:' + d.pays, at: 'stop', label: `Pay off 1 ${BILL_NAMES[d.pays]}`, cost: `${d.repay} Credit`});
+      if (th.id === 'dispensary' && !th.done) th.offers.forEach((id, i) => { if (id && s.credit >= d.price && s.doses.length < R.doseMax) out.push({type: 'buy', i, key: 'buy:' + i, at: 'offer', label: 'Buy', cost: `${d.price} Credit`}); });
+      if (th.id === 'heap' && !th.done) th.parts.forEach((it, i) => {
+        if (!canTake(s, it.id) || s.credit < th.price) return;
+        const base = {type: 'get', i, key: 'get:' + i, at: 'offer', label: th.price ? 'Buy' : 'Take'};
+        if (th.price) base.cost = `${th.price} Credit`;
+        // A part that comes with a dose: you choose which, while you can hold one more.
+        if (PARTS[it.id].withDose && s.doses.length < R.doseMax) for (const dose of standardDoses()) out.push(Object.assign({dose, choice: DOSES[dose].name}, base));
+        else out.push(base);
+      });
+      // The desk sells one thing: where the road goes next. Not back to the desk.
+      if (th.id === 'desk' && R.deskChoice && canRoute(s)) for (const to of ROUTES) out.push({type: 'route', to, choice: STOPS[to].name, key: 'route', at: 'stop', label: 'Choose your next stop', cost: '+1 Offload', fatal: fatalBill(s, 'offload', 1)});
+      if (th.id === 'certifier' && !th.done) for (const p of s.parts) if (!has(p, 'certified') && certifiable(p)) out.push({type: 'change', uid: p.uid, key: 'change:' + p.uid, at: 'part', label: CHANGES.certified.verb});
+    }
+    // A part that chooses the road does so at any stop, free.
+    const guide = passive(s, 'route');
+    if (guide && canRoute(s)) for (const to of ROUTES.concat('desk')) out.push({type: 'route', uid: guide.uid, to, choice: STOPS[to].name, key: 'route:' + guide.uid, at: 'part', label: 'Choose your next stop'});
+    out.push(...arrangeActions(s));
+    if (canLook(s)) out.push({type: 'look', key: 'look', at: 'flow', label: 'Look again', cost: `${R.lookPrice} Credit`});
+    out.push({type: 'leave', key: 'leave', at: 'flow', label: 'Move on'});
+    return out;
+  }
+  function applyStop(s, a) {
+    const st = s.stop, th = st.thing, d = th.kind === 'supply' ? STOPS[th.id] : null;
+    switch (a.type) {
+      case 'heal': { const p = byUid(s, a.uid); s.credit -= d.price; heal(s, p, 1); say(s, `The Clinic heals ${def(p).name} 1 for ${d.price} Credit.`, 'info'); break; }
+      case 'borrow': s.credit += d.give; say(s, `The Lender gives you ${d.give} Credit.`, 'info'); addBill(s, 'debt', 1, 'the Lender'); break;
+      case 'repay': s.credit -= d.repay; s.bills[a.bill] -= 1; say(s, `You pay off 1 ${BILL_NAMES[a.bill]} for ${d.repay} Credit. ${BILL_NAMES[a.bill]} is now ${s.bills[a.bill]}.`, 'good'); break;
+      case 'buy': { const id = th.offers[a.i]; s.credit -= d.price; s.doses.push(id); th.offers[a.i] = null; th.done = true; say(s, `You buy ${DOSES[id].name} for ${d.price} Credit.`, 'info'); break; }
+      case 'get': {
+        const it = th.parts[a.i];
+        if (th.price) s.credit -= th.price;
+        const p = addPart(s, it.id);
+        if (it.worn) p.cond -= 1;
+        it.gone = true;
+        th.done = true;
+        say(s, `You ${th.price ? `buy ${def(p).name} for ${th.price} Credit` : `take ${def(p).name}`}.${p.shown ? '' : ' You carry it.'}`, 'info');
+        if (a.dose) { s.doses.push(a.dose); say(s, `${DOSES[a.dose].name} comes with it.`, 'info'); }
+        break;
+      }
+      case 'route': {
+        st.routed = true;
+        s.route = a.to;
+        const guide = a.uid ? byUid(s, a.uid) : null;
+        if (guide) { tally(s, guide.id, 'used'); evidence(s, guide); say(s, `${def(guide).name}: your next stop is the ${STOPS[a.to].name}.`, 'info'); }
+        else { say(s, `Your next stop is the ${STOPS[a.to].name}.`, 'info'); addBill(s, 'offload', 1, 'the desk'); }
+        break;
+      }
+      case 'change': {
+        const p = byUid(s, a.uid);
+        certify(s, p);
+        th.done = true;
+        th.result = `${def(p).name} is certified, ${R.certifiedKept ? 'for good' : 'for this body'}.`;
+        say(s, th.result, 'change');
+        break;
+      }
+      case 'look': {
+        s.credit -= R.lookPrice;
+        st.looks += 1;
+        st.die = roll(s);
+        see(s, 'look');
+        say(s, `You pay ${R.lookPrice} Credit and look again. You roll ${st.die}.`, 'roll');
+        if (st.die <= R.dieNothing) setThing(s, {kind: 'nothing'});
+        else setThing(s, makeSupply(s, drawSupply(s, st.had)));
+        break;
+      }
+      case 'leave': leaveStop(s); break;
+    }
+  }
+
+  // ---------- which parts you show
+  // Losing this part from the body would lower a bill limit below what you already owe.
+  function losingEnds(s, p) {
+    if (!isShown(p) || !def(p).passive || def(p).passive.type !== 'carry') return false;
+    const x = clone(s);
+    byUid(x, p.uid).shown = false;
+    checkEnd(x);
+    return Boolean(x.over);
+  }
+  // Between tests: bring a carried part out, or have it take a shown part's place. And the bond: a choice, never asked for.
+  // An unbound part that can bind, then any other unbound part, both in view. One bond a part. It lasts the body.
+  function arrangeActions(s) {
+    const out = [], open = shownCount(s) < slotsOf(s);
+    for (const p of s.parts) if (boonKind(p) === 'bind' && !p.bind && p.shown) for (const q of s.parts) {
+      if (q !== p && !q.bind && q.shown) out.push({type: 'bind', uid: p.uid, target: q.uid, pick: true, key: 'bind:' + p.uid, at: 'part', label: 'Bind'});
+    }
+    for (const c of s.parts) {
+      if (c.shown) continue;
+      // A second part of a boon's sign can only take the place of the one in view.
+      if (open && !signFull(s, def(c).family)) out.push({type: 'show', uid: c.uid, key: 'show:' + c.uid, at: 'part', label: 'Bring out'});
+      else if (canSwap(s)) for (const p of s.parts) if (isShown(p) && !signFull(s, def(c).family, p)) out.push({type: 'swap', uid: c.uid, target: p.uid, pick: true, key: 'swap:' + c.uid, at: 'part', label: 'Swap in', fatal: losingEnds(s, p)});
+    }
+    return out;
+  }
+  function applyArrange(s, a) {
+    const c = byUid(s, a.uid);
+    if (a.type === 'swap') {
+      const p = byUid(s, a.target);
+      p.shown = false;
+      say(s, `You put ${def(p).name} away and bring out ${def(c).name}.`, 'info');
+    } else say(s, `You bring out ${def(c).name}.`, 'info');
+    c.shown = true;
+  }
+  function applyBind(s, a) {
+    const p = byUid(s, a.uid), q = byUid(s, a.target);
+    p.bind = q.uid;
+    q.bind = p.uid;
+    say(s, `${def(p).name} and ${def(q).name} are bound.`, 'change');
+  }
+
+  function leaveStop(s) {
+    s.stop = null;
+    if (turningAt(s, s.step)) return startTurning(s);
+    startTest(s);
+  }
+
+  // ---------- the name. One a body, from waking: [lead] [headline] · [a word for each working part in view] . [standing].
+  // It does nothing for you. It is read again after every test and whenever something changes between tests, never in the
+  // middle of a test. With a name of your own dealt and a part of its family in view, that name stands in its place.
+  function riskLine(s) {
+    const top = BILLS.reduce((a, b) => (s.bills[b] > s.bills[a] ? b : a), 'debt'), level = s.bills[top];
+    return level === 0 ? 'No risk on file.' : `${BILL_NAMES[top]} risk: ${level >= R.billActsAt ? 'elevated' : 'managed'}.`;
+  }
+  const nameOf = (main, next) => `${FAMILIES[next].trait} ${FAMILIES[main].name}`;
+  // The two signs it reads you by: of those in view, the one seen at work most since waking, then the next.
+  // What the parts are worth only settles what is level.
+  function readSigns(s) {
+    const rows = Object.keys(FAMILIES).map(fam => ({fam, seen: s.evidence[fam] || 0,
+      held: s.parts.filter(p => isShown(p) && def(p).family === fam).reduce((n, p) => n + printed(p) + p.bonus, 0)}))
+      .filter(r => r.held > 0).sort((a, b) => (b.seen * 100 + b.held) - (a.seen * 100 + a.held));
+    return rows.length ? {head: rows[0].fam, lead: (rows[1] || rows[0]).fam} : {head: null, lead: null};
+  }
+  const kindFamily = (s, kind) => Object.keys(s.way.boons).find(f => BOONS[s.way.boons[f]].kind === kind) || null;
+  function refreshName(s) {
+    const r = readSigns(s), own = kindFamily(s, 'worth');
+    const worn = Boolean(own && s.parts.some(p => isShown(p) && def(p).family === own));
+    // A name of your own: one piece from each row, dealt the first moment a part of that family is in view, kept for the body.
+    if (worn && !s.maskName) s.maskName = MASKNAME.slice(0, Math.max(1, R.maskNameSlots)).map(row => pick(s, row));
+    // A word is a list of pieces, so the two words of a bound pair can be run together as one.
+    const live = s.parts.filter(p => isShown(p) && working(p)), words = [], done = [];
+    const piece = p => ({id: p.id, gap: R.nameMarks && boonKind(p) === 'unseen', twice: R.nameMarks && boonKind(p) === 'twice'});
+    for (const p of live) {
+      if (done.includes(p.uid)) continue;
+      const q = R.nameMarks ? mate(s, p) : null, both = Boolean(q && live.includes(q));
+      words.push(both ? [piece(p), piece(q)] : [piece(p)]);
+      if (both) done.push(q.uid);
+    }
+    s.name = {lead: r.lead, head: r.head, words, standing: riskLine(s), own: worn ? s.maskName.slice() : null};
+  }
+  // The name in plain words, as the System writes it on the tag of a body left behind.
+  function nameText(s) {
+    const n = s.name, flat = [].concat(...n.words).map(x => PARTS[x.id].word);
+    const main = n.own ? n.own.join(' ') : [n.head ? nameOf(n.head, n.lead) : ''].concat(flat).filter(Boolean).join(' · ');
+    return (main ? main + '. ' : '') + n.standing;
+  }
+
+  // ---------- tests
+  function startTest(s) {
+    for (const p of s.parts) { p.temp = 0; p.spent = false; p.played = false; p.echo = 0; p.once = false; p.frees = 0; p.fired = 0; p.primed = false; p.armed = false; p.learned = false; }
+    // nameNext, guardNext: what a part that does things twice has set up for the turn after this one.
+    const variant = isBig(s) ? s.schedule[Math.floor(s.step / 2)] : null;
+    const t = s.test = {big: isBig(s), variant, strength: 1, second: null, standing: null, previous: null,
+      field: {}, pair: null, namedUid: null, settled: false, target: targetOf(s.step), turns: R.turns, turn: 0, quotes: [], market: [], face: 0, aim: null, guard: null, named: null, mod: 0,
+      nameNext: null, guardNext: null, played: false, extra: 0, banked: 0, bankTurn: 0, landed: null, blind: false, stops: [], holds: 0, billed: false, blocked: false, last: null, name: null, rolls: [], swing: 1,
+      result: null};
+    s.stop = null;
+    s.phase = 'setup';
+    say(s, `${variant ? D.BIG[variant].name : 'A test'}. Target ${t.target}.`, 'test');
+    if (variant !== 'open') for (let i = 0; i < t.turns; i++) t.market.push(pick(s, R.marketFaces));
+    // Only with RULES.nameAsks on: the ask of pt047, taken from the headline of the name as it stands.
+    if (t.big && R.nameAsks && s.name.head) {
+      t.name = {family: s.name.head, demand: FAMILIES[s.name.head].demand, title: nameText(s)};
+      see(s, 'ask');
+    }
+  }
+  function demandStatus(s) {
+    const t = s.test;
+    if (!t || !t.name) return null;
+    const q = t.quotes, n = Math.max(0, q.length - 1), done = n >= t.turns;
+    let failed = false, sure = false;
+    switch (t.name.demand) {
+      case 'growth': if (done && q[t.turns] < t.target + R.growthOver) failed = true; break;
+      case 'file': if (t.blocked) failed = true; break;
+      case 'everyone': if (t.holds > 0) failed = true; break;
+      case 'alone': if (t.billed) failed = true; break;
+      case 'steady': for (let i = 1; i <= n; i++) if (q[i] < q[i - 1]) failed = true; break;
+      case 'slow': if (t.holds > 0) sure = true; else if (done) failed = true; break;
+    }
+    return {failed, met: !failed && (done || sure), pending: !failed && !done && !sure};
+  }
+  // would paying this end the run?
+  const fatalBill = (s, b, n) => !refuser(s) && s.bills[b] + n >= billLimit(s);
+  const fatalCost = (s, c) => BILLS.some(b => c[b] && fatalBill(s, b, c[b]));
+  // What using this part costs right now, or null if it cannot be used.
+  // A part already used this test can be used again by paying Condition (RULES.strain) on top of its usual cost.
+  function useCost(s, p, base) {
+    const c = Object.assign({}, base);
+    if (p.spent) { if (!R.strain) return null; c.cond = (c.cond || 0) + R.strain; }
+    if (c.credit && s.credit < c.credit) return null;
+    if (c.cond && p.cond <= c.cond) return null;
+    return c;
+  }
+  // Burden Shunt: one point from the highest bill to the lowest.
+  function shuntMove(s) {
+    const from = BILLS.reduce((a, b) => (s.bills[b] > s.bills[a] ? b : a)), to = BILLS.reduce((a, b) => (s.bills[b] < s.bills[a] ? b : a));
+    return s.bills[from] > s.bills[to] ? {from, to} : null;
+  }
+  // Destroying this part would end the run: too few working parts left, or a bill limit drops below what you owe.
+  const destroyEnds = (s, q) => s.parts.filter(p => p !== q && working(p)).length < MIN_WORKING || losingEnds(s, q);
+  const canWork = (s, p) => Boolean(def(p).work) && inPlay(p) && working(p) && Boolean(useCost(s, p, def(p).work.cost));
+  function whyNot(s, p) {
+    const w = def(p).work || def(p).act;
+    if (!w || !s.test || s.phase !== 'act' || !inPlay(p)) return '';
+    if (!working(p)) return 'Broken';
+    if (useCost(s, p, w.cost)) return '';
+    if (w.cost.credit && s.credit < w.cost.credit) return `Needs ${w.cost.credit} Credit`;
+    return p.spent ? 'Too worn to use again' : 'Too worn to use';
+  }
+  function pay(s, p, c, why) {
+    if (c.credit) {
+      const valve = refuser(s);
+      if (valve && def(valve).trigger.credit) refuse(s, valve, `${c.credit} Credit (${why})`);
+      else { s.credit -= c.credit; say(s, `You pay ${c.credit} Credit (${why}).`, 'bill'); }
+    }
+    // A price you choose to pay. useCost has already made sure it cannot break the part.
+    if (c.cond) { p.cond -= c.cond; say(s, `${def(p).name} pays ${c.cond} Condition.`, 'hurt'); }
+    for (const b of BILLS) if (c[b]) addBill(s, b, c[b], why);
+  }
+  function afterPlay(s, p) {
+    const t = s.test;
+    if (!t.played) t.played = true; else if (t.extra > 0) t.extra -= 1; else t.banked -= 1;
+    if (!p) return;
+    if (p.spent) see(s, 'again');
+    p.spent = true;
+    p.played = true;
+    tally(s, p.id, 'used');
+    // One use, however many times the part did its thing: the System sees one, and other parts answer one.
+    evidence(s, p);
+    for (const q of s.parts) {
+      const pv = def(q).passive;
+      if (q !== p && pv && pv.type === 'echo' && (pv.always || q.primed) && working(q) && inPlay(q) && q.echo < pv.max) { q.echo += 1; tally(s, q.id, 'used'); again(s, q, () => gain(s, q, pv.gain, 'another part was used')); learn(s, q); }
+    }
+  }
+  function doWork(s, p) {
+    const w = def(p).work;
+    pay(s, p, useCost(s, p, w.cost), def(p).name);
+    again(s, p, () => gain(s, p, w.gain));
+    land(s, p);
+    afterPlay(s, p);
+  }
+  // One market phase per turn. Keep the raw price separate from Redline.
+  const rollNow = t => (t.named !== null ? t.named : t.face) + t.mod;
+  const signedText = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+  function fillField(s) {
+    const t = s.test;
+    for (const p of s.parts) if (inPlay(p) && working(p) && t.field[p.uid] === undefined) {
+      t.field[p.uid] = pick(s, D.BIG.open.faces);
+    }
+  }
+  function drawMarket(s, reset = false) {
+    const t = s.test;
+    if (t.variant === 'open') {
+      t.field = {};
+      fillField(s);
+      return;
+    }
+    t.face = reset ? pick(s, R.marketFaces) : t.market[t.turn - 1];
+    if (t.variant === 'unfavourable') {
+      t.pair = [t.face, pick(s, R.marketFaces)];
+      t.face = Math.min(...t.pair);
+    }
+    if (t.variant === 'falling') {
+      if (reset) t.named = null; // A later Tender reset supersedes a carried Cortex choice.
+      t.previous = reset ? null : t.standing;
+      t.incoming = t.face;
+      if (t.previous !== null) t.face = Math.min(t.previous, t.incoming);
+      t.standing = t.named ?? t.face;
+    }
+  }
+  function fieldRoll(t, uid, recipient = t.settled ? t.landed : t.aim) {
+    const base = t.namedUid === uid ? t.named : t.field[uid];
+    return base + (uid === recipient ? t.mod : 0);
+  }
+  function landOne(s, p, by) {
+    s.fx.push({kind: 'roll', uid: p.uid, n: by});
+    if (by > 0) gain(s, p, by, 'the market roll');
+    else if (by < 0) lose(s, p, -by, 'the market roll');
+  }
+  function land(s, p) {
+    const t = s.test;
+    if (!R.rollOnUsedPart || t.settled) return;
+    t.settled = true;
+    t.landed = p ? p.uid : null;
+    if (t.variant === 'open') {
+      // Snapshot the field once. Largest losses reach Plate first, ties in card order.
+      const live = s.parts.filter(q => inPlay(q) && working(q) && t.field[q.uid] !== undefined);
+      const landed = live.map(q => ({q, by: fieldRoll(t, q.uid)}));
+      t.field = Object.fromEntries(live.map(q => [q.uid, t.field[q.uid]]));
+      for (const x of landed.sort((a, b) => a.by - b.by)) landOne(s, x.q, x.by);
+    } else if (p) landOne(s, p, rollNow(t) * (def(p).market || 1));
+  }
+  function doHold(s, a) {
+    say(s, 'You hold.', 'info');
+    s.test.holds += 1;
+    // A hold does not dodge the roll: it lands where the check is aimed, even on a part no check can land on.
+    if (R.holdRollOnAim) {
+      const q = s.test.aim === null ? null : byUid(s, s.test.aim);
+      land(s, q && isShown(q) && working(q) ? q : null);
+    }
+    const bud = passive(s, 'rest');
+    if (bud && R.budChosen) {
+      if (a && a.heal && !bud.once) {
+        bud.once = true;
+        again(s, bud, () => { for (const uid of a.heal) { const q = byUid(s, uid), n = q ? heal(s, q, 1) : 0; if (n) say(s, `${def(bud).name} mends ${def(q).name} ${n} Condition.`, 'good'); } });
+        evidence(s, bud); tally(s, bud.id, 'used');
+      }
+    } else if (bud) {
+      let mended = 0;
+      again(s, bud, () => { const n = healMostDamaged(s, def(bud).passive.heal); mended += n; if (n) say(s, `${def(bud).name} mends ${n} Condition.`, 'good'); });
+      if (mended) { evidence(s, bud); tally(s, bud.id, 'used'); }
+    }
+    // A held turn is kept, once a test: one more part on a later turn. Held on the last turn there is no later turn.
+    const clutch = passive(s, 'keep'), t = s.test;
+    if (clutch && !clutch.once && t.turn < t.turns) {
+      clutch.once = true;
+      t.banked += times(clutch);
+      t.bankTurn = t.turn;
+      if (times(clutch) > 1) s.fx.push({kind: 'twice', uid: clutch.uid});
+      tally(s, clutch.id, 'used');
+      evidence(s, clutch);
+      say(s, `${def(clutch).name} keeps this turn.`, 'good');
+    }
+    afterPlay(s, null);
+  }
+  // Each turn opens with the market roll and the part the check is aimed at already decided, so you can act on them.
+  // Checks go to certified parts first, and never to a carried or a broken one.
+  function drawAim(s) {
+    const t = s.test;
+    const pool = s.parts.filter(p => isShown(p) && working(p));
+    const draw = eligible => {
+      const first = eligible.filter(p => has(p, 'certified'));
+      return eligible.length ? pick(s, first.length ? first : eligible).uid : null;
+    };
+    t.aim = draw(pool);
+    t.second = t.variant === 'multiple' && rnd(s) < D.BIG.multiple.chance
+      ? draw(pool.filter(p => p.uid !== t.aim)) : null;
+    if (t.variant === 'stress') t.strength = pick(s, D.BIG.stress.hits);
+  }
+  function startTurn(s) {
+    const t = s.test;
+    t.played = false; t.extra = 0; t.mod = 0; t.landed = null;
+    t.blind = Boolean(R.offloadBlind) && s.bills.offload >= R.billActsAt;
+    // The repeat of a roll chosen or a check covered last turn, by a part that does things twice.
+    t.settled = false;
+    t.namedUid = t.nameNext ? t.nameNext.uid : null;
+    t.named = t.nameNext ? t.nameNext.face : null;
+    t.guard = t.guardNext;
+    const said = t.nameNext ? t.nameNext.line : null;
+    t.nameNext = null; t.guardNext = null;
+    drawMarket(s);
+    drawAim(s);
+    s.fx.push({kind: 'turn'});
+    s.phase = 'act';
+    say(s, `Turn ${t.turn}. You are at ${quote(s)} against ${t.target}.`, 'test');
+    if (said) say(s, said, 'info');
+  }
+  function nextTurn(s) {
+    const t = s.test;
+    t.turn += 1;
+    startTurn(s);
+  }
+  function setupActions(s) {
+    return arrangeActions(s).concat({type: 'begin', key: 'begin', at: 'flow', label: 'Begin'});
+  }
+  function actActions(s) {
+    const t = s.test, out = [];
+    // A kept turn: a second part, on a turn after the one that was held.
+    const kept = t.played && t.banked > 0 && t.turn > t.bankTurn;
+    const canPlay = !t.played || t.extra > 0 || kept;
+    for (const p of s.parts) {
+      if (!inPlay(p) || !canPlay || !working(p)) continue;
+      const pd = def(p), again = p.spent ? ' again' : '';
+      if (pd.work) {
+        const c = useCost(s, p, pd.work.cost);
+        if (c) out.push({type: 'work', uid: p.uid, key: 'work:' + p.uid, at: 'part', label: `Work${again} +${pd.work.gain}`, cost: costText(c), fatal: fatalCost(s, c), again: p.spent});
+      }
+      const c = pd.act ? useCost(s, p, pd.act.cost) : null;
+      if (!c) continue;
+      const base = {type: 'act', kind: pd.act.type, uid: p.uid, key: 'act:' + p.uid, at: 'part', cost: costText(c), fatal: fatalCost(s, c), again: p.spent};
+      if (pd.act.type === 'name') for (const f of [-2, -1, 0, 1, 2]) out.push(Object.assign({face: f, choice: (f > 0 ? '+' : f < 0 ? '−' : '') + Math.abs(f), label: `Choose the market roll${again}`}, base));
+      if (pd.act.type === 'share' && s.parts.some(q => q !== p && inPlay(q) && working(q))) out.push(Object.assign({label: `Give${again} +${pd.act.gain} each`}, base));
+      if (pd.act.type === 'insulate') out.push(Object.assign({label: pd.act.count === 1 ? `Stop this check${again}` : `Stop ${pd.act.count} checks${again}`}, base));
+      if (pd.act.type === 'inherit') for (const q of s.parts) if (q !== p) out.push(Object.assign({}, base, {target: q.uid, pick: true, label: `Destroy a part${again}`, fatal: base.fatal || destroyEnds(s, q)}));
+      if (pd.act.type === 'guard' && !t.guard) out.push(Object.assign({label: `Guard${again} +${pd.act.gain}`}, base));
+      if (pd.act.type === 'shield' && !t.guard) out.push(Object.assign({label: `Shield${again} +${pd.act.gain}`}, base));
+    }
+    if (!t.played) {
+      for (const p of s.parts) {
+        const f = def(p).free;
+        if (!f || !inPlay(p) || !working(p) || p.once) continue;
+        const m = f.type === 'shunt' ? shuntMove(s) : null;
+        if (f.type === 'rebid') out.push({type: 'rebid', uid: p.uid, key: 'free:' + p.uid, at: 'part', label: 'Roll the market again'});
+        if (f.type === 'prime') out.push({type: 'prime', uid: p.uid, key: 'free:' + p.uid, at: 'part', label: 'Start', cost: costText(f.cost), fatal: fatalCost(s, f.cost)});
+        // Never onto a part no check can land on. The part it is aimed at now is not left out: that would tell you the aim.
+        if (f.type === 'aim') for (const q of s.parts) if (isShown(q) && working(q) && boonKind(q) !== 'unseen') out.push({type: 'aim', uid: p.uid, target: q.uid, pick: true, key: 'free:' + p.uid, at: 'part', label: 'Choose where the check lands'});
+        if (m) out.push({type: 'shunt', uid: p.uid, key: 'free:' + p.uid, at: 'part', label: `Move 1 ${BILL_NAMES[m.from]} to ${BILL_NAMES[m.to]}`});
+        if (f.type === 'transit') for (const c of s.parts) if (!c.shown) for (const q of s.parts) if (isShown(q) && q !== p && !signFull(s, def(c).family, q)) {
+          out.push({type: 'transit', uid: p.uid, bring: c.uid, target: q.uid, pick: true, key: 'free:' + p.uid + ':' + c.uid, at: 'part', label: `Switch in ${def(c).name}`, fatal: losingEnds(s, q)});
+        }
+      }
+      if (R.valveChosen) for (const p of s.parts) {
+        const tr = def(p).trigger;
+        if (tr && tr.type === 'refuse' && inPlay(p) && working(p) && p.fired < times(p)) out.push({type: 'arm', uid: p.uid, key: 'free:' + p.uid, at: 'part', label: p.armed ? 'Do not refuse' : 'Refuse'});
+      }
+      // A place left open during a test (a part destroyed or taken away) can be filled before you act.
+      if (shownCount(s) < slotsOf(s)) for (const c of s.parts) if (!c.shown && !signFull(s, def(c).family)) out.push({type: 'show', uid: c.uid, key: 'show:' + c.uid, at: 'part', label: 'Bring out'});
+    }
+    if (!t.played || t.extra > 0) {
+      out.push({type: 'hold', key: 'hold', at: 'flow', label: 'Hold'});
+      const bud = R.budChosen ? passive(s, 'rest') : null;
+      // One point at a time, each on a part you choose: the same part twice, or two parts. A lone point is offered only when no second can follow it.
+      if (bud && !bud.once) {
+        const hurt = s.parts.filter(p => p.cond < p.max), n = def(bud).passive.heal;
+        const offer = heal => out.push({type: 'hold', uid: bud.uid, heal, target: heal[0], pick: true, key: 'rest:' + bud.uid, at: 'part', label: `Hold and heal ${n}`});
+        for (const p of hurt) {
+          const next = n > 1 ? hurt.filter(q => q !== p || p.max - p.cond > 1) : [];
+          if (!next.length) offer([p.uid]);
+          for (const q of next) offer([p.uid, q.uid]);
+        }
+      }
+    }
+    s.doses.forEach((id, i) => {
+      const dd = DOSES[id], base = {type: 'dose', i, key: 'dose:' + i, at: 'hand', label: 'Take', cost: '+1 Load', fatal: fatalBill(s, 'load', 1)};
+      if (dd.target === 'damaged') { for (const p of s.parts) if (p.cond < p.max) out.push(Object.assign({target: p.uid, pick: true}, base)); }
+      else if (dd.choose) { for (const b of dd.choose) if (s.bills[b] > 0) out.push(Object.assign({bill: b, choice: BILL_NAMES[b]}, base)); }
+      else out.push(base);
+    });
+    if (t.played) out.push({type: 'end-turn', key: 'end', at: 'flow', label: 'End turn'});
+    return out;
+  }
+  const checkAims = t => t.second === null ? [t.aim] : [t.aim, t.second];
+  function resolveCheck(s) {
+    const t = s.test;
+    const guard = t.guard && byUid(s, t.guard.uid);
+    const stopped = t.stops.shift() || (guard && inPlay(guard) && working(guard) && t.guard.kind === 'guard' && def(guard).name);
+    let damaged = false;
+    for (const uid of checkAims(t)) {
+      if (stopped) {
+        t.blocked = true;
+        s.fx.push({kind: 'check', uid, n: t.strength, hit: false});
+      } else if (resolveHit(s, uid)) damaged = true;
+    }
+    if (stopped) say(s, `${stopped} stops the check.`, 'check');
+    if (t.variant === 'pressure') t.strength = damaged ? 2 : 1;
+  }
+  function resolveHit(s, uid) {
+    const t = s.test, aimed = byUid(s, uid);
+    // Re-evaluate a Membrane between hits. The first one can break it.
+    let guard = t.guard && byUid(s, t.guard.uid);
+    if (guard && (!isShown(guard) || !working(guard))) guard = null;
+    if (!aimed || !isShown(aimed) || !working(aimed)) return say(s, 'The check has nowhere to land.', 'check');
+    const passed = Boolean(guard && guard !== aimed), target = passed ? guard : aimed;
+    if (passed) t.blocked = true;
+    const taken = `The check was aimed at ${def(aimed).name}. ${def(target).name} takes it`, was = target.cond;
+    const event = {kind: 'check', uid: target.uid, n: t.strength, hit: false};
+    s.fx.push(event);
+    // No check can land on such a part, however it got there: aimed, or passed on. The check is lost.
+    if (boonKind(target) === 'unseen') {
+      t.blocked = true;
+      return say(s, passed ? `${taken}, and it cannot land there.` : `The check is aimed at ${def(target).name}. It cannot land there.`, 'check');
+    }
+    say(s, passed ? `${taken} instead.` : `The check lands on ${def(target).name}.`, 'check');
+    // Held by Andy: whether a Membrane that does things twice takes the wear of the second check it covers (RULES.glitchMembraneWearsBoth).
+    if (passed && t.guard.free) return;
+    damage(s, target, t.strength, 'the check');
+    event.lost = was - target.cond;
+    event.hit = event.lost > 0;
+    return event.hit;
+  }
+  // The parts the market cannot lower: with a working Clutch in view, your most valuable part (your two most, if it does things twice).
+  function floorHeld(s) {
+    const clutch = passive(s, 'floor');
+    if (!clutch) return [];
+    return s.parts.filter(p => inPlay(p) && working(p)).sort((a, b) => partValue(s, b) - partValue(s, a)).slice(0, times(clutch)).map(p => p.uid);
+  }
+  // The end of a turn: the market moves, the check lands, and the next turn or the result follows.
+  function resolve(s) {
+    const t = s.test, from = s.log.length;
+    const face = rollNow(t);
+    if (t.variant === 'open') {
+      const moves = s.parts.filter(p => t.field[p.uid] !== undefined)
+        .map(p => def(p).name + ' ' + signedText(fieldRoll(t, p.uid)));
+      say(s, moves.length ? moves.join(' · ') : 'No working parts in view.', 'market');
+    } else if (R.rollOnUsedPart) {
+      const on = t.landed !== null ? byUid(s, t.landed) : null;
+      say(s, `The market roll was ${signedText(face)}. ${t.landed === null ? 'It landed on nothing.' : `It landed on ${on ? def(on).name : 'a part that is gone'}.`}`, 'market');
+    } else say(s, `The market rolls ${signedText(face)}.`, 'market');
+    if (face !== 0 && !R.rollOnUsedPart) {
+      const live = s.parts.filter(p => inPlay(p) && working(p));
+      const clutch = passive(s, 'floor'), kept = floorHeld(s);
+      for (const p of live) {
+        const delta = def(p).market * face * t.swing;
+        if (delta > 0) gain(s, p, delta, 'market');
+        else if (delta < 0) { if (kept.includes(p.uid)) { say(s, `${def(clutch).name} holds ${def(p).name} against the market.`, 'good'); learn(s, clutch); } else lose(s, p, -delta, 'market'); }
+      }
+    }
+    const mid = s.log.length, beforeCheck = s.fx.length;
+    resolveCheck(s);
+    t.quotes[t.turn] = quote(s);
+    t.last = {turn: t.turn, market: s.log.slice(from, mid).map(l => l.text), check: s.log.slice(mid).map(l => l.text)};
+    if (t.big) {
+      // Keep the previous turn's receipts separate from the new hidden outcome.
+      t.last.prices = t.variant === 'open' ? Object.keys(t.field).map(uid => fieldRoll(t, Number(uid))) : [face];
+      t.last.hits = s.fx.slice(beforeCheck).filter(e => e.kind === 'check').map(e => {
+        const part = byUid(s, e.uid);
+        return {name: part ? def(part).name : '', lost: e.lost || 0};
+      });
+    }
+    checkEnd(s);
+    if (s.over) return;
+    if (t.turn >= t.turns) return finishTest(s);
+    nextTurn(s);
+  }
+  function finishTest(s) {
+    const t = s.test, q = t.quotes[t.turns], pass = q >= t.target, last = s.step === STEPS - 1;
+    const res = t.result = {pass, quote: q, target: t.target, lines: []};
+    const line = (text, kind, die) => { res.lines.push({text, kind, die: die || null}); say(s, text, kind); };
+    line(pass ? `Passed: ${q} against ${t.target}.` : `Missed: ${q} against ${t.target}.`, pass ? 'good' : 'bad');
+    // A part whose effect is simply being there (the Vault) learns from a test you pass with it.
+    if (pass) for (const p of s.parts) if (inPlay(p) && working(p) && def(p).passive && def(p).passive.type === 'carry') learn(s, p);
+    if (pass) {
+      let amount = R.payout;
+      if (s.bills.debt >= R.billActsAt) { amount = Math.max(0, amount - R.debtCut); line(`Debt is at ${s.bills.debt}. The Lender takes ${R.debtCut} of your payout.`, 'bill'); }
+      s.credit += amount;
+      line(`Payout: ${amount} Credit.`, 'good');
+    } else if (!R.missEnds) {
+      res.lines.push({text: `+${R.failDebt} Debt.`, kind: 'bad', die: null});
+      addBill(s, 'debt', R.failDebt, 'a missed test');
+    }
+    if (t.big) {
+      if (t.name) {
+        const met = pass && demandStatus(s).met;
+        if (met) { s.credit += R.askBonus; line(`You did what it asked. +${R.askBonus} Credit.`, 'label'); }
+        s.labels.push({step: s.step, title: t.name.title, met});
+      }
+      if (!last && (pass || !R.missEnds) && slotsAt(s, s.step + 1) > slotsOf(s)) { see(s, 'grow'); line(`From here your body can show ${slotsAt(s, s.step + 1)} parts.`, 'info'); }
+    }
+    s.phase = 'result';
+    // Andy, December 12: the last test passed with a full key is a win, and the game ends. With a short key you are
+    // brought round: the System takes the body, it stays on the road at the last step, and you wake in a new one.
+    if (last && pass) { if (keyFull(s)) end(s, 'win', KEY.win); else end(s, 'harvest', 'The System takes this body.'); }
+    else if (!pass && R.missEnds) end(s, 'fall', 'You missed the target.');
+    else if (last) end(s, 'fall', 'Liquidated at the last test.');
+    checkEnd(s);
+  }
+  // A thing a part does once a test, before you act. P: for a part that does things twice the repeat is a second go in
+  // the same test, when you choose, as the table in the Glitch paper has it.
+  function freed(s, p) {
+    p.frees += 1;
+    p.once = p.frees >= times(p);
+    if (p.frees > 1) s.fx.push({kind: 'twice', uid: p.uid});
+    else evidence(s, p);
+    tally(s, p.id, 'used');
+  }
+  function applyTest(s, a) {
+    const t = s.test;
+    switch (a.type) {
+      case 'begin': {
+        for (const p of s.parts) if (isShown(p)) tally(s, p.id, 'shown');
+        // Load's hold: at the mark, one part loses Condition as each test begins. A part that prevents a loss may step in.
+        if (R.loadWear && s.bills.load >= R.billActsAt) {
+          const live = s.parts.filter(p => isShown(p) && working(p));
+          if (live.length) damage(s, pick(s, live), R.loadWear, `Load is at ${s.bills.load}`);
+        }
+        t.quotes = [quote(s)];
+        t.turn = 1;
+        startTurn(s);
+        break;
+      }
+      case 'work': doWork(s, byUid(s, a.uid)); break;
+      case 'act': {
+        const p = byUid(s, a.uid), ad = def(p).act;
+        pay(s, p, useCost(s, p, ad.cost), def(p).name);
+        if (s.over) break;
+        if (ad.type === 'name') {
+          const line = `${def(p).name} sets this turn’s market roll to ${a.face > 0 ? '+' : a.face < 0 ? '−' : ''}${Math.abs(a.face)}.`;
+          if (!t.settled) { t.named = a.face; t.namedUid = p.uid; }
+          if (t.variant === 'falling') t.standing = a.face;
+          again(s, p, () => gain(s, p, ad.gain));
+          say(s, line, 'info');
+          // P: the repeat is the same roll chosen again, for the next turn. On the last turn there is none, and it is lost.
+          if (times(p) > 1) t.nameNext = {face: a.face, uid: p.uid, line};
+        }
+        if (ad.type === 'share') again(s, p, () => { for (const q of s.parts) if (q !== p && inPlay(q) && working(q)) gain(s, q, ad.gain); });
+        if (ad.type === 'guard' || ad.type === 'shield') {
+          t.guard = {uid: p.uid, kind: ad.type};
+          again(s, p, () => gain(s, p, ad.gain));
+          // The repeat waits for the next check.
+          if (times(p) > 1) t.guardNext = {uid: p.uid, kind: ad.type, free: ad.type === 'shield' && !R.glitchMembraneWearsBoth};
+        }
+        if (ad.type === 'insulate') again(s, p, () => {
+          for (let i = 0; i < ad.count; i++) t.stops.push(def(p).name);
+          say(s, ad.count === 1 ? `${def(p).name} will stop the next check.` : `${def(p).name} will stop the next ${ad.count} checks.`, 'good');
+          const n = ad.heal ? healMostDamaged(s, ad.heal) : 0;
+          if (n) say(s, `${def(p).name} mends ${n} Condition.`, 'good');
+        });
+        if (ad.type === 'inherit') {
+          // Held by Andy: read to the letter, a Gland that does things twice destroys two parts. P: it destroys
+          // RULES.glitchGlandDestroys, any past the one you chose picked at random, and its gain comes twice either way.
+          const doomed = [byUid(s, a.target)];
+          if (times(p) > 1) for (let i = 1; i < R.glitchGlandDestroys; i++) { const rest = s.parts.filter(q => q !== p && !doomed.includes(q)); if (rest.length) doomed.push(pick(s, rest)); }
+          for (const q of doomed) { removePart(s, q); say(s, `${def(q).name} is destroyed.`, 'hurt'); }
+          again(s, p, () => { p.bonus += ad.gain; say(s, `${def(p).name} gains ${ad.gain} value for good.`, 'hurt'); });
+        }
+        land(s, p);
+        afterPlay(s, p);
+        break;
+      }
+      case 'hold': doHold(s, a); break;
+      case 'rebid': {
+        const p = byUid(s, a.uid);
+        freed(s, p);
+        drawMarket(s, true);
+        s.fx.push({kind: 'reroll'});
+        // Acting unseen, the new roll is unseen too.
+        say(s, `${def(p).name} rolls the market again${sees(s) && t.variant !== 'open' ? ': ' + signedText(t.face) : ''}.`, 'market');
+        break;
+      }
+      case 'arm': {
+        const p = byUid(s, a.uid);
+        p.armed = !p.armed;
+        say(s, p.armed ? `${def(p).name} will refuse.` : `${def(p).name} will not refuse.`, 'info');
+        break;
+      }
+      case 'prime': {
+        // Its repeat is in what it gives, not in a second start: the Load is paid once.
+        const p = byUid(s, a.uid);
+        p.once = true;
+        p.primed = true;
+        tally(s, p.id, 'used');
+        evidence(s, p);
+        say(s, `${def(p).name} starts.`, 'info');
+        for (const b of BILLS) if (def(p).free.cost[b]) addBill(s, b, def(p).free.cost[b], def(p).name);
+        break;
+      }
+      case 'aim': {
+        const p = byUid(s, a.uid), q = byUid(s, a.target);
+        freed(s, p);
+        if (t.second === q.uid) t.second = t.aim;
+        t.aim = q.uid;
+        say(s, `${def(p).name} aims this turn’s check at ${def(q).name}.`, 'info');
+        break;
+      }
+      case 'shunt': {
+        const p = byUid(s, a.uid), m = shuntMove(s);
+        freed(s, p);
+        s.bills[m.from] -= 1;
+        s.bills[m.to] += 1;
+        see(s, 'bill:' + m.to);
+        say(s, `${def(p).name} moves 1 ${BILL_NAMES[m.from]} onto ${BILL_NAMES[m.to]}. ${BILL_NAMES[m.from]} ${s.bills[m.from]}, ${BILL_NAMES[m.to]} ${s.bills[m.to]}.`, 'bill');
+        break;
+      }
+      case 'transit': {
+        const p = byUid(s, a.uid), c = byUid(s, a.bring), q = byUid(s, a.target);
+        freed(s, p);
+        q.shown = false;
+        c.shown = true;
+        say(s, `${def(p).name} puts ${def(q).name} away and brings out ${def(c).name}.`, 'info');
+        break;
+      }
+      case 'dose': {
+        const id = s.doses[a.i];
+        // The first dose of a test is not used up while a part that keeps doses works in view.
+        const vault = s.parts.find(q => inPlay(q) && working(q) && def(q).passive && def(q).passive.type === 'keepdose' && q.fired < times(q));
+        if (vault) { fire(s, vault); say(s, `You take ${DOSES[id].name}. ${def(vault).name} keeps it.`, 'good'); }
+        else { s.doses.splice(a.i, 1); say(s, `You take ${DOSES[id].name}.`, 'info'); }
+        addBill(s, 'load', 1, DOSES[id].name);
+        if (s.over) break;
+        if (id === 'redline') {
+          t.mod += 2;
+          // Taken after the roll has landed, it still moves the roll: the part it landed on gets the 2.
+          const on = t.landed !== null ? byUid(s, t.landed) : null;
+          if (on) { const by = 2 * (def(on).market || 1); gain(s, on, by, 'the market roll'); s.fx.push({kind: 'roll', uid: on.uid, n: by}); }
+        }
+        if (id === 'recovery') heal(s, byUid(s, a.target), 2);
+        if (id === 'insulation') for (let i = 0; i < (DOSES[id].stops || 1); i++) t.stops.push(DOSES[id].name);
+        if (id === 'minute') t.extra += 1;
+        if (id === 'absolution') s.bills[a.bill] = Math.max(0, s.bills[a.bill] - 2);
+        break;
+      }
+      case 'end-turn': resolve(s); break;
+      case 'continue': {
+        if (s.over) break;
+        s.step += 1;
+        enterStep(s);
+        break;
+      }
+    }
+    return s;
+  }
+
+  // ---------- the doors the screen uses
+  function legalActions(s) {
+    if (s.over) return [];
+    switch (s.phase) {
+      case 'body': return meetActions(s);
+      case 'stop': return stopActions(s);
+      case 'turning': return turningActions(s);
+      case 'sign': return signActions(s);
+      case 'setup': return setupActions(s);
+      case 'act': return actActions(s);
+      case 'result': return [{type: 'continue', key: 'continue', at: 'flow', label: 'Continue'}];
+    }
+    return [];
+  }
+  function apply(s, a) {
+    if (s.over) return s;
+    s.fx = [];
+    if (a.type === 'bind') applyBind(s, a);
+    else if (a.type === 'show' || a.type === 'swap') applyArrange(s, a);
+    else if (s.phase === 'body') applyMeet(s);
+    else if (s.phase === 'stop') applyStop(s, a);
+    else if (s.phase === 'turning') applyTurning(s, a);
+    else if (s.phase === 'sign') applySign(s, a);
+    else applyTest(s, a);
+    if (s.phase === 'act' && s.test.variant === 'open' && !s.test.played && !s.over) fillField(s);
+    checkEnd(s);
+    settle(s);
+    return s;
+  }
+  // After every move. A bond both of whose parts are at 0 is spent, where healing is not to bring it back.
+  // And the name is read again, unless a test is under way.
+  function settle(s) {
+    if (!R.bindHealRestores) for (const p of s.parts) { const q = mate(s, p); if (q && !working(p) && !working(q)) p.lapsed = true; }
+    if (s.phase !== 'act' && !s.over) refreshName(s);
+  }
+  // Stopping a run by choice. A body is left only once the run has got past its first test.
+  function giveUp(s) {
+    if (s.over) return s;
+    if (s.step > 0 || (s.test && s.test.result)) end(s, 'fall', 'You stopped here.');
+    else s.over = {kind: 'fall', win: false, why: 'You stopped before the first test.', step: s.step, nobody: true};
+    return s;
+  }
+  const ENGINE = {newRun, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText,
+    sees, checkAims, fieldRoll, isShown, inPlay, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, keyFull, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
+    newWay, wayWith, turningAt, offerNow, nameOf, nameText, floorHeld, certifiable, targetOf, signsOpen, TRACK_IDS, FAMILY_IDS};
+  if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;
+  else root.PLEB_ENGINE = ENGINE;
+})(typeof window !== 'undefined' ? window : globalThis);

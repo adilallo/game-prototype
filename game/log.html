@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Big test log · Borrowed Bodies</title>
+  <link rel="stylesheet" href="style.css?v=50.1">
+  <style>
+    main { max-width:1060px; margin:auto; padding:24px 16px; }
+    h1 { font-size:24px; margin:0; }
+    h2 { font-size:18px; margin:20px 0 10px; }
+    .tools, .filters { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .tools { justify-content:space-between; }
+    .filters { margin:16px 0 10px; }
+    select { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px; }
+    .scroll { overflow:auto; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+    table { width:100%; white-space:nowrap; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+    th,td { padding:10px 12px; text-align:right; border-bottom:1px solid var(--line); }
+    tr:last-child td, tr:last-child th[scope] { border:0; }
+    th { text-align:left; }
+    thead { background:#e9e5db; font-size:12px; }
+    thead th:not(:first-child) { text-align:right; }
+    #summary th:first-child { position:sticky; left:0; background:var(--panel); }
+    #summary thead th:first-child { background:#e9e5db; }
+    .empty, .hint { color:#645f56; font-size:13px; }
+    .empty { text-align:left; padding:16px 12px; margin:0; }
+    .pass { color:var(--good); }
+    .miss, .bill, #warning { color:var(--bad); }
+    #live { font-weight:500; }
+    #history { max-height:420px; }
+    #history thead { position:sticky; top:0; }
+    #summary a { color:inherit; text-decoration:none; }
+    #summary a:hover { text-decoration:underline; }
+    .totals { font-variant-numeric:tabular-nums; margin:10px 0; }
+    @media(max-width:600px) { th,td { padding:9px 7px; font-size:12px; } main { padding:16px 10px; } }
+  </style>
+</head>
+<body>
+  <header class="top"><div><span class="brand">BORROWED BODIES</span> <span class="sub">Dev</span></div><span id="live"></span></header>
+  <main>
+    <div class="tools"><h1>Big test log</h1><button class="btn small" id="export">Export CSV ↓</button></div>
+    <p class="hint">Saved in this browser. Updates as you play. Select a test name to practice it in a new tab.</p>
+    <p id="warning" role="alert"></p>
+    <div class="filters">
+      <select id="mode" aria-label="Source"><option value="run">Runs</option><option value="practice">Practice</option><option value="assisted">Dev-assisted</option></select>
+      <select id="depth" aria-label="Depth"><option value="">All Depths</option><option value="1">Depth 1</option><option value="2">Depth 2</option><option value="3">Depth 3</option></select>
+      <select id="blind" aria-label="Starting Offload"><option value="">Any Offload</option><option value="low">Offload 0–1</option><option value="high">Offload 2+</option></select>
+      <select hidden id="deal" aria-label="Practice body"></select>
+    </div>
+    <p class="hint" id="scope"></p>
+    <div class="scroll" id="summary"></div>
+    <p class="totals" id="totals"></p>
+    <p class="hint">Passes / scored tests. Compare the same Depth with similar starting values. A few attempts can swing the rate sharply.</p>
+    <p class="hint">Averages use scored tests only. Margin is the final value minus target. Change is the gain or loss since turn 1. Check loss counts Condition actually lost to checks.</p>
+    <h2>Attempts</h2>
+    <div class="scroll" id="history"></div>
+    <p class="hint">Bill limits and stopped runs are listed separately. A final pass counts even with a short key. Dashes mark missing data. Older saves may lack starting parts, Offload or Dev history.</p>
+  </main>
+  <script src="data.js?v=50.1"></script>
+  <script src="testlog.js?v=50.1"></script>
+  <script src="log.js?v=50.1"></script>
+</body>
+</html>

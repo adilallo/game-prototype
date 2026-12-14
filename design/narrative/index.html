@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Borrowed Bodies · Dialogue branches</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1c302d;--muted:#556560;--edge:#cdd4cd;--paper:#f7f7f2;--accent:#146253;--light:#e3f0e9}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1160px;margin:auto;padding:36px 34px}
+h1,h2,p{margin:0}h1{font:normal 38px/1.2 Georgia,serif;letter-spacing:-.035em;margin:5px 0}
+h2{font-size:19px;font-weight:600;letter-spacing:-.02em}
+small,.hint,footer{font-size:14px;color:var(--muted)}.tag{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+header,.row,.tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tools{gap:8px}header{margin-bottom:26px}
+button,select{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid var(--edge);border-radius:7px;padding:8px 12px;font-size:14px}
+button:enabled:hover,select:hover{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #ae681f;outline-offset:3px}
+button:disabled{cursor:default;color:var(--muted);background:transparent;border-style:dashed}
+.stage{border-block:1px solid var(--edge);padding:20px 0 16px}
+#flow{display:grid;grid-template-columns:1fr 1.04fr 1.12fr .85fr;column-gap:5%;position:relative;margin:22px 0 16px}
+#flow section{display:grid;grid-template-rows:auto 1fr;gap:12px;z-index:1;min-width:0}
+.label{font-size:14px;font-weight:600;color:var(--muted)}
+.stack{display:grid;gap:8px;align-content:center}
+.box{background:#ebeee8;border-radius:8px;padding:19px 16px}
+.box strong{display:block;font-size:17px;line-height:1.3;margin-bottom:4px}
+#flow section:first-of-type .box{background:var(--light)}
+#flow button{font-size:16px;font-weight:550;text-align:left;padding:12px 14px}
+#flow .reply{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:51px}
+.reply small{font-size:13px;font-weight:400;text-align:right}
+.reply[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+.reply[aria-pressed=true] small{color:white}
+#flow .follow{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:16px 14px}
+.follow:enabled{color:var(--accent);border-color:#77a497}
+#forks{gap:20px}#lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.wire{fill:none;stroke:#aebdb5;stroke-width:1.4}.wire.on{stroke:var(--accent);stroke-width:2}
+#feedback{min-height:48px;background:#edeee8;padding:12px 16px;border-radius:7px}
+#feedback.offer{background:#f6ebd0;color:#614512}
+#feedback p+p{margin-top:3px}
+#past{margin:24px 0}#past .hint{margin-top:4px}
+table{border-collapse:collapse;width:100%;margin-top:12px;font-variant-numeric:tabular-nums}
+td,th{text-align:left;border-bottom:1px solid var(--edge);padding:10px 8px 10px 0}
+th{font-size:13px;font-weight:500;color:var(--muted)}
+td:last-child,th:last-child{text-align:right;padding-right:0}
+td button{border:0;background:transparent;text-decoration:underline;text-underline-offset:3px;color:var(--accent);padding:3px}
+td small{display:block;font-size:12px}
+details{border-top:1px solid var(--edge);padding:15px 0}
+summary{cursor:pointer;font-weight:550}details p{margin:10px 0;max-width:78ch}
+footer{margin-top:8px}
+@media(max-width:920px){
+ main{padding:22px 18px}#flow{column-gap:4%;grid-template-columns:.9fr 1.15fr 1.15fr .85fr}
+ #flow button,#flow .follow,.box{padding:11px 9px;font-size:15px}.label{font-size:13px}.box strong{font-size:16px}
+}
+@media(max-width:730px){
+ main{padding:18px 15px}h1{font-size:31px}header{margin-bottom:16px}.tools{gap:6px}
+ #flow{grid-template-columns:1fr;gap:14px;margin:12px 0}#lines{display:none}#flow section{gap:6px}
+ #flow .stack{grid-template-columns:1fr 1fr;gap:7px}.box{grid-column:1/-1}.box strong{display:inline;margin-right:7px}
+ #flow .reply{min-height:47px}.reply small{font-size:12px}#flow .follow{height:100%}
+ #feedback{padding:10px;font-size:14px}#past{margin-top:16px}
+ table,tbody{display:block}thead{display:none}tr{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;border-bottom:1px solid var(--edge);padding:10px 0}
+ td{border:0;padding:0}td:before{content:attr(data-col);font-size:12px;color:var(--muted);display:block}
+ td:first-child{grid-column:1/-1;font-weight:600}td:last-child{grid-column:2;grid-row:1}td small{display:inline;margin-left:4px}
+}
+
+#flow{grid-template-columns:.86fr 1.19fr 1fr;column-gap:5%}
+#flow.two{grid-template-columns:.85fr 1.12fr 1fr .85fr;column-gap:4%}
+#flow.three{grid-template-columns:.78fr 1.04fr .96fr .93fr .75fr;column-gap:3%}
+#flow button{padding:10px 12px}#flow .reply{min-height:54px}
+#flow .reply span{display:block}#flow .reply small{display:block;font-size:12px;text-align:left}
+#flow .reply .total{font-size:13px;white-space:nowrap;text-align:right}
+#flow .reply .total.earned{font-weight:600}
+#flow .reply[aria-pressed=true] small{color:#f3fff9}
+#flow .stack{gap:8px}
+#feedback strong{font-weight:600}
+#log td:nth-child(3){font-weight:500}#log tr.highlight td{background:#f6ebd0}
+#log tr.highlight td:first-child{padding-left:8px}
+#log tr.highlight td:last-child{padding-right:8px}
+#log td:last-child button{color:var(--accent)}
+#sampleNote{margin:10px 0;background:var(--light);padding:10px 14px;border-radius:7px}
+#version{font-variant-numeric:tabular-nums}
+@media(max-width:960px){
+ #flow.three{grid-template-columns:.8fr 1fr 1fr 1fr .8fr;column-gap:2%}
+ #flow .reply{flex-wrap:wrap;padding:8px}#flow .reply .total{font-size:12px}
+}
+@media(max-width:760px){
+ #flow,#flow.two,#flow.three{grid-template-columns:1fr;gap:13px}
+ #flow .stack{grid-template-columns:1fr 1fr}
+ #flow section{gap:5px}#lines{display:none}
+ .box{grid-column:1/-1}
+ #flow .reply{height:100%;padding:8px 10px}#flow .reply .total{text-align:left}
+ #flow .stack>button:only-child{grid-column:1/-1}
+ .tools{gap:5px}button,select{padding:8px}
+ #log td:nth-child(3){font-weight:400}
+}
+#progress{display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap}
+#key{display:flex;align-items:center;gap:8px;font-size:14px}
+#slots{display:inline-flex;gap:4px}
+#slots i{display:block;width:15px;height:15px;border:1px solid #adbab2;border-radius:3px;background:#fff}
+#slots i.filled{background:var(--accent);border-color:var(--accent)}
+#slots i.new{background:#b37a20;border-color:#915e13}
+#keyInfo{margin-top:10px;padding:6px 0;border:none}
+#keyInfo summary{color:var(--accent);font-size:14px}
+#keyInfo ul{padding-left:22px;margin:8px 0}
+#keyInfo li{margin:3px 0}
+#keyInfo p{font-size:14px;margin:8px 0}
+#keyInfo select{padding:4px 8px}
+#past{margin-top:15px}
+@media(max-width:730px){td:last-child{grid-row:1;grid-column:2}#progress{gap:7px 14px}}
+#pattern{margin-left:10px;font-weight:400}
+#log td{vertical-align:top}
+@media(min-width:731px) and (max-width:960px){#log td,#log th{font-size:13px}#log td small{font-size:12px}}
+@media(max-width:730px){td:last-child{grid-column:2;grid-row:1}#log tr.highlight{background:#f6ebd0;padding:10px}#log tr.highlight td:first-child{padding-left:0}}
+#keyInfo select{max-width:100%}
+#keyInfo .settings{display:flex;gap:12px 24px;flex-wrap:wrap;margin:14px 0 8px}
+.settings label{display:grid;gap:4px;font-size:14px;font-weight:550}
+#comparison{background:var(--light);padding:14px 16px;margin:12px 0;border-radius:8px}
+#comparison p{max-width:none}
+#comparison p:first-child{margin-top:0}
+#comparison p:last-child{margin-bottom:0}
+#comparison .stats{display:flex;flex-wrap:wrap;gap:10px 32px;margin:12px 0}
+.stats span{font-size:13px;color:var(--muted)}
+.stats strong{display:block;color:var(--ink);font-size:19px}
+@media(max-width:480px){#progress{gap:6px}#slots i{width:12px;height:12px}.settings label{min-width:0}}
+</style></head>
+<body><main>
+<header><div><div class="tag">Borrowed Bodies · Design draft</div>
+<h1>Dialogue branches</h1><p>Only the final reply earns a point. After you earn a boon, that track can still appear earlier in the conversation.</p></div>
+<div class="tools">
+<select id="example" aria-label="Try an example">
+<option value="">Try an example</option>
+<option value="glitchGhost">Glitch and Ghost on run 7</option>
+<option value="maskGhost">After Mask and Ghost</option>
+<option value="ghost">After earning Ghost</option>
+<option value="convergence">Choose your first boon</option>
+<option value="mixed">Explore all four tracks</option>
+<option value="switch">Earn a second boon</option>
+<option value="yourPath">Your Mask and Occult path</option>
+</select>
+<button id="reset">Start over</button><button id="shuffle">New branches</button></div></header>
+<div class="stage">
+<div class="row"><h2><span id="run"></span><span class="hint" id="pattern"></span></h2><div id="progress"><span class="hint" id="held"></span>
+<div id="key"><strong id="keyCount"></strong><span id="slots"></span></div></div></div>
+<div id="flow"></div>
+<div id="feedback" role="status"></div>
+<details id="keyInfo"><summary id="pickupLabel"></summary>
+<div class="settings">
+<label>Key rule for the whole path<select id="keyRule"></select></label>
+<label>Old bodies per run from here<select id="encounters">
+<option value="0">None</option><option value="1" selected>1</option><option value="2">Up to 2</option><option value="3">Up to 3</option>
+</select></label>
+</div>
+<p id="ruleNote"></p>
+<p id="yourKey"></p>
+<div id="comparison" aria-live="polite"></div>
+<p>The map uses the newest eligible bodies first. Gold squares show new pieces. Changing the rule keeps every dialogue choice.</p>
+<div id="powers"></div>
+<p>Each boon also powers parts of the sign you assign it to. Sign selection and tests happen in the playable. A full key lets you escape when you pass the last test.</p>
+</details>
+</div>
+<section id="past"><div class="row"><h2>Your path</h2><button id="undo">Undo last run</button></div>
+
+<p class="hint" id="pathHelp"></p><div id="log"></div></section>
+<details><summary>Which choices count?</summary>
+<p>Mask → Glitch gives Glitch one point. Mask → Glitch → Mask gives Mask one point. Every reply can affect later branches.</p>
+<p>End on the same track twice for your first boon. If runs 2 and 3 end differently, run 4 lets you start anywhere and then return to either earlier ending for its boon. Later boons take three points each, including earlier progress.</p>
+<p>Every reply stays in your path. Your boons keep working when you switch tracks. Only tracks whose boons you hold can give you key pieces.</p>
+</details>
+<details><summary>How do branches vary?</summary>
+<p>Conversations last one to four replies. You can branch into a different track, return to an earlier reply, explore one track more deeply or pass through all four. The same conversation type never appears twice in a row.</p>
+<p>Only tracks you haven’t earned can end a conversation. That includes a one-reply exchange. You get at least two endings until only one track remains. The dialogue preview ends when you earn all four boons.</p>
+<p><b>Start over</b> repeats the starting layout. <b>New branches</b> draws a different layout. Both clear your path. Changing an earlier choice can change later conversations.</p>
+<p>The labels show the structure only. Each option is a place for a written reply.</p>
+</details>
+<footer>Proposed timing and branches · Separate from the game and its saves</footer>
+</main>
+<script src="./scenes.js"></script><script src="./estimates.js"></script><script src="./map.js"></script>
+</body></html>

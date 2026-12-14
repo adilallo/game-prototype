@@ -1,0 +1,843 @@
+/* Borrowed Bodies · six big tests · the screen. Draws the state and turns clicks into engine actions.
+   state.way (what was spoken, which boons are on offer) is never drawn, except by the one test line behind ?show=1,
+   the thread of what was said (state.way.inbox), the boons (each lays its look over the cards of its family, and its
+   sentence is said once), the key, and the count of parts behind the Dev button.
+   No way is named, counted, coloured or marked anywhere on the page, and no family is named: not in text, not in a class
+   or a data attribute. A family is only ever its sign. A look's class says only which of the four it is, by number. */
+(function () {
+  'use strict';
+  const D = window.PLEB_DATA, E = window.PLEB_ENGINE, L = window.PLEB_LOG, R = D.RULES;
+  const SAVE = L.SAVE, KNOWN = L.PREFIX + 'known', BODIES = L.PREFIX + 'bodies', KEPT = L.PREFIX + 'kept', WAY = L.PREFIX + 'way';
+  const params = new URLSearchParams(location.search);
+  // For testing. ?all=1: looking again from the first stop, a turning in the first body, old bodies open on the first visit.
+  // ?show=1: one line with the hidden record. ?spoken=mask:2,ghost:3: start with those ways spoken that often.
+  // ?boons=mask:Yield,occult:3: start with those boons held, each on a family given by name or by its place among the signs.
+  // ?pieces=4: with a boon held, start with that many pieces in the key.
+  // A quick try opens in its own tab. No reading, resetting or writing run data there.
+  const trial = Object.hasOwn(D.BIG, params.get('try')) ? params.get('try') : null;
+  const practiceId = trial ? (globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random()) : null;
+  const ALL = params.get('all') === '1', SHOW = params.get('show') === '1';
+  const pairsOf = (v, num) => { const o = {}; for (const part of (v || '').split(',')) { const [k, n] = part.split(':'); if (E.TRACK_IDS.includes(k)) o[k] = num ? Number(n) || 0 : n; } return o; };
+  const GIVEN = params.get('spoken') || params.get('boons') || params.get('pieces') ? {spoken: pairsOf(params.get('spoken'), true), boons: pairsOf(params.get('boons'), false), pieces: Number(params.get('pieces')) || 0} : null;
+  const app = document.getElementById('app');
+  let state = null, picking = null, picked = null, panel = false, current = {};
+  // The Dev button's setting outlives "forget everything". ?dev=1 only decides it where the button has never been pressed.
+  const DEVKEY = L.PREFIX + 'dev';
+  let dev = !trial && (() => { try { const v = localStorage.getItem(DEVKEY); return v === null ? params.get('dev') === '1' : v === 'on'; } catch (e) { return params.get('dev') === '1'; } })();
+
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+  const targetOf = a => (a.target !== undefined ? a.target : a.uid);
+  const die = n => `<span class="die">${n}</span>`;
+  const ROLE = {producer: 'Producer', defender: 'Defender', support: 'Support'};
+  const BILLS = ['debt', 'offload', 'load'];
+  const AT3 = {
+    debt: `the Lender takes ${R.debtCut} Credit from every payout.`,
+    offload: 'you act before you see the roll and the aim.',
+    load: `a part loses ${R.loadWear} Condition as every test begins.`,
+  };
+
+  // ---------- saving
+  const read = (key, empty) => { if (trial) return empty; try { return JSON.parse(localStorage.getItem(key)) || empty; } catch (e) { return empty; } };
+  const write = (key, value) => { if (trial) return; try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage full or blocked: play goes on without it */ } };
+  const readKnown = () => Object.assign({runs: 0, met: 0, fresh: 0, seen: {}}, read(KNOWN, {}));
+  // What a "seen" key from the engine says in "What you know". Anything without an entry is not listed.
+  function entryOf(key) {
+    if (key.startsWith('big:')) {
+      const id = key.slice(4), spec = D.BIG[id];
+      if (spec) return {group: 'test', name: spec.name, text: spec.cue};
+    }
+    if (D.KNOW[key]) return D.KNOW[key];
+    const at = key.indexOf(':'), kind = key.slice(0, at), id = key.slice(at + 1);
+    if (kind === 'stop' && D.STOPS[id]) return {group: 'stops', name: D.STOPS[id].name, text: D.STOPS[id].text};
+    if (kind === 'change' && D.CHANGES[id]) return {group: 'changes', name: D.CHANGES[id].name, text: D.CHANGES[id].text};
+    return null;
+  }
+  // The run in the browser is the one copy of the road: bodies, what has been met, and how many runs have ended.
+  function sync() {
+    L.observe(state);
+    if (trial) {
+      if (state.test?.result || state.over) L.record(state, practiceId);
+      return;
+    }
+    const k = readKnown();
+    for (const key of state.seen) if (!k.seen[key]) { k.seen[key] = true; if (entryOf(key)) k.fresh += 1; }
+    k.met = Math.max(k.met, state.met);
+    if (state.over && !state.counted) { if (!state.over.nobody) k.runs += 1; state.counted = true; }
+    write(KNOWN, k);
+    write(BODIES, state.bodies);
+    write(KEPT, state.kept);
+    write(WAY, state.way);
+    write(SAVE, state);
+    if (state.test?.variant && (state.test.result || state.over)) L.record(state);
+  }
+  function start(seed, given) {
+    const k = readKnown(), way = read(WAY, null);
+    state = E.newRun(seed === undefined ? Math.floor(Math.random() * 1e9) : seed,
+      {bodies: read(BODIES, []), kept: read(KEPT, {}), way: given ? E.wayWith(way, given) : way, runs: k.runs, met: k.met, all: ALL});
+    if (seed !== undefined || given || ALL) state.devFrom = 0;
+    picking = null;
+    sync();
+    render();
+  }
+  // The Dev bar: a new body in which the voice offers one boon at once, without the talk. A sign still owed comes first.
+  function jump(i) {
+    const k = readKnown();
+    state = E.newRun(Math.floor(Math.random() * 1e9), {bodies: read(BODIES, []), kept: read(KEPT, {}), way: read(WAY, null), runs: k.runs, met: k.met, all: ALL});
+    state.devFrom = 0;
+    E.offerNow(state, i);
+    picking = null;
+    sync();
+    render();
+  }
+  // A button for each boon not yet held, told apart by its sentence. Nothing here names a way.
+  // Then the shortcuts for testing, and the count of how each part has fared over the whole playthrough.
+  function devBar() {
+    const offers = E.TRACK_IDS.map((t, i) => (state.way.held[t] ? '' : `<button class="btn small" data-ui="jump" data-i="${i}">${esc(D.BOONS[t].text)}</button>`)).join('') || 'all four are held.';
+    const live = !state.over, c = state.way.count;
+    const cuts = `<button class="btn small" data-ui="dev-piece"${live && E.TRACK_IDS.some(t => state.way.held[t]) && !E.keyFull(state) ? '' : ' disabled'}>Key +1</button>` +
+      BILLS.map(b => `<button class="btn small" data-ui="dev-bill" data-b="${b}"${live && state.bills[b] < R.billActsAt ? '' : ' disabled'}>${E.BILL_NAMES[b]} to ${R.billActsAt}</button>`).join('') +
+      `<button class="btn small" data-ui="dev-credit"${live ? '' : ' disabled'}>Credit +5</button><button class="btn small" data-ui="dev-count">Clear the count</button>`;
+    const rows = Object.keys(D.PARTS).map(id => { const x = c[id] || {}; return `<tr><td>${esc(D.PARTS[id].name)}</td>${['offered', 'taken', 'shown', 'used', 'broke'].map(k => `<td>${x[k] || 0}</td>`).join('')}</tr>`; }).join('');
+    return `<div class="devbar"><div>Offer at once: ${offers}</div><div>${cuts}</div>` +
+      `<a href="?try=stress" target="_blank" rel="noopener">Try the six big tests ↗</a> · <a href="log.html" target="_blank" rel="noopener">Big test log ↗</a>` +
+      `<details class="counts"><summary>Parts so far</summary><table><tr><th></th><th>Offered</th><th>Taken</th><th>Shown at a test</th><th>Used</th><th>Broke</th></tr>${rows}</table></details></div>`;
+  }
+  let after = null;
+  const canShow = () => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && typeof app.querySelector === 'function' && typeof document.createElement === 'function' && Boolean(document.body) && typeof document.body.animate === 'function';
+  function dispatch(a) {
+    if (after) return;
+    const before = state.phase === 'act' && !state.over && canShow() ? JSON.parse(JSON.stringify(state)) : null;
+    state = E.apply(state, a);
+    // With nothing left to decide this turn, it ends without asking.
+    const left = E.legalActions(state);
+    if (state.phase === 'act' && left.length === 1 && left[0].type === 'end-turn') {
+      // What the use itself did is still to be shown once the turn has ended.
+      const did = state.fx || [];
+      state = E.apply(state, left[0]);
+      state.fx = did.concat(state.fx || []);
+    }
+    picking = null;
+    sync();
+    // A turn that ends the test or the run is seen first: the screen as it was, the roll and the check landing on it, then what follows.
+    const moves = (state.fx || []).filter(x => x.kind === 'roll' || x.kind === 'check');
+    if (before && moves.length && (state.over || state.phase !== 'act')) {
+      const next = state;
+      before.fx = moves;
+      state = before; after = next;
+      render(true);
+      setTimeout(() => { state = after; after = null; state.fx = (state.fx || []).filter(x => x.kind !== 'roll' && x.kind !== 'check'); render(true); }, moves.length > 1 ? 1750 : 1100);
+      return;
+    }
+    render(true);
+  }
+
+  // ---------- buttons
+  function button(key) {
+    const g = current[key], a = g[0];
+    const cost = (a.cost ? ` <span class="cost">${esc(a.cost)}</span>` : '') + (a.fatal ? ' <span class="cost fatal">ends the run</span>' : '');
+    const flow = ['begin', 'end-turn', 'continue', 'leave', 'walk', 't-go', 'sign-go'].includes(a.type);
+    const cls = 'btn' + (flow ? ' primary' : '') + (a.fatal ? ' fatal' : '');
+    if (a.choice !== undefined) {
+      return `<span class="choice"><span class="choice-label">${esc(a.label)}${cost}</span>` +
+        g.map((x, n) => `<button class="${cls} small" data-key="${esc(key)}" data-n="${n}">${esc(x.choice)}</button>`).join('') + '</span>';
+    }
+    if (a.pick) return `<button class="${cls}${picking === key ? ' active' : ''}" data-key="${esc(key)}">${esc(a.label)}${cost}</button>`;
+    const roll = a.type === 'hold' && rollRest() !== null ? rollToken(rollFace() * (E.def(E.byUid(state, rollRest())).market || 1), 'rest') : '';
+    return `<button class="${cls}" data-key="${esc(key)}" data-n="0">${esc(a.label)}${cost}${roll}</button>`;
+  }
+  const buttons = test => Object.keys(current).filter(k => test(current[k][0])).map(button).join('');
+  // A choice made in two picks (the Bud's two points): after the first, only what can follow it.
+  const pickFrom = () => (picked === null ? current[picking] : current[picking].filter(a => a.heal && a.heal[0] === picked && a.heal.length > 1));
+  const pickOf = a => (picked !== null ? a.heal[1] : targetOf(a));
+  const hearts = (on, max) => { let h = ''; for (let i = 1; i <= max; i++) h += `<i class="heart${i <= on ? ' on' : ''}"></i>`; return h; };
+  function costTag(pd) {
+    const c = pd.work ? pd.work.cost : pd.act ? pd.act.cost : pd.free && pd.free.cost ? pd.free.cost : pd.trigger && pd.trigger.wear ? {cond: pd.trigger.wear} : null, text = c ? E.costText(c) : '';
+    return text ? `<span class="cost">costs ${esc(text.replace(/^\+/, ''))}</span>` : '';
+  }
+  const inTest = () => !state.over && ['setup', 'act'].includes(state.phase);
+  // A family's sign: a shape and a colour, and nothing that names it.
+  const SHAPES = {
+    circle: '<circle cx="8" cy="8" r="6.5"/>', square: '<rect x="2" y="2" width="12" height="12"/>', triangle: '<polygon points="8,1.5 15,14 1,14"/>',
+    diamond: '<polygon points="8,1 15,8 8,15 1,8"/>', cross: '<path d="M6 1h4v5h5v4h-5v5H6v-5H1V6h5z"/>', bar: '<rect x="1" y="5.5" width="14" height="5"/>',
+  };
+  const glyph = (fam, size) => `<svg class="sign" width="${size || 14}" height="${size || 14}" viewBox="0 0 16 16" fill="${D.SIGNS[fam].colour}" aria-hidden="true">${SHAPES[D.SIGNS[fam].shape]}</svg>`;
+  // A boon's look: which of the four lies over a family's cards, as a class that carries only its number.
+  const kindOn = fam => (state.way.boons[fam] ? D.BOONS[state.way.boons[fam]].kind : null);
+  const lookOf = fam => (state.way.boons[fam] ? ` look-${E.TRACK_IDS.indexOf(state.way.boons[fam])}` : '');
+  // On a card: the sign. Printed twice where the family does things twice.
+  const signOf = fam => (R.familySigns ? `<span class="sign-box">${glyph(fam)}${kindOn(fam) === 'twice' ? glyph(fam) : ''}</span>` : '');
+  const boonKind = p => (p.boon ? D.BOONS[p.boon].kind : null);
+  // What the last move did that the page may animate, and only straight after the move.
+  let fresh = false;
+  const fx = kind => (fresh ? (state.fx || []).filter(x => x.kind === kind) : []);
+  // The thread can be opened at any time except inside a test, and only once something has been said.
+  const inboxOpen = () => R.inbox && state.way.inbox.length > 0 && !(!state.over && ['setup', 'act', 'result'].includes(state.phase));
+
+  // ---------- this turn: what the player is shown before acting
+  function aimInfo(uid, guardSpent = false) {
+    const t = state.test;
+    const target = E.byUid(state, uid);
+    let guard = t.guard && !guardSpent ? E.byUid(state, t.guard.uid) : null;
+    if (guard && (!guard.shown || !E.working(guard))) guard = null;
+    if (t.stops.length) return {text: `${t.stops[0]} will stop the check.`, uid: null};
+    if (guard && t.guard.kind === 'guard') return {text: `${E.def(guard).name} will stop the check.`, uid: null};
+    if (!target || !target.shown || !E.working(target)) return {text: 'The check has nowhere to land.', uid: null};
+    const passed = guard && guard !== target, lands = passed ? guard : target;
+    // The aim is shown as ever. aimed: where it points when it cannot land there.
+    if (boonKind(lands) === 'unseen') return {text: passed ? `${E.def(guard).name} will take the check, and it cannot land there.` : `The check is aimed at ${E.def(target).name}. It cannot land there.`, uid: null, aimed: lands.uid};
+    if (passed) return {text: `${E.def(guard).name} will take the check.`, uid: guard.uid};
+    return {text: `Check aimed at ${E.def(target).name}`, uid: target.uid};
+  }
+  function aims() {
+    const t = state.test, targets = E.checkAims(t);
+    if (targets.length < 2) return [aimInfo(t.aim)];
+    const first = aimInfo(t.aim);
+    const guard = t.guard && E.byUid(state,t.guard.uid);
+    // When the first hit will break the Membrane, show the second on its original part.
+    const protectedFirst = state.parts.some(p => p.shown && E.working(p) && E.def(p).trigger?.type === 'restore' &&
+      p.fired < (boonKind(p) === 'twice' ? 2 : 1));
+    const breaks = guard && first.uid === guard.uid && guard.cond === 1 && !protectedFirst;
+    return [first, aimInfo(t.second, breaks)];
+  }
+  function marketInfo() {
+    const t = state.test, face = (t.named !== null ? t.named : t.face) + t.mod;
+    if (R.rollOnUsedPart) return 'Market roll';
+    const live = state.parts.filter(p => E.inPlay(p) && E.working(p)), kept = E.floorHeld(state);
+    const move = p => E.def(p).market * face * t.swing;
+    const moves = live.filter(p => move(p) && !(kept.includes(p.uid) && move(p) < 0)).map(p => `${E.def(p).name} ${signed(move(p))}`);
+    return `The market roll is ${signed(face)}.` + (face !== 0 && moves.length ? ` ${moves.join(', ')}.` : '');
+  }
+  const showing = () => E.sees(state) && state.phase === 'act' && !state.over;
+  // The roll as a thing you can follow: beside its number in the turn box, waiting on the part a hold would put it on, and set on the part it landed on.
+  const rollFace = () => { const t = state.test; return (t.named !== null ? t.named : t.face) + t.mod; };
+  const rollToken = (n, cls) => `<span class="rolltoken ${n > 0 ? 'up' : n < 0 ? 'down' : 'flat'}${cls ? ' ' + cls : ''}" >${signed(n)}</span>`;
+  const rollOpen = () => R.rollOnUsedPart && showing() && state.test.variant !== 'open' && state.test.landed === null && !state.test.played;
+  function rollRest() {
+    if (!R.holdRollOnAim || !rollOpen()) return null;
+    const q = state.test.aim === null ? null : E.byUid(state, state.test.aim);
+    return q && q.shown && E.working(q) ? q.uid : null;
+  }
+  function rollOn(p) {
+    const t = state.test;
+    if (state.phase === 'act' && !state.over && t.variant === 'open' && t.field[p.uid] !== undefined && p.shown && E.working(p)) {
+      if (!E.sees(state)) return hiddenRoll();
+      return rollToken(E.fieldRoll(t, p.uid), t.settled ? 'set' : 'field');
+    }
+    if (!R.rollOnUsedPart || !showing()) return '';
+    const n = rollFace() * (E.def(p).market || 1);
+    if (state.test.landed === p.uid) return rollToken(n, 'set');
+    if (!rollOpen()) return '';
+    return (rollRest() === p.uid ? rollToken(n, 'rest') : '') + (current['work:' + p.uid] || current['act:' + p.uid] ? rollToken(n, 'maybe') : '');
+  }
+
+  // ---------- pieces of the page
+  function header() {
+    if (trial) return `<header class="top"><div><span class="brand">BORROWED BODIES</span> <span class="sub">Practice · same body</span></div><a href="log.html?practice=1&amp;deal=${state.seed}" target="_blank" rel="noopener">Practice log ↗</a><a href="./">Back to game</a></header>`;
+    return `<header class="top"><div><span class="brand">BORROWED BODIES</span> <span class="sub">run ${state.run}</span></div>` +
+      `<div>${inboxOpen() ? `<button class="btn quiet" data-ui="inbox">${esc(D.TALK.inbox)}</button>` : ''}<button class="btn quiet" data-ui="panel">What you know${readKnown().fresh ? '<i class="dot"></i>' : ''}</button>` +
+      `<button class="btn quiet" data-ui="new">New run</button><button class="btn quiet${dev ? ' active' : ''}" data-ui="dev" aria-pressed="${dev}">Dev</button></div></header>`;
+  }
+  // Small versions of the check diamonds and market discs. No new sign on a part.
+  function emblem(id) {
+    const symbol = {
+      stress: '<path d="M9 2l7 10-7 10-7-10zM21 5v14m-2-12 2-2 2 2m-4 10 2 2 2-2"/>',
+      multiple: '<path d="M6 4l5 8-5 8-5-8zM18 4l5 8-5 8-5-8z"/>',
+      pressure: '<path d="M4 8l3 5-3 5-3-5zM16 2l7 10-7 10-7-10z"/>',
+      open: '<circle cx="5" cy="15" r="4"/><circle cx="19" cy="15" r="4"/><circle cx="12" cy="6" r="4"/>',
+      unfavourable: '<circle cx="6" cy="8" r="5"/><circle cx="18" cy="16" r="5"/><path d="M3 5l6 6M3 11l6-6m7 11h4"/>',
+      falling: '<path d="M2 4h6v6h6v6h8m-4-4 4 4-4 4"/>'
+    };
+    return `<svg class="emblem" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${symbol[id]}</svg>`;
+  }
+  function outlook() {
+    if (state.over || state.test?.variant) return '';
+    const d = Math.floor(state.step / 2), id = state.schedule[d], spec = D.BIG[id], step = d * 2 + 2;
+    return `<div class="outlook"><span class="eyebrow">Depth ${d + 1} · Step ${step}</span>` +
+      `<strong>${emblem(id)}${spec.name} · ${E.targetOf(step - 1)}</strong><span class="cue">${spec.cue}</span></div>`;
+  }
+  // The strip shows a turning from waking, wherever one stands.
+  function path() {
+    if (trial) return '<nav class="trials">' + Object.entries(D.BIG).map(([id, spec]) =>
+      `<a href="?try=${id}&amp;deal=${state.seed}" ${trial === id ? 'aria-current="page"' : ''}>${emblem(id)}${spec.name}</a>`).join('') + `<a href="?try=${trial}">New body ↻</a></nav>`;
+    const ph = state.phase, testing = ['setup', 'act', 'result'].includes(ph), turning = ['turning', 'sign'].includes(ph);
+    let html = '<div class="path">';
+    for (let i = 0; i < E.STEPS; i++) {
+      const past = i < state.step || Boolean(state.over && state.over.win), here = i === state.step && !state.over;
+      const lying = state.bodies.filter(b => b.step === i).length;
+      const revealed = i % 2 && Math.floor(i / 2) <= Math.floor(state.step / 2);
+      const title = revealed ? D.BIG[state.schedule[Math.floor(i / 2)]].name : i % 2 ? 'Big test' : 'Test';
+      const stop = `<span class="node${past || (here && (testing || turning)) ? ' done' : ''}${here && !testing && !turning ? ' now' : ''}">Stop</span>`;
+      const turn = E.turningAt(state, i) ? `<span class="node bend${past || (here && testing) ? ' done' : ''}${here && turning ? ' now' : ''}">${esc(D.TALK.place)}</span>` : '';
+      html += `<div class="path-step${here ? ' here' : ''}${turn ? ' wide' : ''}"><div class="path-name">Step ${i + 1}${lying ? `<span class="grave">${lying === 1 ? 'a body of yours' : lying + ' bodies of yours'}</span>` : ''}</div><div class="path-nodes">` +
+        stop + turn +
+        `<span class="node test${past ? ' done' : ''}${here && testing ? ' now' : ''}">${title} · ${E.targetOf(i)}</span></div></div>`;
+    }
+    return html + '</div>' + outlook();
+  }
+  // Debt is always on the bar. Offload and Load join it once something you hold costs them or they have ever gone up.
+  function billShown(b, known) {
+    if (b === 'debt' || state.bills[b] > 0 || known.seen['bill:' + b]) return true;
+    if (b === 'load' && state.doses.length) return true;
+    return state.parts.some(p => { const d = E.def(p), c = (d.work || d.act || d.free || {}).cost; return c && c[b]; });
+  }
+  function status() {
+    const lim = E.billLimit(state), known = readKnown();
+    let html = `<div class="status"><div class="stat credit"><span class="k">Credit</span><span class="v">${state.credit}</span></div>`;
+    for (const b of BILLS) {
+      if (!billShown(b, known)) continue;
+      const n = state.bills[b];
+      let pips = '';
+      for (let i = 1; i <= lim; i++) pips += `<i class="pip${i <= n ? ' on' : ''}${i === R.billActsAt ? ' mark' : ''}${i === lim ? ' cap' : ''}"></i>`;
+      const place = Object.keys(D.STOPS).map(id => D.STOPS[id]).find(x => x.pays === b);
+      html += `<div class="stat bill${n >= R.billActsAt ? ' acting' : ''}" title="At ${R.billActsAt}: ${esc(AT3[b])} At ${lim} the run ends. Pay it off at the ${esc(place.name)}, ${place.repay} Credit a point.">` +
+        `<span class="k">${E.BILL_NAMES[b]}</span><span class="pips">${pips}</span><span class="n">${n}/${lim}</span>` +
+        (n >= R.billActsAt ? `<span class="warn">${esc(AT3[b])}</span>` : '') + '</div>';
+    }
+    const alive = state.parts.filter(E.working).length;
+    html += `<div class="stat"><span class="k">Body</span><span class="n">${alive} of ${state.parts.length} working</span></div>`;
+    return html + '</div>';
+  }
+  // The System's name for this body: on every screen from waking, also where its strip is not. Nothing says why a word is in it.
+  // A word may be marked: left as a gap, printed twice, or run together with another. Marks change no rule.
+  function nameRow(dealt) {
+    const n = state.name;
+    let main;
+    if (n.own) main = esc(n.own.join(' '));
+    else {
+      const piece = x => { const w = esc(D.PARTS[x.id].word); return x.gap ? `<span class="gap">${w}</span>` : x.twice ? `${w} ${w}` : w; };
+      main = [n.head ? esc(E.nameOf(n.head, n.lead)) : ''].concat(n.words.map(w => `<span class="nw">${w.map(piece).join('')}</span>`)).filter(Boolean).join(' · ');
+    }
+    return `<div class="namebox${dealt ? ' dealt' : ''}"><span class="k">The System calls you</span><span class="nm">${main}${main ? '. ' : ''}${esc(n.standing)}</span></div>`;
+  }
+  // The key: one plain shape with a gap for each piece. No number, and no word but its placeholder label. It is on every
+  // screen once you hold a boon. A piece is a plain token in the colour of the way that took it: PLACEHOLDER art.
+  const token = (i, extra) => `<i class="piece${extra || ''}" style="background:${D.KEY.colours[i]}"></i>`;
+  function keyRow() {
+    const w = state.way;
+    if (!E.TRACK_IDS.some(t => w.held[t])) return '';
+    const got = fx('piece').reduce((n, x) => n + x.n, 0);
+    let html = '';
+    for (let i = 0; i < R.keySize; i++) html += i < w.key.length ? token(E.TRACK_IDS.indexOf(w.key[i]), i >= w.key.length - got ? ' new' : '') : '<i class="piece gap"></i>';
+    return `<div class="keybox"><span class="k">${esc(D.KEY.label)}</span><span class="keyshape">${html}</span></div>`;
+  }
+  // ?show=1 only: the hidden record, for testing. This is the one place a way or a family is named on the page.
+  function showLine() {
+    const w = state.way, T = E.TRACK_IDS, list = o => T.map(t => `${t} ${o[t]}`).join(', ');
+    return `<div class="showline">spoken: ${list(w.spoken)} (a boon is offered at ${R.speaksToOffer}) · offered and waiting: ${T.filter(t => w.ready[t]).join(', ') || 'none'} · held: ${T.filter(t => w.held[t]).join(', ') || 'none'} · boons: ${Object.keys(w.boons).map(f => `${f} ${w.boons[f]}`).join(', ') || 'none'} · signs met: ${w.met.join(', ') || 'none'} · key: ${w.key.join(', ') || 'empty'} · story parts told: ${w.story} · news waiting: ${w.mail.length} · thread: ${w.inbox.length} lines</div>`;
+  }
+  function changeLines(p) {
+    return (p.changes || []).filter(id => D.CHANGES[id]).map(id => `<div class="change ${id}"><b>${esc(D.CHANGES[id].name)}.</b> ${esc(D.CHANGES[id].text)}</div>`).join('');
+  }
+  const levelTag = lv => (lv ? ` <span class="lv">Level ${lv + 1}</span>` : '');
+  const NO_ROOM = 'You have no room for another part.';
+  function partCard(p) {
+    const d = E.def(p), testing = inTest();
+    const shown = E.inPlay(p);
+    const pickable = picking && current[picking] && pickFrom().some(a => pickOf(a) === p.uid);
+    // A bound part at 0 still counts while the other works: its number stays lit.
+    const off = !E.counts(state, p);
+    const moved = [fx('twice').some(x => x.uid === p.uid) ? 'again' : '', fx('look').some(x => E.FAMILY_IDS[x.i] === d.family) ? 'landed' : ''];
+    const cls = ['card', 'part', d.role, shown ? '' : 'covered', E.working(p) ? '' : off ? 'broken' : 'broken kept', p.spent && testing && shown ? 'spent' : '', pickable ? 'pickable' : ''].concat(moved).filter(Boolean).join(' ') + lookOf(d.family);
+    const base = E.baseValue(p), now = E.partValue(state, p);
+    let value;
+    if (off) value = `<span class="val off">${base}</span><span class="val-note">not counted</span>`;
+    else if (testing && now !== base) value = `<span class="val">${now}</span><span class="val-note">from ${base}</span>`;
+    else value = `<span class="val">${testing ? now : base}</span>`;
+    const flags = [], incoming = showing() ? aims() : [];
+    const checks = incoming.filter(a => a.uid === p.uid).length;
+    if (checks) flags.push(['dark', checks === 2 ? 'Two checks here' : 'Check lands here']);
+    if (incoming.some(a => a.aimed === p.uid)) flags.push(['mute', 'Check aimed here']);
+    if (!E.working(p)) flags.push(['bad', 'Broken']);
+    if (p.armed && testing && shown) flags.push(['good', 'Refusing']);
+    if (!p.shown) flags.push(['dark', 'Carried']);
+    if (p.spent && testing && shown) flags.push(['mute', 'Used']);
+    if (p.bonus) flags.push(['good', `+${p.bonus} this run`]);
+    if (p.once && testing && shown) flags.push(['mute', 'Done this test']);
+    return `<div class="${cls}" data-part="${p.uid}"${p.bind ? ` data-bond="${p.bind}"` : ''}${pickable ? ` data-pick="${p.uid}"` : ''}>` +
+      rollOn(p) + (checks ? checkToken('rest', state.test.strength, checks) : '') +
+      `<div class="card-top"><span class="role">${signOf(d.family)}${ROLE[d.role]}</span>${costTag(d)}</div>` +
+      `<div class="name">${esc(d.name)}${levelTag(p.lv)}</div>` +
+      `<div class="nums"><span class="value">${value}</span><span class="hearts" title="Condition">${hearts(p.cond, p.max)}</span></div>` +
+      `<div class="text">${esc(d.text)}</div>` + changeLines(p) +
+      (flags.length ? `<div class="flags">${flags.map(f => `<span class="flag ${f[0]}">${esc(f[1])}</span>`).join('')}</div>` : '') +
+      `<div class="card-actions">${buttons(a => a.at === 'part' && a.uid === p.uid)}${testing && E.whyNot(state, p) ? `<span class="na">${esc(E.whyNot(state, p))}</span>` : ''}` +
+      '</div></div>';
+  }
+  // A part you do not own: on a heap.
+  function offerCard(rec, cond, actions, gone) {
+    // A part you do not hold yet already has what its sign carries, and what is kept for its kind.
+    const pd = D.PARTS[rec.id], held = {id: rec.id, bonus: 0, lv: E.level(state, rec.id), changes: E.keptChanges(state, rec.id), boon: state.way.boons[pd.family] || null};
+    return `<div class="card ${pd.role}${gone ? ' gone' : ''}${lookOf(pd.family)}" data-card="${rec.id}"><div class="card-top"><span class="role">${signOf(pd.family)}${ROLE[pd.role]}</span>${costTag(pd)}</div><div class="name">${esc(pd.name)}${levelTag(held.lv)}</div>` +
+      `<div class="nums"><span class="val">${E.baseValue(held)}</span><span class="hearts" title="Condition">${hearts(cond, pd.cond)}</span></div>` +
+      `<div class="text">${esc(pd.text)}</div>${changeLines(held)}<div class="card-actions">${actions}</div></div>`;
+  }
+  // A boon's sentence is said once, beside its sign and a small card in its look, and not on every card that has it.
+  const chip = (fam, size) => `<span class="chip${lookOf(fam)}">${glyph(fam, size)}${kindOn(fam) === 'twice' ? glyph(fam, size) : ''}</span>`;
+  function boons() {
+    const fams = Object.keys(state.way.boons);
+    // Not on the sign screen, where the one just picked says its sentence itself.
+    if (!fams.length || (!state.over && state.phase === 'sign')) return '';
+    return `<div class="boons">${fams.map(f => `<div class="boon-row">${chip(f, 14)}<span>${esc(D.BOONS[state.way.boons[f]].text)}</span></div>`).join('')}</div>`;
+  }
+  function body() {
+    const shown = state.parts.filter(p => p.shown), carried = state.parts.filter(p => !p.shown);
+    let html = `<section class="zone"><h3>Your body <span class="count">showing ${shown.length} of ${E.slotsOf(state)}</span></h3>${boons()}<div class="row">${shown.map(partCard).join('')}</div></section>`;
+    if (carried.length) html += `<section class="zone under"><h3>Carried <span class="count">counts for nothing and cannot be used</span></h3><div class="row">${carried.map(partCard).join('')}</div></section>`;
+    return html;
+  }
+  function hand() {
+    if (!state.doses.length) return '';
+    let html = '<section class="zone hand"><h3>Doses</h3><div class="row">';
+    state.doses.forEach((id, i) => {
+      const d = D.DOSES[id], key = 'dose:' + i;
+      html += `<div class="card small dose"><div class="card-top"><span class="role">Dose</span><span class="cost">costs 1 Load</span></div><div class="name">${esc(d.name)}</div><div class="text">${esc(d.text)}</div>` +
+        `<div class="card-actions">${current[key] ? button(key) : ''}</div></div>`;
+    });
+    return html + '</div></section>';
+  }
+  function nameBox() {
+    const o = state.test.name, st = E.demandStatus(state);
+    const missed = state.test.result && !state.test.result.pass;
+    const word = missed ? ['bad', 'Test missed'] : st.failed ? ['bad', 'Not done'] : st.met ? ['good', 'Done'] : ['mute', 'Still open'];
+    // Only with RULES.nameAsks on.
+    return `<div class="label-box"><div class="eyebrow">The System asks</div>` +
+      `<div class="cond"><b>It asks:</b> ${esc(D.DEMANDS[o.demand].text)} <span class="cost">+${R.askBonus} Credit</span> <span class="flag ${word[0]}">${word[1]}</span></div></div>`;
+  }
+  function turnStrip() {
+    const t = state.test;
+    let html = '<div class="turns">';
+    for (let i = 0; i <= t.turns; i++) {
+      const q = t.quotes[i];
+      html += `<div class="turn${i === t.turn && state.phase === 'act' ? ' now' : ''}${q !== undefined ? ' done' : ''}"><span class="k">${i === 0 ? 'Start' : 'After turn ' + i}</span><span class="v">${q !== undefined ? q : '·'}</span></div>`;
+    }
+    return html + '</div>';
+  }
+  function lastBox() {
+    const l = state.test.last;
+    if (!l) return '';
+    const detail = l.market.concat(l.check).map(esc).join(' ');
+    if (!l.prices) return `<div class="last"><div class="eyebrow">Turn ${l.turn}</div><div>${detail}</div></div>`;
+    const prices = l.prices.map(n => `<b class="${n < 0 ? 'loss' : n > 0 ? 'gain' : ''}">${signed(n)}</b>`).join(' ');
+    const hits = l.hits.map(hit => hit.lost ? `${esc(hit.name)} <b>−${hit.lost} ◆</b>` : 'Stopped').join(' · ');
+    return `<details class="last receipt"><summary><span class="eyebrow">Turn ${l.turn}</span> ${prices} · ${hits || 'No hit'}</summary><div>${detail}</div></details>`;
+  }
+  function resultLines(res) {
+    return `<div class="result ${res.pass ? 'pass' : 'miss'}">${res.lines.map(l => `<div class="${esc(l.kind)}">${l.die ? die(l.die) : ''}${esc(l.text)}</div>`).join('')}</div>`;
+  }
+  // The score against the target, as a bar with the target marked on it.
+  const gaugeMax = (q, target) => Math.max(target * 1.3, q * 1.08);
+  function gauge(q, target) {
+    const max = gaugeMax(q, target), pc = n => (Math.max(0, Math.min(n, max)) / max * 100).toFixed(1);
+    return `<div class="gauge${q >= target ? ' ok' : ''}" data-q="${q}" data-target="${target}" data-max="${max}">` +
+      `<div class="g-nums"><span class="q">${q}</span><span class="g-next"></span></div>` +
+      `<div class="g-track"><i class="g-fill" style="width:${pc(q)}%"></i><i class="g-pre"></i><i class="g-mark" style="left:${pc(target)}%"><b>${target}</b></i></div></div>`;
+  }
+  const hiddenRoll = () => '<span class="concealed" aria-label="Hidden">?</span>';
+  const checkToken = (cls = '', n = state.test.strength, count = 1) =>
+    `<span class="checktoken${n > 1 ? ' heavy' : ''} ${cls}" aria-label="${count} × ${n} Condition">${count > 1 ? count + '×' : ''}−${n}<i class="heart on"></i></span>`;
+  function turnMarket(t) {
+    const visible = E.sees(state);
+    if (t.variant === 'open') return visible ? 'Market rolls on the parts' : 'Market hidden';
+    if (!visible) {
+      const known = t.variant === 'falling' && t.previous !== null ? `Standing ${signed(t.previous)} · ` : '';
+      return known + hiddenRoll().repeat(t.pair ? 2 : 1) + 'Market hidden';
+    }
+    if (!R.rollOnUsedPart) return esc(marketInfo());
+    const end = rollToken(rollFace(), t.settled ? 'gone' : '');
+    let dice = '';
+    if (t.pair) {
+      const low = t.pair.indexOf(Math.min(...t.pair));
+      dice = t.pair.map((n, i) => rollToken(n, 'draw' + (i === low ? '' : ' discard'))).join('');
+    } else if (t.variant === 'falling' && t.previous !== null) {
+      dice = `Standing ${rollToken(t.previous, 'prior')}${rollToken(t.incoming, 'draw' + (t.incoming > t.previous ? ' discard' : ''))}`;
+    }
+    return (dice ? dice + '<span class="lands">→</span>' : '') + end + 'Market roll';
+  }
+  function turnChecks(t) {
+    if (!E.sees(state)) return t.variant === 'pressure' ? checkToken() + 'Aim hidden' : hiddenRoll() + 'Check hidden';
+    const list = aims();
+    if (list.length > 1 && list[0].text === list[1].text && list[0].uid === null) return esc(list[0].text);
+    if (list.length === 2 && list[0].uid != null && list[0].uid === list[1].uid) {
+      return checkToken('', 1, 2) + esc(E.def(E.byUid(state, list[0].uid)).name);
+    }
+    return list.map(a => `<span class="aim">${a.uid != null ? checkToken() : ''}${esc(a.text)}</span>`).join('');
+  }
+  const retry = () => `<div class="flow"><a class="btn primary" href="?try=${trial}&amp;deal=${state.seed}">Retry with this body</a></div>`;
+  function testStage() {
+    const t = state.test, q = t.result ? t.result.quote : E.quote(state);
+    let html = `<div class="test-head"><div><div class="eyebrow">Step ${state.step + 1}</div><h2>${t.variant ? emblem(t.variant) + D.BIG[t.variant].name : 'A test'}</h2></div>` +
+      gauge(q, t.target) + '</div>';
+    if (t.rolls.length) html += t.rolls.map(r => `<div class="rollbox ${esc(r.kind)}">${r.die ? die(r.die) : ''}<span>${esc(r.text)}</span></div>`).join('');
+    if (t.name) html += nameBox();
+    if (state.phase === 'setup' && t.variant) html += `<div class="cue">${D.BIG[t.variant].cue}</div>`;
+    if (state.phase === 'setup') return html + `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
+    html += turnStrip() + lastBox();
+    if (state.phase === 'act') {
+      html += `<div class="turnbox"><div class="eyebrow">Turn ${t.turn} of ${t.turns}</div>` +
+        `<div class="prices">${turnMarket(t)}</div><div class="checks">${turnChecks(t)}</div></div>`;
+      html += `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
+    } else if (state.phase === 'result') {
+      html += resultLines(t.result) + (trial ? retry() : `<div class="flow">${buttons(a => a.at === 'flow')}</div>`);
+    }
+    return html;
+  }
+  // An old body holds nothing by itself: you read it. Each boon you hold takes one piece of the key from it, once, and
+  // leaves a small mark on it. The marks are plain dots, PLACEHOLDER, and not the looks the cards wear.
+  const marks = (b, fresh) => (b.seen.length ? `<span class="marks">${b.seen.map(t => E.TRACK_IDS.indexOf(t)).map(i => token(i, ' mark' + (fresh.includes(i) ? ' new' : ''))).join('')}</span>` : '');
+  function bodyStage() {
+    const m = state.meet, b = E.bodyHere(state), got = fx('piece').length > 0;
+    let html = `<div class="eyebrow">Step ${state.step + 1} · on the road</div><h2>One of your bodies</h2>`;
+    if (b) html += `<div class="oldbody${got ? ' got' : ''}"><p class="rule">It ended here on run ${b.run}. ${esc(b.why)}</p><p class="rule">${b.name ? `Its tag reads: <b>${esc(b.name)}</b>` : 'It has no tag.'}</p>${marks(b, got ? m.pieces : [])}</div>`;
+    return html + `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
+  }
+  // What was said: the other voice's lines and your replies. A note is something that happened in between, and is not said by either.
+  const said = lines => `<div class="talk">${lines.map(l => `<p class="${l.note ? 'note' : l.you ? 'you' : 'it'}">${l.you ? '<span class="who">You</span> ' : ''}${esc(l.text)}</p>`).join('')}</div>`;
+  // A turning: one conversation. Everything of the other voice is here and nothing of the System's: no target, no check,
+  // no pay, no bills. The voice is never named, and nothing says which way a reply belongs to or what it leads to.
+  function turningStage() {
+    const g = state.turning, replies = buttons(a => a.at === 'talk');
+    return `<div class="eyebrow">${esc(D.TALK.place)}</div>` + said(g.lines) + (replies ? `<div class="replies">${replies}</div>` : '') +
+      `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
+  }
+  // The sign screen. Nothing on it but the signs, and no word until one is picked: then that boon's sentence, once.
+  function signStage() {
+    const g = state.sign;
+    if (g.picked) return `<div class="signs">${chip(g.picked, 56).replace('class="chip', 'class="chip big')}</div><p class="prompt">${esc(D.BOONS[g.track].text)}</p>` +
+      `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
+    return (R.boonToldAtPick ? `<p class="prompt">${esc(D.BOONS[g.track].text)}</p>` : '') +
+      `<div class="signs">${g.signs.map(f => `<button class="btn sign-btn" data-key="sign:${E.FAMILY_IDS.indexOf(f)}" data-n="0">${glyph(f, 64)}</button>`).join('')}</div>`;
+  }
+  // The thread: every message and the reply given, in order, across bodies. Read only.
+  function inboxSheet() {
+    const runs = [];
+    for (const l of state.way.inbox) { if (!runs.length || runs[runs.length - 1].run !== l.run) runs.push({run: l.run, lines: []}); runs[runs.length - 1].lines.push(l); }
+    return `<h2>${esc(D.TALK.inbox)}</h2>` + runs.map(r => `<div class="eyebrow">Run ${r.run}</div>${said(r.lines)}`).join('');
+  }
+  function stopStage() {
+    const st = state.stop, th = st.thing;
+    let html = `<div class="eyebrow">Step ${state.step + 1} · a stop</div>`;
+    if (st.die) html += `<div class="rollbox">${die(st.die)}<span>You looked again and rolled ${st.die}.</span></div>`;
+    if (th.kind === 'nothing') html += '<h2>Nothing here</h2>';
+    if (th.kind === 'supply') {
+      const d = D.STOPS[th.id];
+      html += `<h2>${esc(d.name)}</h2><p class="rule">${esc(d.text)}</p>`;
+    }
+    if (th.kind === 'supply') {
+      if (th.id === 'certifier') html += `<p class="prompt">${th.done ? esc(th.result) : 'Choose one part below, or leave it.'}</p>`;
+      if (th.parts && !th.done) {
+        const n = state.parts.filter(p => p.shown).length, slots = E.slotsOf(state);
+        if (!E.room(state)) html += `<p class="prompt">${NO_ROOM}</p>`;
+        else if (n >= slots) html += `<p class="prompt">Your body shows ${n} of ${slots}. A new part is carried. Between tests you can swap it in.</p>`;
+      }
+      if (th.parts) html += `<div class="row">${th.parts.map((it, i) => offerCard(it, D.PARTS[it.id].cond - (it.worn ? 1 : 0), it.gone ? '<span class="na">Taken</span>' : current['get:' + i] ? button('get:' + i) : `<span class="na">${th.done || !E.canTake(state, it.id) ? '' : 'Not enough Credit'}</span>`, it.gone)).join('')}</div>`;
+      if (th.offers) {
+        html += '<div class="row">';
+        th.offers.forEach((id, i) => {
+          if (!id) return;
+          html += `<div class="card small dose"><div class="card-top"><span class="role">Dose</span><span class="cost">costs 1 Load when used</span></div><div class="name">${esc(D.DOSES[id].name)}</div><div class="text">${esc(D.DOSES[id].text)}</div><div class="card-actions">${current['buy:' + i] ? button('buy:' + i) : `<span class="na">${th.done ? 'One a visit' : state.doses.length >= R.doseMax ? 'You hold all you can' : 'Not enough Credit'}</span>`}</div></div>`;
+        });
+        html += '</div>';
+      }
+    }
+    if (th.kind === 'supply' && th.id === 'clinic') html += `<p class="prompt">${!state.parts.some(p => p.cond < p.max) ? 'Nothing needs healing.' : state.credit < D.STOPS.clinic.price ? 'You have no Credit for it.' : 'Use Heal on a part below.'}</p>`;
+    if (state.route) html += `<p class="prompt">Your next stop: the ${esc(D.STOPS[state.route].name)}.</p>`;
+    // A look or a pay-off you cannot pay for still shows, greyed, so its price is never a mystery.
+    const broke = E.isOpen(state, 'look') && st.looks < R.looks && !current.look;
+    const place = th.kind === 'supply' ? D.STOPS[th.id] : null;
+    const owed = place && place.pays && state.bills[place.pays] > 0 && !current['repay:' + place.pays];
+    const own = buttons(a => a.at === 'stop') + (owed ? `<button class="btn" disabled>Pay off 1 ${E.BILL_NAMES[place.pays]} <span class="cost">${place.repay} Credit</span></button>` : '');
+    return html + (own ? `<div class="flow">${own}</div>` : '') +
+      `<div class="flow">${broke ? `<button class="btn" disabled>Look again <span class="cost">${R.lookPrice} Credit</span></button>` : ''}${buttons(a => a.at === 'flow')}</div>`;
+  }
+  // A win: one blank screen, a PLACEHOLDER line, and a new game that starts with nothing kept.
+  const winStage = () => `<div class="winscreen"><p>${esc(D.KEY.win)}</p><button class="btn primary" data-ui="newgame">${esc(D.KEY.newGame)}</button></div>`;
+  function endStage() {
+    const o = state.over, result = state.test && state.test.result ? resultLines(state.test.result) : '';
+    if (trial) return `<h2>${esc(o.why)}</h2>${result}${retry()}`;
+    // A harvest shows nothing but the taking. The next body starts exactly as after a fall.
+    let html = `<div class="end loss"><div class="eyebrow">Run ${state.run} · ${o.kind === 'harvest' ? 'the last test passed' : 'stopped at step ' + (o.step + 1)}</div><h2>${esc(o.why)}</h2>${result}`;
+    if (state.labels.length) {
+      html += '<h3>What the System called you</h3><ul class="notes">';
+      for (const l of state.labels) html += `<li><b>Step ${l.step + 1}:</b> ${esc(l.title)}${l.met ? ' <span class="flag good">did what it asked</span>' : ''}</li>`;
+      html += '</ul>';
+    }
+    if (!o.nobody && (o.kind === 'fall' || R.passLeavesBody)) html += `<p class="rule">Your body stays on the road, at step ${o.step + 1}.</p>`;
+    return html + `<div class="flow"><button class="btn primary" data-ui="new">New run</button></div></div>`;
+  }
+  let logOpen = false;
+  function log() {
+    const lines = state.log.slice(-80);
+    return `<details class="logfold"${logOpen ? ' open' : ''}><summary>What happened</summary><div class="log" id="log">${lines.map(l => `<div class="line ${esc(l.kind)}">${esc(l.text)}</div>`).join('')}</div></details>`;
+  }
+  // One sheet. It opens with the basics and grows a line each time you meet something new.
+  function knowSheet() {
+    const k = readKnown(), groups = {stops: [], changes: [], bodies: [], test: [], body: [], bills: []};
+    for (const key of Object.keys(k.seen)) { const e = entryOf(key); if (e && groups[e.group]) groups[e.group].push(e); }
+    const TITLES = {stops: 'Stops', changes: 'Changes to a part', bodies: 'Your old bodies', test: 'In a test', body: 'Your body', bills: 'Bills'};
+    let html = `<h2>What you know</h2>
+      <ul><li>Your body is its parts. Each part is worth points.</li>
+      <li>A run is ${E.STEPS} steps. Each step is a stop, then a test.</li>
+      <li>A test is ${R.turns} turns. Each turn, use one part or hold. An ordinary check costs one part 1 Condition. At 0 it breaks. Every second test has a special rule.</li>
+      <li>${R.missEnds ? `Reach the target: ${R.payout} Credit. Miss it and the run ends. Debt at ${R.billMax} ends it too.`
+        : `Reach the target: ${R.payout} Credit. Miss it: ${R.failDebt} Debt. Debt at ${R.billMax} ends the run. So does having fewer than ${R.minWorking} working parts.`}</li>
+      <li>When a run ends, your body stays on the road.</li></ul>`;
+    for (const g of Object.keys(groups)) {
+      if (!groups[g].length) continue;
+      html += `<h3>${TITLES[g]}</h3>` + groups[g].map(e => `<div class="note"><b>${esc(e.name)}.</b> ${esc(e.text)}</div>`).join('');
+    }
+    const lying = state.bodies.length;
+    html += `<h3>So far</h3><p>Runs ended: ${k.runs}. Bodies of yours on the road: ${lying}.</p>`;
+    const mine = Object.keys(state.kept).filter(id => D.PARTS[id] && (E.level(state, id) || E.keptChanges(state, id).length));
+    if (mine.length) html += '<h3>What you keep</h3>' + mine.map(id => {
+      const lv = E.level(state, id), list = (lv ? ['level ' + (lv + 1)] : []).concat(E.keptChanges(state, id).map(c => D.CHANGES[c].name.toLowerCase()));
+      return `<div class="note"><b>${esc(D.PARTS[id].name)}.</b> ${esc(list.join(', '))}</div>`; }).join('');
+    html += '<p><button class="btn quiet" data-ui="forget">Forget everything and start over</button></p>';
+    return html;
+  }
+
+  // The bond is drawn, not written: a line over the row from one bound card to the other.
+  function drawBonds() {
+    if (typeof document.querySelector !== 'function') return;
+    const main = document.querySelector('main'), old = document.querySelector('svg.bonds');
+    if (old) old.remove();
+    if (!main) return;
+    const box = main.getBoundingClientRect(), done = [], lines = [];
+    for (const card of main.querySelectorAll('[data-bond]')) {
+      const other = main.querySelector(`[data-part="${card.dataset.bond}"]`);
+      if (!other || done.includes(card.dataset.part)) continue;
+      done.push(card.dataset.bond);
+      const a = card.getBoundingClientRect(), b = other.getBoundingClientRect();
+      const x1 = a.left + a.width / 2 - box.left, y1 = a.top - box.top, x2 = b.left + b.width / 2 - box.left, y2 = b.top - box.top;
+      lines.push(`<path d="M${x1} ${y1} C${x1} ${y1 - 26} ${x2} ${y2 - 26} ${x2} ${y2}"/><circle cx="${x1}" cy="${y1}" r="4.5"/><circle cx="${x2}" cy="${y2}" r="4.5"/>`);
+    }
+    if (lines.length) main.insertAdjacentHTML('beforeend', `<svg class="bonds" width="${box.width}" height="${main.scrollHeight}" aria-hidden="true">${lines.join('')}</svg>`);
+  }
+  // moved: straight after a move, so what it did may be animated once. A reload or a sheet opening animates nothing.
+  function render(moved) {
+    fresh = Boolean(moved);
+    current = {};
+    if (!after) for (const a of E.legalActions(state)) (current[a.key] = current[a.key] || []).push(a);
+    if (picking && !current[picking]) picking = null;
+    if (!picking) picked = null;
+    let stage;
+    const signing = !state.over && state.phase === 'sign';
+    if (state.over) stage = endStage();
+    else if (signing) stage = signStage();
+    else if (state.phase === 'turning') stage = turningStage();
+    else if (state.phase === 'body') stage = bodyStage();
+    else if (state.phase === 'stop') stage = stopStage();
+    else stage = testStage();
+    const PICK = {hold: 'Choose the part to heal.', aim: 'Choose where the check lands.', swap: 'Choose the part it replaces.', transit: 'Choose the part it replaces.', act: 'Choose the part to destroy.', dose: 'Choose the part to heal.', bind: 'Choose the part it binds to.'};
+    const pickBar = picking ? `<div class="pickbar">${picked !== null ? 'Choose the second part.' : PICK[current[picking][0].type] || 'Choose a part.'} <button class="btn quiet" data-ui="cancel">Cancel</button></div>` : '';
+    // At a turning the System's strip is not drawn: no Credit, no bills. Its name for you stays.
+    const away = !state.over && state.phase === 'turning';
+    if (panel === 'inbox' && !inboxOpen()) panel = false;
+    const sheet = panel ? `<div class="overlay" data-ui="close"><div class="sheet">${panel === 'inbox' ? inboxSheet() : knowSheet()}<p><button class="btn primary" data-ui="close">Close</button></p></div></div>` : '';
+    // The sign screen is a screen of its own: the signs and your body, and nothing of the road, the System or the log.
+    // It comes in after a yes with a short animation.
+    if (state.over && state.over.win) app.innerHTML = winStage();
+    else if (signing) app.innerHTML = header() + (dev ? devBar() : '') + (SHOW ? showLine() : '') + nameRow(fx('look').length > 0 && Boolean(state.name.own)) + keyRow() + `<div class="cols solo"><main><section class="stage sign${fx('accept').length ? ' arrive' : ''}">${stage}</section>${pickBar}${body()}</main></div>` + sheet;
+    else app.innerHTML = header() + (dev ? devBar() : '') + path() + (away ? '' : status()) + nameRow() + keyRow() + (SHOW ? showLine() : '') +
+      `<div class="cols"><main><section class="stage${away ? ' voice' : ''}">${stage}</section>${pickBar}${body()}${hand()}</main><aside>${log()}</aside></div>` + sheet;
+    const box = document.getElementById('log');
+    if (box) box.scrollTop = box.scrollHeight;
+    const road = app.querySelector?.('.path'), here = road?.querySelector('.here');
+    if (here && road.scrollWidth > road.clientWidth) road.scrollLeft = Math.max(0, here.offsetLeft - road.offsetLeft - 12);
+    drawBonds();
+    if (app.classList) { app.classList.remove('late', 'rolled'); if (fresh) showMoves(); }
+    fresh = false;
+  }
+  if (app.style) app.style.setProperty('--fx', `${R.acceptMs}ms`);
+  if (typeof window.addEventListener === 'function') window.addEventListener('resize', drawBonds);
+
+  // Pointing at a part's use, or at Hold, shows where the roll would go.
+  function rollPoint(e) {
+    const b = e.target.closest && e.target.closest('[data-key]'), k = b ? b.dataset.key : '';
+    const uid = /^(work|act):/.test(k) ? k.split(':')[1] : null;
+    app.querySelectorAll('.roll-here').forEach(c => c.classList.remove('roll-here'));
+    app.classList.toggle('roll-away', uid !== null);
+    app.classList.toggle('roll-stay', k === 'hold');
+    if (uid !== null) { const c = app.querySelector(`[data-part="${uid}"]`); if (c) c.classList.add('roll-here'); }
+    const t = state.test;
+    if (showing() && t.variant === 'open' && !t.settled && t.mod) {
+      for (const token of app.querySelectorAll('.card > .field')) {
+        const cardUid = Number(token.parentElement.dataset.part);
+        const n = E.fieldRoll(t, cardUid, uid === null ? t.aim : Number(uid));
+        token.textContent = signed(n);
+        token.className = 'rolltoken field ' + (n > 0 ? 'up' : n < 0 ? 'down' : 'flat');
+      }
+    }
+    foresee(b);
+  }
+  // The score a button leads to, drawn on the bar while you point at it. Never while the roll and the aim are hidden.
+  function foresee(b) {
+    const g = app.querySelector('.gauge');
+    if (!g) return;
+    const pre = g.querySelector('.g-pre'), next = g.querySelector('.g-next');
+    pre.style.width = '0'; next.textContent = ''; g.classList.remove('to-ok', 'to-miss');
+    const a = b && current[b.dataset.key] && showing() ? current[b.dataset.key][Number(b.dataset.n || 0)] : null;
+    if (!a || a.pick || !['work', 'act', 'hold', 'dose'].includes(a.type)) return;
+    let to;
+    try {
+      const turn = state.test.turn;
+      let sim = E.apply(JSON.parse(JSON.stringify(state)), a);
+      const left = E.legalActions(sim);
+      if (!sim.over && sim.phase === 'act' && left.length === 1 && left[0].type === 'end-turn') sim = E.apply(sim, left[0]);
+      const t = sim.test;
+      to = t.result ? t.result.quote : t.quotes[turn] !== undefined ? t.quotes[turn] : E.quote(sim);
+    } catch (err) { return; }
+    const q = Number(g.dataset.q), target = Number(g.dataset.target), max = Number(g.dataset.max), pc = n => Math.max(0, Math.min(n, max)) / max * 100;
+    if (to === q) return;
+    pre.style.left = pc(Math.min(q, to)) + '%'; pre.style.width = Math.abs(pc(to) - pc(q)) + '%';
+    next.textContent = '→ ' + to;
+    g.classList.add(to >= target ? 'to-ok' : 'to-miss');
+  }
+  // After a move: the roll goes to the part it landed on, then the check to the part it hit, then the next roll is rolled.
+  function showMoves() {
+    if (!canShow() || !inTest() && !(state.test && state.test.result)) return;
+    const rolls = fx('roll'), checks = fx('check'), turned = fx('turn').length > 0, reroll = fx('reroll').length > 0;
+    if (!rolls.length && !checks.length && !turned && !reroll) return;
+    const from = app.querySelector('.turnbox') || app.querySelector('.turns');
+    if (!from) return;
+    const f = from.getBoundingClientRect();
+    let at = 0;
+    const fly = (html, cls, card, toSel, start, hit) => {
+      const dest = card && (card.querySelector(toSel) || card), d = dest ? dest.getBoundingClientRect() : null;
+      const el = document.createElement('span');
+      el.className = cls + ' fly'; el.innerHTML = html;
+      el.style.left = (f.left + 14) + 'px'; el.style.top = (f.top + 22) + 'px';
+      document.body.appendChild(el);
+      const dx = d ? d.left + d.width / 2 - f.left - 28 : 60, dy = d ? d.top - f.top - 26 : 0;
+      const frames = hit === false
+        ? [{transform: 'translate(0,0)', opacity: 1}, {transform: `translate(${dx}px,${dy}px) scale(1.25)`, opacity: 1, offset: .55}, {transform: `translate(${dx + 46}px,${dy - 34}px) scale(.8)`, opacity: 0}]
+        : [{transform: 'translate(0,0)', opacity: 1}, {transform: `translate(${dx}px,${dy}px) scale(1.5)`, opacity: 1, offset: .45}, {transform: `translate(${dx}px,${dy}px) scale(1)`, opacity: 1, offset: .6}, {transform: `translate(${dx}px,${dy}px) scale(1)`, opacity: 0}];
+      el.animate(frames, {duration: 900, delay: start, easing: 'ease-in-out', fill: 'both'}).onfinish = () => el.remove();
+      if (card) card.animate([{transform: 'none'}, {transform: hit === false ? 'scale(1.03)' : 'translateY(4px)'}, {transform: 'none'}], {duration: 260, delay: start + 400});
+    };
+    for (const roll of rolls) {
+      const n = roll.n;
+      fly((n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n), 'rolltoken ' + (n > 0 ? 'up' : n < 0 ? 'down' : 'flat'), app.querySelector(`[data-part="${roll.uid}"]`), '.value', at);
+    }
+    if (rolls.length) at += 650;
+    const lost = new Map();
+    for (const [i, check] of checks.entries()) {
+      const card = check.uid === null ? null : app.querySelector(`[data-part="${check.uid}"]`), start = at + i * 100;
+      fly(`−${check.n}<i class="heart on"></i>`, 'checktoken', card, '.hearts', start, check.hit);
+      if (!card || !check.hit) continue;
+      const hearts = [...card.querySelectorAll(after ? '.hearts .heart.on' : '.hearts .heart:not(.on)')];
+      if (after) hearts.reverse();
+      const skip = lost.get(check.uid) || 0;
+      for (const heart of hearts.slice(skip, skip + check.lost)) {
+        heart.animate([{transform: 'rotate(45deg) scale(1)'}, {transform: 'rotate(45deg) scale(1.9)', background: '#b3402e'}, {transform: 'rotate(45deg) scale(1)'}], {duration: 520, delay: start + 400});
+      }
+      lost.set(check.uid, skip + check.lost);
+    }
+    if (checks.length) at += 650;
+    const wait = at ? at + 250 : 0;
+    app.style.setProperty('--late', wait + 'ms');
+    app.classList.add('late');
+    // Roll the visible dice together. The real faces live in the engine, never in the animation.
+    const t = state.test;
+    if (!(turned || reroll) || !showing()) { app.classList.add('rolled'); return; }
+    const selector = t.variant === 'open' ? '.card .field' : t.pair || t.previous !== null ? '.turnbox .draw' : '.turnbox .rolltoken';
+    const dice = [...app.querySelectorAll(selector)];
+    if (t.variant === 'stress' && turned) dice.push(...app.querySelectorAll('.turnbox .checktoken'));
+    if (!dice.length) { app.classList.add('rolled'); return; }
+    const ends = dice.map(el => ({el, html: el.innerHTML, cls: el.className, hit: el.classList.contains('checktoken')}));
+    let frame = 0;
+    const spin = () => {
+      if (!dice[0].isConnected) return;
+      const done = frame++ >= 14;
+      for (const {el, html, cls, hit} of ends) {
+        if (done) { el.innerHTML = html; el.className = cls; continue; }
+        const faces = hit ? D.BIG.stress.hits : t.variant === 'open' ? D.BIG.open.faces : R.marketFaces;
+        const v = faces[Math.floor(Math.random() * faces.length)];
+        el.innerHTML = hit ? `−${v}<i class="heart on"></i>` : signed(v);
+        el.className = hit ? 'checktoken spin' : 'rolltoken spin ' + (v > 0 ? 'up' : v < 0 ? 'down' : 'flat');
+      }
+      if (done) app.classList.add('rolled');
+      else setTimeout(spin, 60 + frame * 9);
+    };
+    setTimeout(spin, wait);
+  }
+  if (typeof app.addEventListener === 'function') { app.addEventListener('mouseover', rollPoint); app.addEventListener('focusin', rollPoint); }
+
+  if (typeof app.addEventListener === 'function') app.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('logfold')) { logOpen = e.target.open; const box = document.getElementById('log'); if (box) box.scrollTop = box.scrollHeight; } }, true);
+
+  const FATAL = 'That would end the run. Do it anyway?';
+  app.addEventListener('click', e => {
+    if (after) return;
+    const ui = e.target.closest('[data-ui]'), key = e.target.closest('[data-key]'), pk = e.target.closest('[data-pick]');
+    if (key && current[key.dataset.key]) {
+      const g = current[key.dataset.key];
+      if (g[0].pick && key.dataset.n === undefined) { picking = picking === key.dataset.key ? null : key.dataset.key; picked = null; return render(); }
+      const a = g[Number(key.dataset.n || 0)];
+      if (a.fatal && !confirm(FATAL)) return;
+      return dispatch(a);
+    }
+    if (pk && picking && current[picking]) {
+      const a = pickFrom().find(x => String(pickOf(x)) === pk.dataset.pick);
+      if (a && a.heal && a.heal.length > 1 && picked === null) { picked = a.heal[0]; return render(); }
+      if (a && a.fatal && !confirm(FATAL)) return;
+      if (a) return dispatch(a);
+    }
+    if (ui) {
+      const cmd = ui.dataset.ui;
+      if (cmd === 'close' && e.target.closest('.sheet') && !e.target.closest('button')) return;
+      if (cmd === 'jump') {
+        if (!state.over) { state = E.giveUp(state); sync(); }
+        return jump(Number(ui.dataset.i));
+      }
+      if (cmd === 'new') {
+        if (!state.over) {
+          if (!confirm('Stop this run here and start another?')) return;
+          state = E.giveUp(state);
+          sync();
+        }
+        return start();
+      }
+      // Dev shortcuts. They change the saved run directly and are for testing only.
+      if (['dev-piece','dev-bill','dev-credit'].includes(cmd) && !state.over && state.devFrom === undefined)
+        state.devFrom = state.step + (state.test?.result ? 1 : 0);
+      if (cmd === 'dev-piece' && !state.over) { const t = E.TRACK_IDS.find(x => state.way.held[x]); if (t && !E.keyFull(state)) state.way.key.push(t); sync(); }
+      if (cmd === 'dev-bill' && !state.over) { const b = ui.dataset.b; state.bills[b] = Math.max(state.bills[b], R.billActsAt); if (!state.seen.includes('bill:' + b)) state.seen.push('bill:' + b); sync(); }
+      if (cmd === 'dev-credit' && !state.over) { state.credit += 5; sync(); }
+      if (cmd === 'dev-count') { state.way.count = {}; sync(); }
+      if (cmd === 'newgame') {
+        for (const name of [SAVE, KNOWN, BODIES, KEPT, WAY]) localStorage.removeItem(name);
+        panel = false;
+        return start();
+      }
+      if (cmd === 'panel') { panel = 'know'; const k = readKnown(); k.fresh = 0; write(KNOWN, k); }
+      if (cmd === 'inbox') panel = 'inbox';
+      if (cmd === 'close') panel = false;
+      if (cmd === 'cancel') { picking = null; picked = null; }
+      if (cmd === 'dev') { dev = !dev; try { localStorage.setItem(DEVKEY, dev ? 'on' : 'off'); } catch (e) { /* blocked storage: the setting lasts until reload */ } }
+      if (cmd === 'forget' && confirm('Forget everything you know, every body you left and the big test log?')) {
+        for (const name of [SAVE, KNOWN, BODIES, KEPT, WAY, L.KEY]) localStorage.removeItem(name);
+        panel = false;
+        return start();
+      }
+      render();
+    }
+  });
+
+  const asked = params.get('seed');
+  const saved = read(SAVE, null);
+  const seeded = asked !== null && asked !== '' && !Number.isNaN(Number(asked));
+  if (trial) {
+    const deal = params.get('deal');
+    const reuse = /^[0-9]{1,9}$/.test(deal);
+    state = E.newRun(reuse ? Number(deal) : Math.floor(Math.random() * 5e8));
+    // Only the opening deal repeats. Each practice test gets fresh rolls.
+    state.rng = Math.floor(Math.random() * 5e8);
+    state.step = 1;
+    state.schedule = [trial, ...state.schedule.filter(id => id !== trial)].slice(0, 3);
+    state.seen = ['big:' + trial];
+    E.apply(state, {type: 'leave'});
+    render();
+  } else if (seeded || GIVEN) start(seeded ? Number(asked) : undefined, GIVEN);
+  else if (saved && saved.version === 50) { state = saved; L.record(state); render(); }
+  else start();
+})();
