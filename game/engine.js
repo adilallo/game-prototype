@@ -1,4 +1,4 @@
-/* Plebtown · six big tests · rules engine.
+/* Game Prototype · rules engine.
    No screen code: a plain state object goes in, the same kind of object comes out.
    legalActions(state) lists every move open right now; apply(state, action) makes one.
    A step is: an old body (if one of yours lies here), a stop, a test. Before the first small test of every body after the
@@ -44,7 +44,6 @@
   // isShown: it has a place in the body, so it counts, it acts, the System sees it and a check can be aimed at it.
   // A carried part is none of those, whatever boon it has.
   const isShown = p => p.shown;
-  const inPlay = isShown;
   const boonKind = p => (p.boon ? BOONS[p.boon].kind : null);
   // A part that does things twice: each thing of its own runs twice for one use and one charge.
   const times = p => (boonKind(p) === 'twice' ? 2 : 1);
@@ -75,9 +74,9 @@
   const say = (s, text, kind) => { s.log.push({text, kind: kind || 'info'}); };
   // What this run has met. The screen keeps these between runs as "What you know".
   const see = (s, key) => { if (!s.seen.includes(key)) s.seen.push(key); };
-  const passive = (s, type) => s.parts.find(q => inPlay(q) && def(q).passive && def(q).passive.type === type && working(q));
+  const passive = (s, type) => s.parts.find(q => isShown(q) && def(q).passive && def(q).passive.type === type && working(q));
   // A part that steps in by itself does so once a test: twice, if it does things twice, the repeat waiting for the next such thing.
-  const defender = (s, type) => s.parts.find(q => inPlay(q) && def(q).trigger && def(q).trigger.type === type && working(q) && q.fired < times(q));
+  const defender = (s, type) => s.parts.find(q => isShown(q) && def(q).trigger && def(q).trigger.type === type && working(q) && q.fired < times(q));
   function fire(s, q) {
     q.fired += 1;
     if (q.fired >= times(q)) q.spent = true;
@@ -149,9 +148,8 @@
     say(s, `+${n} ${BILL_NAMES[name]}${why ? ' (' + why + ')' : ''}: now ${s.bills[name]} of ${billLimit(s)}.`, 'bill');
     checkEnd(s);
   }
-  // raw: outside a test, where nothing can step in.
-  function damage(s, p, n, why, raw) {
-    const plate = raw ? null : defender(s, 'restore');
+  function damage(s, p, n, why) {
+    const plate = defender(s, 'restore');
     if (plate) { fire(s, plate); say(s, `${def(p).name} would lose ${n} Condition${why ? ' (' + why + ')' : ''}. ${def(plate).name} prevents it.`, 'good'); return; }
     if (p.cond <= 0) return;
     const took = Math.min(n, p.cond);
@@ -159,14 +157,14 @@
     say(s, `${def(p).name} loses ${took} Condition${why ? ' (' + why + ')' : ''}.${p.cond === 0 ? ' It is broken.' : ''}`, 'hurt');
     if (p.cond === 0) tally(s, p.id, 'broke');
   }
-  function heal(s, p, n) { const before = p.cond; p.cond = Math.min(p.max, p.cond + n); return p.cond - before; }
+  function heal(p, n) { const before = p.cond; p.cond = Math.min(p.max, p.cond + n); return p.cond - before; }
   function healMostDamaged(s, n) {
     let done = 0;
     for (let i = 0; i < n; i++) {
       let worst = null;
       for (const p of s.parts) if (p.cond < p.max && (!worst || p.max - p.cond > worst.max - worst.cond)) worst = p;
       if (!worst) break;
-      done += heal(s, worst, 1);
+      done += heal(worst, 1);
     }
     return done;
   }
@@ -197,7 +195,7 @@
     s.evidence[f] = (s.evidence[f] || 0) + 1;
   };
   function gain(s, p, n, why) {
-    if (!inPlay(p)) return;
+    if (!isShown(p)) return;
     p.temp += n;
     say(s, `${def(p).name} +${n} value${why ? ' (' + why + ')' : ''}.`, 'gain');
   }
@@ -247,10 +245,10 @@
   // A heap never shows one that cannot.
   function canTake(s, id) {
     if (!room(s)) return false;
-    const comesOut = shownCount(s) < slotsOf(s) && !signFull(s, PARTS[id].family);
-    return comesOut || s.parts.length - shownCount(s) < R.carryMax;
+    const shown = shownCount(s);
+    const comesOut = shown < slotsOf(s) && !signFull(s, PARTS[id].family);
+    return comesOut || s.parts.length - shown < R.carryMax;
   }
-  const notOwned = s => { const owned = s.parts.map(p => p.id); return Object.keys(PARTS).filter(x => !owned.includes(x)); };
   function certify(s, p) {
     p.changes.push('certified');
     if (R.certifiedKept) {
@@ -525,7 +523,6 @@
   function meetActions(s) {
     return arrangeActions(s).concat({type: 'walk', key: 'walk', at: 'flow', label: 'Walk on'});
   }
-  function applyMeet(s) { reachStop(s); }
 
   // ---------- a stop: one thing is there. Use it, pay to look again, or move on.
   const supplyUseful = (s, id) => (id === 'clinic' ? s.parts.some(p => p.cond < p.max)
@@ -541,7 +538,9 @@
     if (id === 'dispensary') th.offers = shuffle(s, standardDoses()).slice(0, d.offers);
     if (id === 'heap') {
       // Only parts that have arrived, and never one that could be neither shown nor carried.
-      const can = Object.keys(PARTS).filter(x => arrived(s, x) && canTake(s, x)), other = can.filter(x => notOwned(s).includes(x));
+      const owned = new Set(s.parts.map(p => p.id));
+      const can = Object.keys(PARTS).filter(id => arrived(s, id) && canTake(s, id));
+      const other = can.filter(id => !owned.has(id));
       th.price = s.step > 0 ? R.heapPrice : 0;
       th.parts = shuffle(s, other.length >= d.offers ? other : can).slice(0, d.offers)
         .map(x => ({id: x, worn: rnd(s) < R.wornChance, gone: false}));
@@ -603,7 +602,7 @@
   function applyStop(s, a) {
     const st = s.stop, th = st.thing, d = th.kind === 'supply' ? STOPS[th.id] : null;
     switch (a.type) {
-      case 'heal': { const p = byUid(s, a.uid); s.credit -= d.price; heal(s, p, 1); say(s, `The Clinic heals ${def(p).name} 1 for ${d.price} Credit.`, 'info'); break; }
+      case 'heal': { const p = byUid(s, a.uid); s.credit -= d.price; heal(p, 1); say(s, `The Clinic heals ${def(p).name} 1 for ${d.price} Credit.`, 'info'); break; }
       case 'borrow': s.credit += d.give; say(s, `The Lender gives you ${d.give} Credit.`, 'info'); addBill(s, 'debt', 1, 'the Lender'); break;
       case 'repay': s.credit -= d.repay; s.bills[a.bill] -= 1; say(s, `You pay off 1 ${BILL_NAMES[a.bill]} for ${d.repay} Credit. ${BILL_NAMES[a.bill]} is now ${s.bills[a.bill]}.`, 'good'); break;
       case 'buy': { const id = th.offers[a.i]; s.credit -= d.price; s.doses.push(id); th.offers[a.i] = null; th.done = true; say(s, `You buy ${DOSES[id].name} for ${d.price} Credit.`, 'info'); break; }
@@ -739,6 +738,7 @@
     for (const p of s.parts) { p.temp = 0; p.spent = false; p.played = false; p.echo = 0; p.once = false; p.frees = 0; p.fired = 0; p.primed = false; p.armed = false; p.learned = false; }
     // nameNext, guardNext: what a part that does things twice has set up for the turn after this one.
     const variant = isBig(s) ? s.schedule[Math.floor(s.step / 2)] : null;
+    // Keep the empty rolls list and null result dice in the version 50 save format.
     const t = s.test = {big: isBig(s), variant, strength: 1, second: null, standing: null, previous: null,
       field: {}, pair: null, namedUid: null, settled: false, target: targetOf(s.step), turns: R.turns, turn: 0, quotes: [], market: [], face: 0, aim: null, guard: null, named: null, mod: 0,
       nameNext: null, guardNext: null, played: false, extra: 0, banked: 0, bankTurn: 0, landed: null, blind: false, stops: [], holds: 0, billed: false, blocked: false, last: null, name: null, rolls: [], swing: 1,
@@ -780,17 +780,16 @@
     if (c.cond && p.cond <= c.cond) return null;
     return c;
   }
-  // Burden Shunt: one point from the highest bill to the lowest.
+  // Optional earlier Shunt rule. The playable uses the aim action.
   function shuntMove(s) {
     const from = BILLS.reduce((a, b) => (s.bills[b] > s.bills[a] ? b : a)), to = BILLS.reduce((a, b) => (s.bills[b] < s.bills[a] ? b : a));
     return s.bills[from] > s.bills[to] ? {from, to} : null;
   }
   // Destroying this part would end the run: too few working parts left, or a bill limit drops below what you owe.
   const destroyEnds = (s, q) => s.parts.filter(p => p !== q && working(p)).length < MIN_WORKING || losingEnds(s, q);
-  const canWork = (s, p) => Boolean(def(p).work) && inPlay(p) && working(p) && Boolean(useCost(s, p, def(p).work.cost));
   function whyNot(s, p) {
     const w = def(p).work || def(p).act;
-    if (!w || !s.test || s.phase !== 'act' || !inPlay(p)) return '';
+    if (!w || !s.test || s.phase !== 'act' || !isShown(p)) return '';
     if (!working(p)) return 'Broken';
     if (useCost(s, p, w.cost)) return '';
     if (w.cost.credit && s.credit < w.cost.credit) return `Needs ${w.cost.credit} Credit`;
@@ -818,7 +817,7 @@
     evidence(s, p);
     for (const q of s.parts) {
       const pv = def(q).passive;
-      if (q !== p && pv && pv.type === 'echo' && (pv.always || q.primed) && working(q) && inPlay(q) && q.echo < pv.max) { q.echo += 1; tally(s, q.id, 'used'); again(s, q, () => gain(s, q, pv.gain, 'another part was used')); learn(s, q); }
+      if (q !== p && pv && pv.type === 'echo' && (pv.always || q.primed) && working(q) && isShown(q) && q.echo < pv.max) { q.echo += 1; tally(s, q.id, 'used'); again(s, q, () => gain(s, q, pv.gain, 'another part was used')); learn(s, q); }
     }
   }
   function doWork(s, p) {
@@ -833,7 +832,7 @@
   const signedText = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
   function fillField(s) {
     const t = s.test;
-    for (const p of s.parts) if (inPlay(p) && working(p) && t.field[p.uid] === undefined) {
+    for (const p of s.parts) if (isShown(p) && working(p) && t.field[p.uid] === undefined) {
       t.field[p.uid] = pick(s, D.BIG.open.faces);
     }
   }
@@ -873,7 +872,7 @@
     t.landed = p ? p.uid : null;
     if (t.variant === 'open') {
       // Snapshot the field once. Largest losses reach Plate first, ties in card order.
-      const live = s.parts.filter(q => inPlay(q) && working(q) && t.field[q.uid] !== undefined);
+      const live = s.parts.filter(q => isShown(q) && working(q) && t.field[q.uid] !== undefined);
       const landed = live.map(q => ({q, by: fieldRoll(t, q.uid)}));
       t.field = Object.fromEntries(live.map(q => [q.uid, t.field[q.uid]]));
       for (const x of landed.sort((a, b) => a.by - b.by)) landOne(s, x.q, x.by);
@@ -891,7 +890,7 @@
     if (bud && R.budChosen) {
       if (a && a.heal && !bud.once) {
         bud.once = true;
-        again(s, bud, () => { for (const uid of a.heal) { const q = byUid(s, uid), n = q ? heal(s, q, 1) : 0; if (n) say(s, `${def(bud).name} mends ${def(q).name} ${n} Condition.`, 'good'); } });
+        again(s, bud, () => { for (const uid of a.heal) { const q = byUid(s, uid), n = q ? heal(q, 1) : 0; if (n) say(s, `${def(bud).name} mends ${def(q).name} ${n} Condition.`, 'good'); } });
         evidence(s, bud); tally(s, bud.id, 'used');
       }
     } else if (bud) {
@@ -958,7 +957,7 @@
     const kept = t.played && t.banked > 0 && t.turn > t.bankTurn;
     const canPlay = !t.played || t.extra > 0 || kept;
     for (const p of s.parts) {
-      if (!inPlay(p) || !canPlay || !working(p)) continue;
+      if (!isShown(p) || !canPlay || !working(p)) continue;
       const pd = def(p), again = p.spent ? ' again' : '';
       if (pd.work) {
         const c = useCost(s, p, pd.work.cost);
@@ -968,7 +967,7 @@
       if (!c) continue;
       const base = {type: 'act', kind: pd.act.type, uid: p.uid, key: 'act:' + p.uid, at: 'part', cost: costText(c), fatal: fatalCost(s, c), again: p.spent};
       if (pd.act.type === 'name') for (const f of [-2, -1, 0, 1, 2]) out.push(Object.assign({face: f, choice: (f > 0 ? '+' : f < 0 ? '−' : '') + Math.abs(f), label: `Choose the market roll${again}`}, base));
-      if (pd.act.type === 'share' && s.parts.some(q => q !== p && inPlay(q) && working(q))) out.push(Object.assign({label: `Give${again} +${pd.act.gain} each`}, base));
+      if (pd.act.type === 'share' && s.parts.some(q => q !== p && isShown(q) && working(q))) out.push(Object.assign({label: `Give${again} +${pd.act.gain} each`}, base));
       if (pd.act.type === 'insulate') out.push(Object.assign({label: pd.act.count === 1 ? `Stop this check${again}` : `Stop ${pd.act.count} checks${again}`}, base));
       if (pd.act.type === 'inherit') for (const q of s.parts) if (q !== p) out.push(Object.assign({}, base, {target: q.uid, pick: true, label: `Destroy a part${again}`, fatal: base.fatal || destroyEnds(s, q)}));
       if (pd.act.type === 'guard' && !t.guard) out.push(Object.assign({label: `Guard${again} +${pd.act.gain}`}, base));
@@ -977,7 +976,7 @@
     if (!t.played) {
       for (const p of s.parts) {
         const f = def(p).free;
-        if (!f || !inPlay(p) || !working(p) || p.once) continue;
+        if (!f || !isShown(p) || !working(p) || p.once) continue;
         const m = f.type === 'shunt' ? shuntMove(s) : null;
         if (f.type === 'rebid') out.push({type: 'rebid', uid: p.uid, key: 'free:' + p.uid, at: 'part', label: 'Roll the market again'});
         if (f.type === 'prime') out.push({type: 'prime', uid: p.uid, key: 'free:' + p.uid, at: 'part', label: 'Start', cost: costText(f.cost), fatal: fatalCost(s, f.cost)});
@@ -990,7 +989,7 @@
       }
       if (R.valveChosen) for (const p of s.parts) {
         const tr = def(p).trigger;
-        if (tr && tr.type === 'refuse' && inPlay(p) && working(p) && p.fired < times(p)) out.push({type: 'arm', uid: p.uid, key: 'free:' + p.uid, at: 'part', label: p.armed ? 'Do not refuse' : 'Refuse'});
+        if (tr && tr.type === 'refuse' && isShown(p) && working(p) && p.fired < times(p)) out.push({type: 'arm', uid: p.uid, key: 'free:' + p.uid, at: 'part', label: p.armed ? 'Do not refuse' : 'Refuse'});
       }
       // A place left open during a test (a part destroyed or taken away) can be filled before you act.
       if (shownCount(s) < slotsOf(s)) for (const c of s.parts) if (!c.shown && !signFull(s, def(c).family)) out.push({type: 'show', uid: c.uid, key: 'show:' + c.uid, at: 'part', label: 'Bring out'});
@@ -1022,7 +1021,7 @@
   function resolveCheck(s) {
     const t = s.test;
     const guard = t.guard && byUid(s, t.guard.uid);
-    const stopped = t.stops.shift() || (guard && inPlay(guard) && working(guard) && t.guard.kind === 'guard' && def(guard).name);
+    const stopped = t.stops.shift() || (guard && isShown(guard) && working(guard) && t.guard.kind === 'guard' && def(guard).name);
     let damaged = false;
     for (const uid of checkAims(t)) {
       if (stopped) {
@@ -1057,11 +1056,11 @@
     event.hit = event.lost > 0;
     return event.hit;
   }
-  // The parts the market cannot lower: with a working Clutch in view, your most valuable part (your two most, if it does things twice).
+  // Only the earlier Clutch variant protects parts from a market loss.
   function floorHeld(s) {
     const clutch = passive(s, 'floor');
     if (!clutch) return [];
-    return s.parts.filter(p => inPlay(p) && working(p)).sort((a, b) => partValue(s, b) - partValue(s, a)).slice(0, times(clutch)).map(p => p.uid);
+    return s.parts.filter(p => isShown(p) && working(p)).sort((a, b) => partValue(s, b) - partValue(s, a)).slice(0, times(clutch)).map(p => p.uid);
   }
   // The end of a turn: the market moves, the check lands, and the next turn or the result follows.
   function resolve(s) {
@@ -1076,7 +1075,7 @@
       say(s, `The market roll was ${signedText(face)}. ${t.landed === null ? 'It landed on nothing.' : `It landed on ${on ? def(on).name : 'a part that is gone'}.`}`, 'market');
     } else say(s, `The market rolls ${signedText(face)}.`, 'market');
     if (face !== 0 && !R.rollOnUsedPart) {
-      const live = s.parts.filter(p => inPlay(p) && working(p));
+      const live = s.parts.filter(p => isShown(p) && working(p));
       const clutch = passive(s, 'floor'), kept = floorHeld(s);
       for (const p of live) {
         const delta = def(p).market * face * t.swing;
@@ -1104,10 +1103,10 @@
   function finishTest(s) {
     const t = s.test, q = t.quotes[t.turns], pass = q >= t.target, last = s.step === STEPS - 1;
     const res = t.result = {pass, quote: q, target: t.target, lines: []};
-    const line = (text, kind, die) => { res.lines.push({text, kind, die: die || null}); say(s, text, kind); };
+    const line = (text, kind) => { res.lines.push({text, kind, die: null}); say(s, text, kind); };
     line(pass ? `Passed: ${q} against ${t.target}.` : `Missed: ${q} against ${t.target}.`, pass ? 'good' : 'bad');
-    // A part whose effect is simply being there (the Vault) learns from a test you pass with it.
-    if (pass) for (const p of s.parts) if (inPlay(p) && working(p) && def(p).passive && def(p).passive.type === 'carry') learn(s, p);
+    // The earlier Vault variant can earn growth just by being present.
+    if (pass) for (const p of s.parts) if (isShown(p) && working(p) && def(p).passive && def(p).passive.type === 'carry') learn(s, p);
     if (pass) {
       let amount = R.payout;
       if (s.bills.debt >= R.billActsAt) { amount = Math.max(0, amount - R.debtCut); line(`Debt is at ${s.bills.debt}. The Lender takes ${R.debtCut} of your payout.`, 'bill'); }
@@ -1171,7 +1170,7 @@
           // P: the repeat is the same roll chosen again, for the next turn. On the last turn there is none, and it is lost.
           if (times(p) > 1) t.nameNext = {face: a.face, uid: p.uid, line};
         }
-        if (ad.type === 'share') again(s, p, () => { for (const q of s.parts) if (q !== p && inPlay(q) && working(q)) gain(s, q, ad.gain); });
+        if (ad.type === 'share') again(s, p, () => { for (const q of s.parts) if (q !== p && isShown(q) && working(q)) gain(s, q, ad.gain); });
         if (ad.type === 'guard' || ad.type === 'shield') {
           t.guard = {uid: p.uid, kind: ad.type};
           again(s, p, () => gain(s, p, ad.gain));
@@ -1251,7 +1250,7 @@
       case 'dose': {
         const id = s.doses[a.i];
         // The first dose of a test is not used up while a part that keeps doses works in view.
-        const vault = s.parts.find(q => inPlay(q) && working(q) && def(q).passive && def(q).passive.type === 'keepdose' && q.fired < times(q));
+        const vault = s.parts.find(q => isShown(q) && working(q) && def(q).passive && def(q).passive.type === 'keepdose' && q.fired < times(q));
         if (vault) { fire(s, vault); say(s, `You take ${DOSES[id].name}. ${def(vault).name} keeps it.`, 'good'); }
         else { s.doses.splice(a.i, 1); say(s, `You take ${DOSES[id].name}.`, 'info'); }
         addBill(s, 'load', 1, DOSES[id].name);
@@ -1262,7 +1261,7 @@
           const on = t.landed !== null ? byUid(s, t.landed) : null;
           if (on) { const by = 2 * (def(on).market || 1); gain(s, on, by, 'the market roll'); s.fx.push({kind: 'roll', uid: on.uid, n: by}); }
         }
-        if (id === 'recovery') heal(s, byUid(s, a.target), 2);
+        if (id === 'recovery') heal(byUid(s, a.target), 2);
         if (id === 'insulation') for (let i = 0; i < (DOSES[id].stops || 1); i++) t.stops.push(DOSES[id].name);
         if (id === 'minute') t.extra += 1;
         if (id === 'absolution') s.bills[a.bill] = Math.max(0, s.bills[a.bill] - 2);
@@ -1298,7 +1297,7 @@
     s.fx = [];
     if (a.type === 'bind') applyBind(s, a);
     else if (a.type === 'show' || a.type === 'swap') applyArrange(s, a);
-    else if (s.phase === 'body') applyMeet(s);
+    else if (s.phase === 'body') reachStop(s);
     else if (s.phase === 'stop') applyStop(s, a);
     else if (s.phase === 'turning') applyTurning(s, a);
     else if (s.phase === 'sign') applySign(s, a);
@@ -1322,7 +1321,7 @@
     return s;
   }
   const ENGINE = {newRun, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText,
-    sees, checkAims, fieldRoll, isShown, inPlay, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, keyFull, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
+    sees, checkAims, fieldRoll, rollNow, isShown, inPlay: isShown, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, keyFull, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
     newWay, wayWith, turningAt, offerNow, nameOf, nameText, floorHeld, certifiable, targetOf, signsOpen, TRACK_IDS, FAMILY_IDS};
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;
   else root.PLEB_ENGINE = ENGINE;

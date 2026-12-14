@@ -1,4 +1,4 @@
-/* Plebtown · six big tests · prototype (pt050), built on pt049
+/* Game Prototype · rules and content
    Everything meant to be pulled around lives in this file: numbers, cards, places, signs, boons, the name, lines, the talk.
    The engine (engine.js) reads it and the screen (ui.js) draws it. Change a number here and reload.
    Texts below are built from the numbers beside them, so a changed number changes its sentence too. */
@@ -54,7 +54,7 @@
     dieNothing: 2,            // a look-again roll up to this finds nothing, and above it a place. Changes are no longer on the die.
     bodiesMax: 12,            // bodies kept on the road; the oldest goes first
 
-    // ---- signs, the talk, boons, the name. Every number is a placeholder. The switches named in the README.
+    // ---- signs, the talk, boons, the name. The numbers are provisional.
     familySigns: true,        // a sign for its family on every card. Andy's.
     speaksToOffer: 3,         // times you speak a way before the voice offers its boon
     offerFloorTalks: 4,       // by this many talks with no boon ever offered, the voice offers the way you have spoken most. Once. 0 = off
@@ -77,7 +77,7 @@
     certifiedKept: false,     // Andy, December 9: certifying at a stop lasts that body only. true = for good, as in pt045
     passLeavesBody: true,     // Andy, for now: a body that passes the last test with a short key stays on the road at the last step
 
-    // ---- the trial. Each can be turned off without the others.
+    // ---- Parts and market. The defaults describe the playable.
     rollOnUsedPart: true,     // the market roll lands on the part you use, once a turn. false = pt048: it moves every part with a market number
     thirdPartsFromBody: 3,    // before this body, the deal and the heaps hold only the first two parts of each sign. 0 = all 18 from the start
     signSwap: true,           // Payroll Spool and Severance Clutch trade signs
@@ -100,8 +100,6 @@
   // In a check (node), switches can be set from outside before anything below is built from them.
   if (typeof process !== 'undefined' && process.env && process.env.PLEB_RULES) Object.assign(RULES, JSON.parse(process.env.PLEB_RULES));
 
-  // role:  };
-
   // role: producer (works for value), defender (protects), support (helps another part)
   // word: the word this part adds to the System's name for you while it works in view. PLACEHOLDERS: Andy writes all 18.
   // work / act: what the part does when you use it on your turn. trigger / passive: what it does by itself.
@@ -109,8 +107,8 @@
   // cost: debt / offload / load are bills; credit is money; cond is the part's own Condition.
   // late: one of the six parts that arrive later (RULES.thirdPartsFromBody).
   const PARTS = {
-    eye:      {name: 'Leveraged Eye', word: '[word for Leveraged Eye]',      family: 'Yield',       role: 'producer', value: 4, cond: 2, market: 2,
-               work: {gain: 3, cost: {debt: 1}}, text: '+3 value. The market roll counts double on it.'},
+    eye:      {name: 'Leveraged Eye', word: '[word for Leveraged Eye]',      family: 'Yield',       role: 'producer', value: 4, cond: 2, market: 1,
+               work: {gain: 3, cost: {debt: 1}}, text: '+3 value.'},
     payroll:  {name: 'Payroll Spool', word: '[word for Payroll Spool]',      family: 'Exit',        role: 'producer', value: 4, cond: 2, market: 0,
                work: {gain: 3, cost: {credit: 1}}, text: '+3 value.'},
     furnace:  {name: 'Subsistence Furnace', word: '[word for Subsistence Furnace]', family: 'Habitat',    role: 'producer', value: 4, cond: 4, market: 0,
@@ -127,7 +125,7 @@
                free: {type: 'prime', cost: {load: 1}}, passive: {type: 'echo', gain: 1, max: 3},
                text: 'Once each test, before you act: start it. For the rest of the test, +1 value each time you use another part (up to 3).'},
     valve:    {name: 'Refusal Valve', word: '[word for Refusal Valve]',      family: 'Exit',        role: 'defender', value: 5, cond: 3, market: 0,
-               trigger: {type: 'refuse', credit: true, wear: 1}, text: 'The first time each test you would pay Credit or take on a bill, you do not.'},
+               trigger: {type: 'refuse', credit: true, wear: 1}, text: 'Once each test, switch it on. The next time you would pay Credit or take on a bill, you do not.'},
     clutch:   {name: 'Severance Clutch', word: '[word for Severance Clutch]',   family: 'Yield',       role: 'support',  value: 4, cond: 3, market: 0, late: true,
                passive: {type: 'keep'}, text: 'Once each test, a turn you hold is kept: use two parts on a later turn.'},
     plate:    {name: 'Archive Plate', word: '[word for Archive Plate]',      family: 'Inheritance', role: 'defender', value: 4, cond: 3, market: 0,
@@ -135,7 +133,7 @@
     vault:    {name: 'Pharmacopeia Vault', word: '[word for Pharmacopeia Vault]', family: 'Inheritance', role: 'support',  value: 5, cond: 3, market: 0, late: true,
                passive: {type: 'keepdose'}, withDose: true, text: 'The first dose you take each test is not used up. It comes with a dose you choose.'},
     bud:      {name: 'Resting Bud', word: '[word for Resting Bud]',        family: 'Habitat',     role: 'support',  value: 3, cond: 3, market: 0,
-               passive: {type: 'rest', heal: 2}, text: 'When you hold, heal 2 Condition.'},
+               passive: {type: 'rest', heal: 2}, text: 'Once each test, when you hold: heal 2 Condition, each on a part you choose.'},
     tender:   {name: 'Tender Engine', word: '[word for Tender Engine]',      family: 'Yield',       role: 'support',  value: 4, cond: 3, market: 0,
                free: {type: 'rebid'}, text: 'Once each test, before you act: roll the market again.'},
     metabolic: {name: 'Metabolic Reserve', word: '[word for Metabolic Reserve]', family: 'Habitat',     role: 'defender', value: 4, cond: 2, market: 0, late: true,
@@ -148,31 +146,7 @@
     testament: {name: 'Testament Gland', word: '[word for Testament Gland]',   family: 'Inheritance', role: 'support',  value: 3, cond: 2, market: 0,
                act: {type: 'inherit', gain: 3, cost: {}}, text: 'Destroy another of your parts. This part gains 3 value until the run ends.'},
   };
-  // What each part was in pt048, put back where its switch is off.
-  const was = (on, id, old) => { if (!on) { for (const k of ['free', 'passive', 'trigger', 'act', 'work', 'withDose']) if (k in old || k === 'withDose') delete PARTS[id][k]; Object.assign(PARTS[id], old); } };
-  was(RULES.newValve, 'valve', {trigger: {type: 'refuse'}, text: 'The first time each test a bill would go up, it does not.'});
-  if (RULES.valveChosen) PARTS.valve.text = PARTS.valve.text.replace('The first time each test ', 'Once each test, switch it on. The next time ');
-  was(RULES.newLung, 'lung', {free: undefined, passive: {type: 'echo', gain: 1, max: 3, always: true}, text: '+1 value each time you use another part (up to 3 a test).'});
-  was(RULES.newPayroll, 'payroll', {work: {gain: 3, cost: {credit: 2}}});
-  was(RULES.newMetabolic, 'metabolic', {act: {type: 'insulate', count: 2, cost: {load: 1}}, text: 'Stops the next 2 checks.'});
-  was(RULES.newRelay, 'relay', {act: {type: 'share', gain: 1, cost: {load: 1}}});
-  was(RULES.newClutch, 'clutch', {passive: {type: 'floor'}, text: 'The market cannot lower your most valuable part.'});
-  was(RULES.newShunt, 'shunt', {free: {type: 'shunt'}, text: 'Once each test, before you act: move 1 from your highest bill to your lowest.'});
-  was(RULES.newTransit, 'transit', {passive: undefined, free: {type: 'transit'}, text: 'Once each test, before you act: switch a carried part in for a part you show.'});
-  was(RULES.newVault, 'vault', {passive: {type: 'carry'}, text: 'While it works, every bill can hold 1 more.'});
-  if (!RULES.signSwap) { PARTS.payroll.family = 'Yield'; PARTS.clutch.family = 'Exit'; }
-  if (!RULES.worthTrial) Object.assign(PARTS.valve, {value: 4}), Object.assign(PARTS.vault, {value: 4}), Object.assign(PARTS.transit, {value: 4}), Object.assign(PARTS.clutch, {value: 3});
-  if (!RULES.conditionTrial) for (const [id, c] of Object.entries({shunt: 2, valve: 2, clutch: 2, transit: 2, tender: 2, testament: 3, metabolic: 3})) PARTS[id].cond = c;
-  for (const id of Object.keys(PARTS)) for (const k of Object.keys(PARTS[id])) if (PARTS[id][k] === undefined) delete PARTS[id][k];
-  // pt048's market: the roll moves every part with a market number.
-  if (RULES.budChosen) PARTS.bud.text = 'Once each test, when you hold: heal 2 Condition, each on a part you choose.';
-  if (!RULES.eyeDouble && RULES.rollOnUsedPart) Object.assign(PARTS.eye, {market: 1, text: '+3 value.'});
-  if (!RULES.rollOnUsedPart) {
-    Object.assign(PARTS.eye, {text: '+3 value. The market roll moves it double.'});
-    Object.assign(PARTS.cortex, {market: 1, text: PARTS.cortex.text + ' The market roll moves it too.'});
-    Object.assign(PARTS.tender, {market: 1, text: PARTS.tender.text + ' The market roll moves it too.'});
-    Object.assign(PARTS.valve, {market: -1, text: PARTS.valve.text + ' The market roll moves it the opposite way.'});
-  }
+  applyPartVariants();
 
   // The six families (IDEOLOGICAL_FAMILIES.md §3). The player never sees a family name: only its sign (SIGNS, below).
   // The System's name for you, one a body, from waking:
@@ -234,7 +208,7 @@
   // four colours (one a way, in the order of TRACKS). What a piece shows is not written: Andy has not chosen it.
   const KEY = {label: '[key]', piece: '[a piece]', colours: ['#c9a227', '#7d8ea3', '#3aa6a0', '#8d4fb0'], win: '[You are out.]', newGame: 'New game'};
   // The pieces a name of your own is dealt from, in rows by slot: one piece from each row, a new deal each body.
-  // PLACEHOLDERS: Andy writes them. No piece may use a word from FAMILIES or a part's word (smoke.js checks).
+  // PLACEHOLDERS: Andy writes them. No piece may use a word from FAMILIES or a part's word (see tests/rules.test.js).
   const MASKNAME = ['A', 'B', 'C'].map(row => [1, 2, 3, 4, 5, 6].map(n => `[persona piece ${row}${n}]`));
 
   // Supplies: what a stop can hold. One is there when you arrive. weight = how often it is drawn.
@@ -383,6 +357,72 @@
     'bill:offload': {group: 'bills', name: 'Offload', text: `At ${RULES.billActsAt} you act before you see the roll and the aim. At ${RULES.billMax} the run ends. Pay it off at the Assistant’s desk.`},
     'bill:load':    {group: 'bills', name: 'Load', text: `At ${RULES.billActsAt} a part loses ${RULES.loadWear} Condition as every test begins. At ${RULES.billMax} the run ends. Pay it off at the Dispensary.`},
   };
+
+  // Optional comparison rules. The normal game uses PARTS above unchanged.
+  function applyPartVariants() {
+    if (!RULES.newValve || !RULES.valveChosen) {
+      const start = RULES.valveChosen ? 'Once each test, switch it on. The next time' : 'The first time each test';
+      if (!RULES.newValve) PARTS.valve.trigger = {type: 'refuse'};
+      PARTS.valve.text = start + (RULES.newValve
+        ? ' you would pay Credit or take on a bill, you do not.'
+        : ' a bill would go up, it does not.');
+    }
+    if (!RULES.newLung) {
+      delete PARTS.lung.free;
+      PARTS.lung.passive.always = true;
+      PARTS.lung.text = '+1 value each time you use another part (up to 3 a test).';
+    }
+    if (!RULES.newPayroll) PARTS.payroll.work.cost.credit = 2;
+    if (!RULES.newMetabolic) {
+      PARTS.metabolic.act = {type: 'insulate', count: 2, cost: {load: 1}};
+      PARTS.metabolic.text = 'Stops the next 2 checks.';
+    }
+    if (!RULES.newRelay) PARTS.relay.act.cost = {load: 1};
+    if (!RULES.newClutch) {
+      PARTS.clutch.passive = {type: 'floor'};
+      PARTS.clutch.text = 'The market cannot lower your most valuable part.';
+    }
+    if (!RULES.newShunt) {
+      PARTS.shunt.free = {type: 'shunt'};
+      PARTS.shunt.text = 'Once each test, before you act: move 1 from your highest bill to your lowest.';
+    }
+    if (!RULES.newTransit) {
+      delete PARTS.transit.passive;
+      PARTS.transit.free = {type: 'transit'};
+      PARTS.transit.text = 'Once each test, before you act: switch a carried part in for a part you show.';
+    }
+    if (!RULES.newVault) {
+      delete PARTS.vault.withDose;
+      PARTS.vault.passive = {type: 'carry'};
+      PARTS.vault.text = 'While it works, every bill can hold 1 more.';
+    }
+    if (!RULES.budChosen) PARTS.bud.text = 'When you hold, heal 2 Condition.';
+    if (!RULES.signSwap) {
+      PARTS.payroll.family = 'Yield';
+      PARTS.clutch.family = 'Exit';
+    }
+    if (!RULES.worthTrial) {
+      for (const id of ['valve', 'vault', 'transit']) PARTS[id].value = 4;
+      PARTS.clutch.value = 3;
+    }
+    if (!RULES.conditionTrial) {
+      for (const id of ['shunt', 'valve', 'clutch', 'transit', 'tender']) PARTS[id].cond = 2;
+      for (const id of ['testament', 'metabolic']) PARTS[id].cond = 3;
+    }
+    if (!RULES.rollOnUsedPart) {
+      PARTS.eye.market = 2;
+      PARTS.eye.text = '+3 value. The market roll moves it double.';
+      for (const id of ['cortex', 'tender']) {
+        PARTS[id].market = 1;
+        PARTS[id].text += ' The market roll moves it too.';
+      }
+      PARTS.valve.market = -1;
+      PARTS.valve.text += ' The market roll moves it the opposite way.';
+    } else if (RULES.eyeDouble) {
+      PARTS.eye.market = 2;
+      PARTS.eye.text = '+3 value. The market roll counts double on it.';
+    }
+  }
 
   const DATA = {RULES, BIG, PARTS, FAMILIES, SIGNS, DEMANDS, DOSES, STOPS, CHANGES, BOONS, KEY, MASKNAME, TRACKS, TALK, OPENS, KNOW};
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;

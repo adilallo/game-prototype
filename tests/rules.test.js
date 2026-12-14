@@ -1,6 +1,7 @@
 // Hand-built scenarios for parts, bills, boons, progression and the key.
 'use strict';
 const test = require('node:test');
+const assert = require('node:assert/strict');
 const E = require('../game/engine.js');
 const D = require('../game/data.js');
 const R = D.RULES;
@@ -32,6 +33,18 @@ function toTest(s, face, aimId) { go(s, 'leave'); go(s, 'begin'); turn(s, face, 
 function turn(s, face, aimId) { const t = s.test; t.face = face; t.market = t.market.map(() => face); if (aimId) t.aim = part(s, aimId).uid; }
 const endTurn = s => (acts(s, 'end-turn').length ? go(s, 'end-turn') : s);
 const useId = (s, id) => go(s, D.PARTS[id].work ? 'work' : 'act', a => a.uid === part(s, id).uid);
+
+// Fixed version 50 deal. Changing candidate order or consuming another draw
+// changes either these offers or the next roll after resuming the save.
+test('the opening heap preserves the deal, wear and random stream', () => {
+  const s = E.newRun(7);
+  assert.deepEqual(s.parts.map(p => p.id), ['eye', 'governor', 'testament']);
+  assert.deepEqual(s.stop.thing.parts.map(p => [p.id, p.worn]), [
+    ['cortex', false], ['payroll', true]
+  ]);
+  assert.equal(s.rng, -191823584);
+});
+
 test('parts, bills, boons, progression and the key', () => {
   let s;
   if (R.rollOnUsedPart) {

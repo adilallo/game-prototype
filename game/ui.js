@@ -31,7 +31,7 @@
   const die = n => `<span class="die">${n}</span>`;
   const ROLE = {producer: 'Producer', defender: 'Defender', support: 'Support'};
   const BILLS = ['debt', 'offload', 'load'];
-  const AT3 = {
+  const BILL_EFFECTS = {
     debt: `the Lender takes ${R.debtCut} Credit from every payout.`,
     offload: 'you act before you see the roll and the aim.',
     load: `a part loses ${R.loadWear} Condition as every test begins.`,
@@ -201,8 +201,7 @@
     return [first, aimInfo(t.second, breaks)];
   }
   function marketInfo() {
-    const t = state.test, face = (t.named !== null ? t.named : t.face) + t.mod;
-    if (R.rollOnUsedPart) return 'Market roll';
+    const t = state.test, face = E.rollNow(t);
     const live = state.parts.filter(p => E.inPlay(p) && E.working(p)), kept = E.floorHeld(state);
     const move = p => E.def(p).market * face * t.swing;
     const moves = live.filter(p => move(p) && !(kept.includes(p.uid) && move(p) < 0)).map(p => `${E.def(p).name} ${signed(move(p))}`);
@@ -210,7 +209,7 @@
   }
   const showing = () => E.sees(state) && state.phase === 'act' && !state.over;
   // The roll as a thing you can follow: beside its number in the turn box, waiting on the part a hold would put it on, and set on the part it landed on.
-  const rollFace = () => { const t = state.test; return (t.named !== null ? t.named : t.face) + t.mod; };
+  const rollFace = () => E.rollNow(state.test);
   const rollToken = (n, cls) => `<span class="rolltoken ${n > 0 ? 'up' : n < 0 ? 'down' : 'flat'}${cls ? ' ' + cls : ''}" >${signed(n)}</span>`;
   const rollOpen = () => R.rollOnUsedPart && showing() && state.test.variant !== 'open' && state.test.landed === null && !state.test.played;
   function rollRest() {
@@ -289,10 +288,10 @@
       const n = state.bills[b];
       let pips = '';
       for (let i = 1; i <= lim; i++) pips += `<i class="pip${i <= n ? ' on' : ''}${i === R.billActsAt ? ' mark' : ''}${i === lim ? ' cap' : ''}"></i>`;
-      const place = Object.keys(D.STOPS).map(id => D.STOPS[id]).find(x => x.pays === b);
-      html += `<div class="stat bill${n >= R.billActsAt ? ' acting' : ''}" title="At ${R.billActsAt}: ${esc(AT3[b])} At ${lim} the run ends. Pay it off at the ${esc(place.name)}, ${place.repay} Credit a point.">` +
+      const place = Object.values(D.STOPS).find(x => x.pays === b);
+      html += `<div class="stat bill${n >= R.billActsAt ? ' acting' : ''}" title="At ${R.billActsAt}: ${esc(BILL_EFFECTS[b])} At ${lim} the run ends. Pay it off at the ${esc(place.name)}, ${place.repay} Credit a point.">` +
         `<span class="k">${E.BILL_NAMES[b]}</span><span class="pips">${pips}</span><span class="n">${n}/${lim}</span>` +
-        (n >= R.billActsAt ? `<span class="warn">${esc(AT3[b])}</span>` : '') + '</div>';
+        (n >= R.billActsAt ? `<span class="warn">${esc(BILL_EFFECTS[b])}</span>` : '') + '</div>';
     }
     const alive = state.parts.filter(E.working).length;
     html += `<div class="stat"><span class="k">Body</span><span class="n">${alive} of ${state.parts.length} working</span></div>`;
@@ -423,7 +422,7 @@
     return `<details class="last receipt"><summary><span class="eyebrow">Turn ${l.turn}</span> ${prices} · ${hits || 'No hit'}</summary><div>${detail}</div></details>`;
   }
   function resultLines(res) {
-    return `<div class="result ${res.pass ? 'pass' : 'miss'}">${res.lines.map(l => `<div class="${esc(l.kind)}">${l.die ? die(l.die) : ''}${esc(l.text)}</div>`).join('')}</div>`;
+    return `<div class="result ${res.pass ? 'pass' : 'miss'}">${res.lines.map(l => `<div class="${esc(l.kind)}">${esc(l.text)}</div>`).join('')}</div>`;
   }
   // The score against the target, as a bar with the target marked on it.
   const gaugeMax = (q, target) => Math.max(target * 1.3, q * 1.08);
@@ -468,7 +467,6 @@
     const t = state.test, q = t.result ? t.result.quote : E.quote(state);
     let html = `<div class="test-head"><div><div class="eyebrow">Step ${state.step + 1}</div><h2>${t.variant ? emblem(t.variant) + D.BIG[t.variant].name : 'A test'}</h2></div>` +
       gauge(q, t.target) + '</div>';
-    if (t.rolls.length) html += t.rolls.map(r => `<div class="rollbox ${esc(r.kind)}">${r.die ? die(r.die) : ''}<span>${esc(r.text)}</span></div>`).join('');
     if (t.name) html += nameBox();
     if (state.phase === 'setup' && t.variant) html += `<div class="cue">${D.BIG[t.variant].cue}</div>`;
     if (state.phase === 'setup') return html + `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
@@ -519,11 +517,9 @@
     let html = `<div class="eyebrow">Step ${state.step + 1} · a stop</div>`;
     if (st.die) html += `<div class="rollbox">${die(st.die)}<span>You looked again and rolled ${st.die}.</span></div>`;
     if (th.kind === 'nothing') html += '<h2>Nothing here</h2>';
-    if (th.kind === 'supply') {
-      const d = D.STOPS[th.id];
-      html += `<h2>${esc(d.name)}</h2><p class="rule">${esc(d.text)}</p>`;
-    }
-    if (th.kind === 'supply') {
+    const place = th.kind === 'supply' ? D.STOPS[th.id] : null;
+    if (place) {
+      html += `<h2>${esc(place.name)}</h2><p class="rule">${esc(place.text)}</p>`;
       if (th.id === 'certifier') html += `<p class="prompt">${th.done ? esc(th.result) : 'Choose one part below, or leave it.'}</p>`;
       if (th.parts && !th.done) {
         const n = state.parts.filter(p => p.shown).length, slots = E.slotsOf(state);
@@ -539,12 +535,11 @@
         });
         html += '</div>';
       }
+      if (th.id === 'clinic') html += `<p class="prompt">${!state.parts.some(p => p.cond < p.max) ? 'Nothing needs healing.' : state.credit < place.price ? 'You have no Credit for it.' : 'Use Heal on a part below.'}</p>`;
     }
-    if (th.kind === 'supply' && th.id === 'clinic') html += `<p class="prompt">${!state.parts.some(p => p.cond < p.max) ? 'Nothing needs healing.' : state.credit < D.STOPS.clinic.price ? 'You have no Credit for it.' : 'Use Heal on a part below.'}</p>`;
     if (state.route) html += `<p class="prompt">Your next stop: the ${esc(D.STOPS[state.route].name)}.</p>`;
     // A look or a pay-off you cannot pay for still shows, greyed, so its price is never a mystery.
     const broke = E.isOpen(state, 'look') && st.looks < R.looks && !current.look;
-    const place = th.kind === 'supply' ? D.STOPS[th.id] : null;
     const owed = place && place.pays && state.bills[place.pays] > 0 && !current['repay:' + place.pays];
     const own = buttons(a => a.at === 'stop') + (owed ? `<button class="btn" disabled>Pay off 1 ${E.BILL_NAMES[place.pays]} <span class="cost">${place.repay} Credit</span></button>` : '');
     return html + (own ? `<div class="flow">${own}</div>` : '') +
