@@ -1,4 +1,4 @@
-# Borrowed Bodies
+# Game Prototype
 
 A browser game about building a body, wearing it out and meeting it again on the road. Each stop gives you a chance to prepare for a three-turn test. Bring a full key to the last test and pass it to get out.
 

@@ -1,5 +1,5 @@
 {
-  "name": "borrowed-bodies",
+  "name": "game-prototype",
   "private": true,
   "description": "A browser game about building a body and finding a way out.",
   "scripts": {

@@ -1,4 +1,4 @@
-# Borrowed Bodies
+# Game Prototype
 
 - Work in `game/` for the playable. Keep one implementation and use Git for history.
 - Read [development notes](docs/development.md) before editing. Run `npm test` after changes. Check interface work in a browser with isolated storage.

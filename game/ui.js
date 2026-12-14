@@ -1,4 +1,4 @@
-/* Borrowed Bodies · six big tests · the screen. Draws the state and turns clicks into engine actions.
+/* Game Prototype · six big tests · the screen. Draws the state and turns clicks into engine actions.
    state.way (what was spoken, which boons are on offer) is never drawn, except by the one test line behind ?show=1,
    the thread of what was said (state.way.inbox), the boons (each lays its look over the cards of its family, and its
    sentence is said once), the key, and the count of parts behind the Dev button.
@@ -233,8 +233,8 @@
 
   // ---------- pieces of the page
   function header() {
-    if (trial) return `<header class="top"><div><span class="brand">BORROWED BODIES</span> <span class="sub">Practice · same body</span></div><a href="log.html?practice=1&amp;deal=${state.seed}" target="_blank" rel="noopener">Practice log ↗</a><a href="./">Back to game</a></header>`;
-    return `<header class="top"><div><span class="brand">BORROWED BODIES</span> <span class="sub">run ${state.run}</span></div>` +
+    if (trial) return `<header class="top"><div><span class="brand">GAME PROTOTYPE</span> <span class="sub">Practice · same body</span></div><a href="log.html?practice=1&amp;deal=${state.seed}" target="_blank" rel="noopener">Practice log ↗</a><a href="./">Back to game</a></header>`;
+    return `<header class="top"><div><span class="brand">GAME PROTOTYPE</span> <span class="sub">run ${state.run}</span></div>` +
       `<div>${inboxOpen() ? `<button class="btn quiet" data-ui="inbox">${esc(D.TALK.inbox)}</button>` : ''}<button class="btn quiet" data-ui="panel">What you know${readKnown().fresh ? '<i class="dot"></i>' : ''}</button>` +
       `<button class="btn quiet" data-ui="new">New run</button><button class="btn quiet${dev ? ' active' : ''}" data-ui="dev" aria-pressed="${dev}">Dev</button></div></header>`;
   }

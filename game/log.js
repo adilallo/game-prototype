@@ -71,7 +71,7 @@
       '"' + String(x ?? '').replaceAll('"','""') + '"').join(',')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
-    a.download = 'borrowed-bodies-' + $('mode').value + '.csv';
+    a.download = 'game-prototype-' + $('mode').value + '.csv';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
