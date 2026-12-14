@@ -20,6 +20,7 @@ Open [the game](http://127.0.0.1:8079/). Choose **What you know** for the rules 
 | --- | --- |
 | [game](game/) | The playable, practice mode and local log. Serve just this folder. |
 | [tests](tests/) | Fixed scenarios for the engine, interface, saves and log. Run `npm test`. |
+| [Run history](docs/run-history.md) | Findings from pt050 and the earlier simulations, with human playtest observations. |
 | [Playtest guide](docs/playtesting.md) | Test rules, interactions, practice and interpreting results. |
 | [Design tools](design/) | Decision tree and dialogue experiments. Run `npm run design` to explore them. |
 
