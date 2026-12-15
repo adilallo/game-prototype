@@ -14,9 +14,9 @@ const strip = html => html.replace(/<[^>]*>/g, ' ').replace(/&[a-z#0-9]+;/g, ' '
 const stageOf = html => { const m = html.match(/<section class="stage[^"]*">([\s\S]*?)<\/section>/); return m ? m[1] : ''; };
 
 // ---------- the stand-in page
-let store, app, listener;
+let store, app, listener, hover;
 function load(search) {
-  app = {innerHTML: '', addEventListener: (type, fn) => { if (type === 'click') listener = fn; }};
+  app = {innerHTML: '', addEventListener: (type, fn) => { if (type === 'click') listener = fn; if (type === 'mouseover') hover = fn; }};
   global.window = global;
   global.PLEB_DATA = D;
   global.PLEB_ENGINE = E;
@@ -227,4 +227,95 @@ test('each scheduled test at its Depth, visible and blind', t => {
     if(offload && id==='falling')assert(app.innerHTML.includes('Standing'));
   }
   t.diagnostic(screens + ' screens, ' + reloads + ' reloads');
+});
+
+function harvestPage(ids, prepare) {
+  const s = E.practice(12,'harvest',7);
+  s.parts = ids.map((id,i) => ({...s.parts[i], id, uid:i+1, cond:D.PARTS[id].cond, max:D.PARTS[id].cond}));
+  s.test.market = [0,0,0,0];
+  prepare(s);
+  store = {'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  click({key:'begin'});
+}
+
+// Only the hover handler needs a gauge and card selectors on the stand-in page.
+function preview(key, pick) {
+  const gNext = {}, gPre = {style:{}}, classes = {remove(){},add(){},toggle(){}};
+  const gauge = {dataset:{q:E.quote(state()),target:25,max:33},classList:classes,
+    querySelector:sel => sel==='.g-next'?gNext:gPre};
+  app.classList=classes;
+  app.querySelectorAll=()=>[];
+  app.querySelector=sel=>sel==='.gauge'?gauge:null;
+  hover({target:{closest:sel=>sel==='[data-key]'&&key?{dataset:{key}}:
+    sel==='[data-pick]'&&pick?{dataset:{pick}}:null}});
+  delete app.querySelector;
+  delete app.classList;
+  return gNext.textContent;
+}
+
+test('Harvest hover includes collection with or without responses and never commits a choice', () => {
+  const A=require('node:assert/strict');
+  for(const blind of [false,true]) for(const response of [false,true]) {
+    harvestPage(['payroll','eye'],s=>{
+      s.parts[1].changes=['certified'];
+      s.doses=response?['insulation']:[];
+      s.bills.offload=blind?2:0;
+    });
+    const before=state();
+    A.equal(has(/Currently targeting Leveraged Eye/),!blind);
+    A.equal(preview('work:1'),blind?'':'→ 6');
+    A.deepEqual(state(),before);
+    click({key:'work:1'});
+    if(response) {
+      A.ok(has(/Currently targeting Payroll Spool/));
+      reload(false);
+      A.equal(preview('end'),'→ 6');
+      A.equal(preview('dose:0'),'');
+      click({key:'end'});
+    }
+    A.equal(state().test.quotes[1],6);
+    A.equal(has(/Check hidden/),blind);
+  }
+  harvestPage(['testament','eye','bud'],s=>{s.doses=['insulation'];});
+  A.equal(preview('act:1'),'');
+  click({key:'act:1'});
+  A.equal(preview(null,'2'),'→ 3');
+  A.equal(state().parts.length,3);
+  harvestPage(['eye','bud'],s=>{s.bills.debt=3;});
+  A.equal(preview('work:1'),'');
+  click({key:'work:1'});
+  A.equal(E.quote(state()),7);
+  A.equal(state().over.why,'Debt reached its limit.');
+});
+
+test('only empty forced turns advance automatically, scoring and logging each result once', () => {
+  const A=require('node:assert/strict'), L=require('../game/testlog');
+  for (const withPart of [false,true]) {
+    harvestPage(['eye'],s=>{if(!withPart) s.parts[0].cond=0;});
+    if(withPart) click({key:'hold'});
+    const s=state();
+    A.deepEqual(s.test.quotes,[withPart?4:0,0,0,0,0]);
+    A.equal(s.test.result.quote,0);
+    A.equal(s.log.filter(l=>/^Turn \d\./.test(l.text)).length,4);
+    reload(false);
+    A.equal(L.read().length,1);
+    const [row]=L.read();
+    A.equal(row.outcome,'miss');
+    A.equal(row.taken,withPart?1:0);
+    A.deepEqual(row.parts,withPart?['eye']:[]);
+  }
+  harvestPage(['eye','payroll'],s=>{s.parts[0].cond=0;s.parts[1].shown=false;});
+  A.ok(has(/Bring out/));
+  click({key:'show:2'});
+  A.equal(state().test.aim,2);
+  harvestPage(['eye'],s=>{s.parts[0].cond=0;s.doses=['recovery'];});
+  A.equal(state().test.turn,1);
+  click({key:'dose:0'});
+  click({pick:'1'});
+  A.equal(state().test.aim,1);
+  harvestPage(['eye'],s=>{s.parts[0].boon='ghost';s.test.market[0]=2;});
+  A.equal(state().test.turn,1);
+  A.ok(has(/nowhere to land/));
+  A.ok(!has(/rolltoken [a-z]+ rest/));
 });

@@ -191,8 +191,8 @@ test('blind snapshot, crossing at Cortex, and rescue after revelation', () => {
   }
 });
 const harvest = parts => ready('harvest',parts,5);
-function landCheck(s, aim, act = hold) {
-  Object.assign(s.test, {aim, face:0});
+function landCheck(s, act = hold) {
+  s.test.face = 0;
   act(s);
   end(s);
 }
@@ -202,42 +202,47 @@ test('Harvest takes the actual target, keeps no value and opens a place for a re
   s.parts[1].changes = ['certified'];
   s.parts[5].shown = false;
   go(s,'begin');
-  A.equal(s.test.aim,2);
-  const q = E.quote(s), lost = E.partValue(s,s.parts[1]);
-  landCheck(s,s.test.aim);
-  A.ok(!E.byUid(s,2));
+  A.equal(s.test.aim,1);
+  const q = E.quote(s), lost = E.partValue(s,s.parts[0]);
+  landCheck(s);
+  A.ok(!E.byUid(s,1));
   A.equal(s.test.quotes[1],q-lost);
-  A.deepEqual(s.test.last.hits,[{name:D.PARTS.furnace.name,removed:true}]);
+  A.deepEqual(s.test.last.hits,[{name:D.PARTS.eye.name,removed:true}]);
   go(s,'show',a=>a.uid===6);
   A.ok(E.byUid(s,6).shown);
 });
 test('Harvest respects protection, interception, Shunt and the first eligible Plate loss', () => {
   const s = harvest(['furnace','plate','membrane','shunt']);
-  landCheck(s,1);
+  landCheck(s);
   A.equal(s.parts.length,4);
-  landCheck(s,1, x=>use(x,'membrane'));
+  landCheck(s, x=>use(x,'membrane'));
   A.ok(!E.byUid(s,3));
-  landCheck(s,1, x=>{go(x,'aim',a=>a.target===2);hold(x);});
+  landCheck(s, x=>{go(x,'aim',a=>a.target===2);hold(x);});
   A.ok(!E.byUid(s,2));
   A.ok(E.byUid(s,1));
-  const z = harvest(['furnace','plate']);
-  Object.assign(z.test,{face:-1,aim:1});
+  const z = setup('harvest',['furnace','plate'],5);
+  z.parts[0].bonus=1;
+  z.test.market[0]=-1;
+  go(z,'begin');
   hold(z);end(z);
   A.ok(!E.byUid(z,1));
   const r=harvest(['furnace','metabolic']);
-  landCheck(r,1, x=>use(x,'metabolic'));
+  landCheck(r, x=>use(x,'metabolic'));
   A.equal(r.parts.length,2);
 });
 test('both ends of a bond can reach zero, keep their slots and heal normally', () => {
   const s=setup('harvest',['furnace','governor','bud'],5);
   s.parts[0].boon='occult';
+  s.parts[1].bonus=5;
   go(s,'bind',a=>a.uid===1 && a.target===2);
   go(s,'begin');
   const before=E.quote(s);
-  landCheck(s,2);
+  A.equal(s.test.aim,2);
+  landCheck(s);
   A.equal(s.parts[1].cond,0);
   A.equal(E.quote(s),before);
-  landCheck(s,1);
+  A.equal(s.test.aim,1);
+  landCheck(s);
   A.equal(E.quote(s),E.partValue(s,s.parts[2]));
   A.equal(s.parts.length,3);
   s.doses=['recovery'];
@@ -254,21 +259,25 @@ test('Harvest respects existing boons and protects blind pre-action information'
   go(s,'begin');
   A.equal(E.printed(s.parts[0]),D.PARTS.furnace.value*2);
   A.ok(!E.sees(s));
-  landCheck(s,1,x=>use(x,'governor'));
-  landCheck(s,1);
-  landCheck(s,3);
+  landCheck(s,x=>use(x,'governor'));
+  landCheck(s);
   A.equal(s.parts.length,3);
+  A.equal(s.test.aim,1);
+  landCheck(s);
+  A.equal(s.test.aim,2);
   s.doses=['insulation'];
-  landCheck(s,1,x=>{hold(x);A.ok(E.sees(x));dose(x,'insulation');});
-  A.equal(s.parts.length,3);
+  landCheck(s,x=>{hold(x);A.ok(E.sees(x));dose(x,'insulation');});
+  A.deepEqual(s.parts.map(p=>p.id),['governor','eye']);
 });
 test('four checks to escape, with no boon requirement, and no payout for taken parts', () => {
   for(const win of [false,true]) {
-    const s=harvest(['furnace','bud','lung','eye','governor']);
-    s.parts[4].bonus=25-E.printed(s.parts[4])-(win?0:1);
+    const s=setup('harvest',['furnace','bud','lung','eye','governor'],5);
+    for (const [i,p] of s.parts.entries()) p.bonus=29-i-E.printed(p)-(win?0:1);
+    go(s,'begin');
     for(let i=1;i<=4;i++) {
       A.ok(!s.over);
-      landCheck(s,i);
+      A.equal(s.test.aim,i);
+      landCheck(s);
     }
     A.equal(s.test.result.quote,win?25:24);
     A.equal(s.over.kind,win?'win':'fall');
@@ -277,7 +286,7 @@ test('four checks to escape, with no boon requirement, and no payout for taken p
     A.ok(!('key' in s.way));
   }
   const empty=harvest(['eye']);
-  landCheck(empty,1);
+  landCheck(empty);
   for(let i=0;i<3;i++) {hold(empty);end(empty);}
   A.equal(empty.test.result.quote,0);
   A.equal(empty.over.kind,'fall');
@@ -296,4 +305,299 @@ test('resume upgrades the road without replacing an already drawn final test', (
   const replay=E.resume(E.clone(s));
   A.deepEqual(replay,s);
   A.equal(replay.test.turns,3);
+});
+
+test('Harvest skips Ghost, reserves and broken scoring parts, including on Hold', () => {
+  const s = setup('harvest',['eye','furnace','bud','tender'],5);
+  Object.assign(s.parts[0], {boon:'ghost', bonus:7});
+  s.parts[1].boon = 'mask';
+  s.parts[2].changes = ['certified'];
+  Object.assign(s.parts[3], {shown:false, bonus:20});
+  go(s,'begin');
+  A.deepEqual(s.parts.map(p => E.partValue(s,p)), [11,8,5,0]);
+  A.equal(s.test.aim,2);
+  landCheck(s);
+  A.equal(s.test.aim,3);
+  landCheck(s);
+  A.equal(s.test.aim,null);
+  go(s,'show');
+  A.equal(s.test.aim,4);
+
+  const b = setup('harvest',['eye','governor'],5);
+  Object.assign(b.parts[0], {boon:'ghost', bind:2});
+  Object.assign(b.parts[1], {boon:'occult', bind:1, cond:0, bonus:8});
+  go(b,'begin');
+  A.equal(E.quote(b),16);
+  A.equal(b.test.aim,null);
+  hold(b);
+  A.equal(b.test.landed,null);
+  A.equal(effects(b,'roll').length,0);
+  end(b);
+  A.equal(b.test.quotes[1],16);
+  A.deepEqual(b.test.last.hits,[]);
+  b.doses=['recovery'];
+  dose(b,'recovery');
+  A.equal(b.test.aim,2);
+});
+
+test('Harvest breaks top ties once, then follows Payroll over certification across reloads', () => {
+  const s = setup('harvest',['payroll','eye','tender'],5);
+  s.parts[0].bonus=3;
+  s.parts[1].bonus=3;
+  s.test.market[0]=0;
+  go(s,'begin');
+  const aim=s.test.aim, rng=s.rng;
+  A.ok([1,2].includes(aim));
+  const tie = E.resume(E.clone(s));
+  hold(tie);
+  A.equal(tie.test.aim,aim);
+  A.equal(tie.rng,rng);
+  // A certified 7 wins the tie until Payroll produces.
+  const x = setup('harvest',['payroll','eye','tender'],5);
+  x.parts[0].bonus=3;
+  Object.assign(x.parts[1], {bonus:1, changes:['certified']});
+  x.test.market[0]=0;
+  const setupSave=E.clone(x);
+  E.resume(x);
+  A.deepEqual(E.clone(x),setupSave);
+  go(x,'begin');
+  A.equal(x.test.aim,2);
+  const old = E.clone(x);
+  delete old.test.harvestTie;
+  delete old.test.redirected;
+  E.resume(old);
+  for (const run of [x,old]) {
+    use(run,'payroll');
+    A.equal(E.partValue(run,run.parts[0]),10);
+    A.equal(run.rng,rng);
+    A.equal(run.test.aim,run===old?2:1);
+    const resumed=E.resume(E.clone(run));
+    end(resumed);
+    A.equal(resumed.test.last.hits[0].name,run===old?'Leveraged Eye':'Payroll Spool');
+    A.ok(Number.isFinite(resumed.test.harvestTie));
+  }
+});
+
+test('Hold pays its current recipient once, then Harvest follows repricing and responses', () => {
+  const s=setup('harvest',['eye','payroll'],5);
+  s.parts[0].bonus=3;
+  s.parts[1].changes=['certified'];
+  s.test.market[0]=-2;
+  s.doses=['redline'];
+  go(s,'begin');
+  hold(s);
+  A.equal(s.test.landed,1);
+  A.equal(s.test.aim,2);
+  A.deepEqual(temps(s),[-2,0]);
+  const without=E.clone(s);
+  end(without);
+  A.equal(without.test.last.hits[0].name,'Payroll Spool');
+  dose(s,'redline');
+  A.equal(s.test.aim,1);
+  A.deepEqual(temps(s),[0,0]);
+  end(s);
+  A.equal(s.test.last.hits[0].name,'Leveraged Eye');
+  A.deepEqual(s.test.last.prices,[-2]);
+  A.match(s.test.last.market[1],/Redline after settlement/);
+});
+
+test('Harvest revalues an extra action and permanent inheritance, respects Shunt and Ghost interception', () => {
+  const s=setup('harvest',['clutch','testament','eye','shunt'],5);
+  s.test.market=[0,0,0,0];
+  s.parts[0].bonus=5;
+  s.doses=['insulation'];
+  go(s,'begin');
+  dose(s,'insulation');
+  hold(s); end(s);
+  use(s,'eye');
+  A.equal(s.test.aim,1);
+  go(s,'act',a=>a.target===1);
+  A.equal(s.test.aim,3);
+  A.equal(E.partValue(s,E.byUid(s,2)),6);
+  A.equal(effects(s,'roll').length,0);
+  end(s);
+  A.equal(s.test.aim,2);
+  go(s,'aim',a=>a.target===4);
+  hold(s);
+  A.equal(s.test.landed,4);
+  end(s);
+  A.deepEqual(s.parts.map(p=>p.id),['testament']);
+  const g=setup('harvest',['membrane','payroll'],5);
+  g.parts[0].boon='ghost';
+  go(g,'begin');
+  landCheck(g,x=>use(x,'membrane'));
+  A.equal(g.test.aim,2);
+  A.deepEqual(g.test.last.hits,[{name:'Reciprocal Membrane',lost:0}]);
+  A.equal(g.parts.length,2);
+});
+
+test('three slots, no boon, four checks and 25 value can escape', () => {
+  const s=setup('harvest',['payroll','governor','plate'],5);
+  s.run=1;
+  s.parts[0].changes=['certified'];
+  s.credit=2;
+  s.doses=['insulation'];
+  s.test.market=[1,1,1,0];
+  go(s,'begin');
+  for(const id of ['payroll','payroll','governor','governor']) {
+    use(s,id);
+    if(s.test.turn===2) dose(s,'insulation');
+    end(s);
+  }
+  A.deepEqual(s.test.quotes,[14,18,22,24,25]);
+  A.ok(s.over.win);
+  const saved=E.clone(s);
+  A.deepEqual(E.resume(E.clone(saved)),saved);
+});
+
+test('a collected or broken Glitch Membrane cannot reserve a guard slot', () => {
+  for (const s of [harvest(['membrane','governor','eye']),ready('stress',['membrane','governor','eye'])]) {
+    s.parts[0].boon='glitch';
+    s.parts[0].cond=1;
+    landCheck(s,x=>use(x,'membrane'));
+    A.equal(E.activeGuard(s),null);
+    A.equal(s.test.guard,null);
+    // Old mid-turn saves can still contain a stale repeat.
+    s.test.guard={uid:1,kind:'shield'};
+    use(s,'governor');
+    end(s);
+    A.match(s.test.last.check.join(' '),/Governor stops/);
+  }
+});
+
+test('Insulation covers both aims for this turn only, even with Reserve or a kept dose', () => {
+  for (const glitch of [false,true]) {
+    const s=pair(['eye','metabolic','vault']);
+    if (glitch) s.parts[1].boon='glitch';
+    s.doses=['insulation'];
+    dose(s,'insulation');
+    A.equal(s.doses.length,1);
+    A.ok(!E.legalActions(s).some(a=>a.type==='dose'));
+    use(s,'metabolic');
+    end(s);
+    A.deepEqual(health(s),[2,2,3]);
+    A.equal(Boolean(E.turnStop(s)),glitch);
+    Object.assign(s.test,{aim:1,second:2});
+    hold(s); end(s);
+    A.deepEqual(health(s),glitch?[2,2,3]:[1,1,3]);
+    A.ok(!E.turnStop(s));
+  }
+  for(const id of ['governor','metabolic']) {
+    const s=pair(['eye',id,'furnace']);
+    s.doses=['insulation'];
+    use(s,id);
+    A.ok(!E.legalActions(s).some(a=>a.type==='dose'));
+  }
+});
+
+test('fatal Eye ends at payment, before any production, market, echo or test score', () => {
+  for (const cover of [false,true]) {
+    const s=ready('open',['eye','valve','lung']);
+    s.test.field={1:1,2:1,3:1};
+    s.bills.debt=3;
+    go(s,'prime');
+    if (cover) go(s,'arm');
+    const a=E.legalActions(s).find(x=>x.type==='work');
+    A.equal(a.fatal,!cover);
+    const before=E.quote(s);
+    E.apply(s,a);
+    if (cover) {
+      A.equal(s.bills.debt,3);
+      A.deepEqual(temps(s),[4,1,2]);
+      A.equal(s.parts[1].cond,2);
+      A.ok(!s.over);
+    } else {
+      A.equal(s.bills.debt,4);
+      A.match(s.log.at(-1).text,/Debt reached its limit/);
+      A.equal(E.quote(s),before);
+      A.equal(s.test.settled,false);
+      A.equal(s.test.result,null);
+      A.deepEqual(s.fx,[]);
+      A.equal(s.parts[0].played,false);
+      const [row]=require('../game/testlog').results(s);
+      A.equal(row.outcome,'bill');
+      A.equal(row.score,null);
+    }
+  }
+});
+
+test('Clutch Cortex earns its gain without revising a settled price or receipt', () => {
+  for (const id of ['falling','open','unfavourable']) for (const glitch of [false,true]) {
+    const s=setup(id,['clutch','cortex','furnace']);
+    if (glitch) s.parts[1].boon='glitch';
+    s.test.market=[-1,0,1];
+    go(s,'begin');
+    s.test.aim=1;
+    hold(s); end(s);
+    if (id==='open') s.test.field={1:1,2:-2,3:0};
+    use(s,'furnace');
+    const paid=E.clone(s.test.receipt.prices), before=s.parts[1].temp;
+    use(s,'cortex');
+    A.equal(s.parts[1].temp,before+(glitch?2:1));
+    A.equal(effects(s,'roll').length,0);
+    A.equal(s.test.named,null);
+    A.match(s.log.at(-1).text,/after settlement/);
+    end(s);
+    A.deepEqual(s.test.last.prices,paid);
+    A.equal(s.test.named,glitch?2:null);
+    if(id==='falling') {
+      A.equal(s.test.previous,2);
+      A.equal(s.test.standing,glitch?2:1);
+    }
+  }
+});
+
+test('late Redline preserves the negative movement and spent Plate on the receipt', () => {
+  for(const late of [false,true]) {
+    const s=setup('harvest',['furnace','plate'],5);
+    s.test.market[0]=-1;
+    s.doses=['redline'];
+    go(s,'begin');
+    if(!late) dose(s,'redline');
+    use(s,'furnace');
+    if(late) dose(s,'redline');
+    A.equal(s.parts[1].fired,late?1:0);
+    end(s);
+    A.deepEqual(s.test.last.prices,[late?-1:1]);
+    A.equal(s.parts.length,late?1:2);
+    if(late) A.match(s.test.last.market.join(' '),/−1.*Plate prevents.*Redline after settlement/);
+  }
+});
+
+test('the six other big tests and ordinary checks keep a lower certified aim', () => {
+  for (const id of [null,...ids]) {
+    const s=setup(id,['payroll','bud','eye'],id?1:0);
+    s.parts[0].bonus=4;
+    s.parts[1].changes=['certified'];
+    go(s,'begin');
+    A.equal(s.test.aim,2);
+    use(s,'payroll');
+    A.equal(s.test.aim,2);
+    A.equal(s.test.harvestTie,undefined);
+  }
+});
+
+test('a settled version 50 turn keeps its aim and never pays again on reload', () => {
+  const s=setup('harvest',['payroll','bud'],5);
+  s.parts[1].changes=['certified'];
+  s.test.market[0]=1;
+  s.doses=['redline'];
+  go(s,'begin');
+  use(s,'payroll');
+  // The original engine saved the certified aim and emitted its receipt at resolution.
+  s.test.aim=2;
+  delete s.test.harvestTie;
+  delete s.test.redirected;
+  delete s.test.receipt;
+  s.log=s.log.filter(l=>l.kind!=='market');
+  const resumed=E.resume(E.clone(s));
+  A.deepEqual(resumed,E.clone(s));
+  dose(resumed,'redline');
+  A.equal(resumed.test.aim,2);
+  A.deepEqual(temps(resumed),[6,0]);
+  end(resumed);
+  A.deepEqual(resumed.test.last.prices,[1]);
+  A.equal(resumed.test.last.hits[0].name,'Resting Bud');
+  A.equal(resumed.test.quotes[1],10);
+  A.equal(resumed.test.aim,1);
 });

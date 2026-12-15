@@ -15,9 +15,9 @@
     falling: {name: 'Falling Market', cue: 'The lowest roll so far stays in play.'},
   };
 
-  // Only BIG is shuffled. The last slot always uses the ordinary market and aim.
+  // Only BIG is shuffled. Harvest uses the ordinary market with a changing aim.
   const TESTS = {...BIG, harvest: {name: 'Harvest', turns: 4,
-    cue: 'Four turns. Each unblocked check takes a part. Bound parts drop to 0 Condition.'}};
+    cue: 'Four turns. After actions and market changes, the System targets the most valuable working part in view it can hit. Ties favor certified parts. An unblocked hit takes the part or drops a bound part to 0 Condition.'}};
 
   const RULES = {
     turns: 3,                 // turns in a test

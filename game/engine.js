@@ -847,6 +847,7 @@
   function doWork(s, p) {
     const w = def(p).work;
     pay(s, p, useCost(s, p, w.cost), def(p).name);
+    if (s.over) return;
     again(s, p, () => gain(s, p, w.gain));
     land(s, p);
     afterPlay(s, p);
@@ -889,23 +890,48 @@
     if (by > 0) gain(s, p, by, 'the market roll');
     else if (by < 0) lose(s, p, -by, 'the market roll');
   }
+  // Snapshot the settlement before a response can remove a recipient or
+  // change a future standing price. Older mid-turn saves have no receipt yet.
+  function recordMarket(s) {
+    const t = s.test;
+    let prices, line, moves;
+    if (t.variant === 'open') {
+      moves = s.parts.filter(p => t.field[p.uid] !== undefined).map(p => ({p, by:fieldRoll(t, p.uid)}));
+      prices = moves.map(m => m.by);
+      line = moves.map(m => def(m.p).name + ' ' + signedText(m.by)).join(' · ') || 'No working parts in view.';
+    } else {
+      const on = byUid(s, t.landed), price = rollNow(t);
+      moves = on ? [{p:on, by:price * (def(on).market || 1)}] : [];
+      prices = [price];
+      const where = t.landed === null ? 'nothing' : on ? def(on).name : 'a part that is gone';
+      line = `The market roll was ${signedText(price)}. It landed on ${where}.`;
+    }
+    t.receipt = {prices, lines: []};
+    marketNote(s, line);
+    return moves;
+  }
+  function marketNote(s, text) {
+    s.test.receipt.lines.push(text);
+    say(s, text, 'market');
+  }
   function land(s, p) {
     const t = s.test;
     if (!R.rollOnUsedPart || t.settled) return;
     t.settled = true;
     t.landed = p ? p.uid : null;
     if (t.variant === 'open') {
-      // Snapshot the field once. Largest losses reach Plate first, ties in card order.
       const live = s.parts.filter(q => isShown(q) && working(q) && t.field[q.uid] !== undefined);
-      const landed = live.map(q => ({q, by: fieldRoll(t, q.uid)}));
       t.field = Object.fromEntries(live.map(q => [q.uid, t.field[q.uid]]));
-      for (const x of landed.sort((a, b) => a.by - b.by)) landOne(s, x.q, x.by);
-    } else if (p) landOne(s, p, rollNow(t) * (def(p).market || 1));
+    }
+    // Largest losses reach Plate first, ties in card order.
+    const moves = recordMarket(s), from = s.log.length;
+    for (const move of moves.sort((a, b) => a.by - b.by)) landOne(s, move.p, move.by);
+    for (const event of s.log.slice(from)) if (event.kind === 'good') t.receipt.lines.push(event.text);
   }
   function doHold(s, a) {
     say(s, 'You hold.', 'info');
     s.test.holds += 1;
-    // A hold does not dodge the roll: it lands where the check is aimed, even on a part no check can land on.
+    // Hold uses the aim before settlement. Harvest can move after the roll.
     if (R.holdRollOnAim) {
       const q = s.test.aim === null ? null : byUid(s, s.test.aim);
       land(s, q && isShown(q) && working(q) ? q : null);
@@ -935,10 +961,27 @@
     }
     afterPlay(s, null);
   }
-  // Each turn opens with the market roll and the part the check is aimed at already decided, so you can act on them.
-  // Checks go to certified parts first, and never to a carried or a broken one.
+  // A turn saved before the trial has no tie draw. Keep its original aim until
+  // the next turn. A deliberate Shunt also takes precedence over revaluation.
+  function refreshHarvestAim(s) {
+    const t = s.test;
+    if (t.variant !== 'harvest' || t.harvestTie === undefined || t.redirected) return;
+    const eligible = s.parts.filter(p => isShown(p) && working(p) && boonKind(p) !== 'unseen');
+    if (!eligible.length) { t.aim = null; return; }
+    const high = Math.max(...eligible.map(p => partValue(s, p)));
+    const tied = eligible.filter(p => partValue(s, p) === high);
+    const certified = tied.filter(p => has(p, 'certified'));
+    const pool = certified.length ? certified : tied;
+    t.aim = pool[Math.floor(t.harvestTie * pool.length)].uid;
+  }
+  // All other tests draw once, certified first.
   function drawAim(s) {
     const t = s.test;
+    if (t.variant === 'harvest') {
+      t.harvestTie = rnd(s);
+      t.redirected = false;
+      return; // apply projects the aim after all turn-opening effects.
+    }
     const pool = s.parts.filter(p => isShown(p) && working(p));
     const draw = eligible => {
       const first = eligible.filter(p => has(p, 'certified'));
@@ -955,9 +998,11 @@
     t.blind = Boolean(R.offloadBlind) && s.bills.offload >= R.billActsAt;
     // The repeat of a roll chosen or a check covered last turn, by a part that does things twice.
     t.settled = false;
+    t.receipt = null;
     t.namedUid = t.nameNext ? t.nameNext.uid : null;
     t.named = t.nameNext ? t.nameNext.face : null;
     t.guard = t.guardNext;
+    if (!activeGuard(s)) t.guard = null;
     const said = t.nameNext ? t.nameNext.line : null;
     t.nameNext = null; t.guardNext = null;
     drawMarket(s);
@@ -975,8 +1020,16 @@
   function setupActions(s) {
     return arrangeActions(s).concat({type: 'begin', key: 'begin', at: 'flow', label: 'Begin'});
   }
+  function activeGuard(s) {
+    const guard = s.test.guard && byUid(s, s.test.guard.uid);
+    return guard && isShown(guard) && working(guard) ? guard : null;
+  }
+  function turnStop(s) {
+    const guard = activeGuard(s);
+    return s.test.stops[0] || (guard && s.test.guard.kind === 'guard' && def(guard).name);
+  }
   function actActions(s) {
-    const t = s.test, out = [];
+    const t = s.test, out = [], guard = activeGuard(s);
     // A kept turn: a second part, on a turn after the one that was held.
     const kept = t.played && t.banked > 0 && t.turn > t.bankTurn;
     const canPlay = !t.played || t.extra > 0 || kept;
@@ -994,8 +1047,8 @@
       if (pd.act.type === 'share' && s.parts.some(q => q !== p && isShown(q) && working(q))) out.push(Object.assign({label: `Give${again} +${pd.act.gain} each`}, base));
       if (pd.act.type === 'insulate') out.push(Object.assign({label: pd.act.count === 1 ? `Stop this check${again}` : `Stop ${pd.act.count} checks${again}`}, base));
       if (pd.act.type === 'inherit') for (const q of s.parts) if (q !== p) out.push(Object.assign({}, base, {target: q.uid, pick: true, label: `Destroy a part${again}`, fatal: base.fatal || destroyEnds(s, q)}));
-      if (pd.act.type === 'guard' && !t.guard) out.push(Object.assign({label: `Guard${again} +${pd.act.gain}`}, base));
-      if (pd.act.type === 'shield' && !t.guard) out.push(Object.assign({label: `Shield${again} +${pd.act.gain}`}, base));
+      if (pd.act.type === 'guard' && !guard) out.push(Object.assign({label: `Guard${again} +${pd.act.gain}`}, base));
+      if (pd.act.type === 'shield' && !guard) out.push(Object.assign({label: `Shield${again} +${pd.act.gain}`}, base));
     }
     if (!t.played) {
       for (const p of s.parts) {
@@ -1033,6 +1086,7 @@
       }
     }
     s.doses.forEach((id, i) => {
+      if (id === 'insulation' && turnStop(s)) return;
       const dd = DOSES[id], base = {type: 'dose', i, key: 'dose:' + i, at: 'hand', label: 'Take', cost: '+1 Load', fatal: fatalBill(s, 'load', 1)};
       if (dd.target === 'damaged') { for (const p of s.parts) if (p.cond < p.max) out.push(Object.assign({target: p.uid, pick: true}, base)); }
       else if (dd.choose) { for (const b of dd.choose) if (s.bills[b] > 0) out.push(Object.assign({bill: b, choice: BILL_NAMES[b]}, base)); }
@@ -1044,8 +1098,8 @@
   const checkAims = t => t.second === null ? [t.aim] : [t.aim, t.second];
   function resolveCheck(s) {
     const t = s.test;
-    const guard = t.guard && byUid(s, t.guard.uid);
-    const stopped = t.stops.shift() || (guard && isShown(guard) && working(guard) && t.guard.kind === 'guard' && def(guard).name);
+    const stopped = turnStop(s);
+    t.stops.shift();
     let damaged = false;
     for (const uid of checkAims(t)) {
       if (stopped) {
@@ -1059,8 +1113,7 @@
   function resolveHit(s, uid) {
     const t = s.test, aimed = byUid(s, uid);
     // Re-evaluate a Membrane between hits. The first one can break it.
-    let guard = t.guard && byUid(s, t.guard.uid);
-    if (guard && (!isShown(guard) || !working(guard))) guard = null;
+    const guard = activeGuard(s);
     if (!aimed || !isShown(aimed) || !working(aimed)) return say(s, 'The check has nowhere to land.', 'check');
     const passed = Boolean(guard && guard !== aimed), target = passed ? guard : aimed;
     if (passed) t.blocked = true;
@@ -1104,14 +1157,7 @@
   function resolve(s) {
     const t = s.test, from = s.log.length;
     const face = rollNow(t);
-    if (t.variant === 'open') {
-      const moves = s.parts.filter(p => t.field[p.uid] !== undefined)
-        .map(p => def(p).name + ' ' + signedText(fieldRoll(t, p.uid)));
-      say(s, moves.length ? moves.join(' · ') : 'No working parts in view.', 'market');
-    } else if (R.rollOnUsedPart) {
-      const on = t.landed !== null ? byUid(s, t.landed) : null;
-      say(s, `The market roll was ${signedText(face)}. ${t.landed === null ? 'It landed on nothing.' : `It landed on ${on ? def(on).name : 'a part that is gone'}.`}`, 'market');
-    } else say(s, `The market rolls ${signedText(face)}.`, 'market');
+    if (!R.rollOnUsedPart) say(s, `The market rolls ${signedText(face)}.`, 'market');
     if (face !== 0 && !R.rollOnUsedPart) {
       const live = s.parts.filter(p => isShown(p) && working(p));
       const clutch = passive(s, 'floor'), kept = floorHeld(s);
@@ -1121,13 +1167,14 @@
         else if (delta < 0) { if (kept.includes(p.uid)) { say(s, `${def(clutch).name} holds ${def(p).name} against the market.`, 'good'); learn(s, clutch); } else lose(s, p, -delta, 'market'); }
       }
     }
+    refreshHarvestAim(s);
     const mid = s.log.length, beforeCheck = s.fx.length;
     resolveCheck(s);
     t.quotes[t.turn] = quote(s);
-    t.last = {turn: t.turn, market: s.log.slice(from, mid).map(l => l.text), check: s.log.slice(mid).map(l => l.text)};
+    t.last = {turn: t.turn, market: t.receipt?.lines ?? s.log.slice(from, mid).map(l => l.text), check: s.log.slice(mid).map(l => l.text)};
     if (t.big) {
       // Keep the previous turn's receipts separate from the new hidden outcome.
-      t.last.prices = t.variant === 'open' ? Object.keys(t.field).map(uid => fieldRoll(t, Number(uid))) : [face];
+      t.last.prices = t.receipt?.prices ?? [face];
       t.last.hits = s.fx.slice(beforeCheck).filter(e => e.kind === 'check').map(e => {
         const part = byUid(s, e.uid);
         if (e.removed) return {name: e.removed, removed: true};
@@ -1180,6 +1227,7 @@
   }
   function applyTest(s, a) {
     const t = s.test;
+    if (s.phase === 'act' && t.settled && !t.receipt) recordMarket(s);
     switch (a.type) {
       case 'begin': {
         for (const p of s.parts) if (isShown(p)) tally(s, p.id, 'shown');
@@ -1199,13 +1247,18 @@
         pay(s, p, useCost(s, p, ad.cost), def(p).name);
         if (s.over) break;
         if (ad.type === 'name') {
-          const line = `${def(p).name} sets this turn’s market roll to ${a.face > 0 ? '+' : a.face < 0 ? '−' : ''}${Math.abs(a.face)}.`;
+          const price = signedText(a.face);
+          const line = `${def(p).name} sets ${t.variant === 'open' ? 'its own' : 'this turn’s'} market roll to ${price}.`;
           if (!t.settled) { t.named = a.face; t.namedUid = p.uid; }
           if (t.variant === 'falling') t.standing = a.face;
           again(s, p, () => gain(s, p, ad.gain));
-          say(s, line, 'info');
-          // P: the repeat is the same roll chosen again, for the next turn. On the last turn there is none, and it is lost.
-          if (times(p) > 1) t.nameNext = {face: a.face, uid: p.uid, line};
+          const repeat = times(p) > 1 && t.turn < t.turns;
+          if (!t.settled) say(s, line, 'info');
+          else {
+            const future = t.variant === 'falling' && t.turn < t.turns ? ` The standing price is now ${price}.` : '';
+            marketNote(s, `${def(p).name} acts after settlement. This turn’s roll stands.${future}${repeat ? ` It sets ${price} next turn.` : ''}`);
+          }
+          if (repeat) t.nameNext = {face: a.face, uid: p.uid, line};
         }
         if (ad.type === 'share') again(s, p, () => { for (const q of s.parts) if (q !== p && isShown(q) && working(q)) gain(s, q, ad.gain); });
         if (ad.type === 'guard' || ad.type === 'shield') {
@@ -1214,12 +1267,16 @@
           // The repeat waits for the next check.
           if (times(p) > 1) t.guardNext = {uid: p.uid, kind: ad.type, free: ad.type === 'shield' && !R.glitchMembraneWearsBoth};
         }
-        if (ad.type === 'insulate') again(s, p, () => {
-          for (let i = 0; i < ad.count; i++) t.stops.push(def(p).name);
-          say(s, ad.count === 1 ? `${def(p).name} will stop the next check.` : `${def(p).name} will stop the next ${ad.count} checks.`, 'good');
-          const n = ad.heal ? healMostDamaged(s, ad.heal) : 0;
-          if (n) say(s, `${def(p).name} mends ${n} Condition.`, 'good');
-        });
+        if (ad.type === 'insulate') {
+          // Index zero covers this whole turn. Only an explicit repeat reaches ahead.
+          const turns = Math.min(ad.count * times(p), t.turns - t.turn + 1);
+          for (let i = 0; i < turns; i++) t.stops[i] ??= def(p).name;
+          say(s, turns === 1 ? `${def(p).name} covers this turn.` : `${def(p).name} covers ${turns} turns including this one.`, 'good');
+          again(s, p, () => {
+            const n = ad.heal ? healMostDamaged(s, ad.heal) : 0;
+            if (n) say(s, `${def(p).name} mends ${n} Condition.`, 'good');
+          });
+        }
         if (ad.type === 'inherit') {
           // Held by Andy: read to the letter, a Gland that does things twice destroys two parts. P: it destroys
           // RULES.glitchGlandDestroys, any past the one you chose picked at random, and its gain comes twice either way.
@@ -1264,6 +1321,7 @@
         freed(s, p);
         if (t.second === q.uid) t.second = t.aim;
         t.aim = q.uid;
+        if (t.variant === 'harvest') t.redirected = true;
         say(s, `${def(p).name} aims this turn’s check at ${def(q).name}.`, 'info');
         break;
       }
@@ -1293,13 +1351,19 @@
         addBill(s, 'load', 1, DOSES[id].name);
         if (s.over) break;
         if (id === 'redline') {
-          t.mod += 2;
-          // Taken after the roll has landed, it still moves the roll: the part it landed on gets the 2.
-          const on = t.landed !== null ? byUid(s, t.landed) : null;
-          if (on) { const by = 2 * (def(on).market || 1); gain(s, on, by, 'the market roll'); s.fx.push({kind: 'roll', uid: on.uid, n: by}); }
+          if (!t.settled) t.mod += 2;
+          else {
+            const on = byUid(s, t.landed);
+            if (on) {
+              const by = 2 * (def(on).market || 1);
+              gain(s, on, by, 'Redline after settlement');
+              t.receipt.lines.push(s.log.at(-1).text);
+              s.fx.push({kind: 'roll', uid: on.uid, n: by});
+            } else marketNote(s, 'Redline has no recipient after settlement.');
+          }
         }
         if (id === 'recovery') heal(byUid(s, a.target), 2);
-        if (id === 'insulation') for (let i = 0; i < (DOSES[id].stops || 1); i++) t.stops.push(DOSES[id].name);
+        if (id === 'insulation') t.stops[0] ??= DOSES[id].name;
         if (id === 'minute') t.extra += 1;
         if (id === 'absolution') s.bills[a.bill] = Math.max(0, s.bills[a.bill] - 2);
         break;
@@ -1339,7 +1403,10 @@
     else if (s.phase === 'turning') applyTurning(s, a);
     else if (s.phase === 'sign') applySign(s, a);
     else applyTest(s, a);
-    if (s.phase === 'act' && s.test.variant === 'open' && !s.test.played && !s.over) fillField(s);
+    if (s.phase === 'act' && !s.over) {
+      if (s.test.variant === 'open' && !s.test.played) fillField(s);
+      refreshHarvestAim(s);
+    }
     checkEnd(s);
     settle(s);
     return s;
@@ -1358,7 +1425,7 @@
     return s;
   }
   const ENGINE = {newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText,
-    sees, checkAims, fieldRoll, rollNow, isShown, inPlay: isShown, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
+    sees, activeGuard, turnStop, checkAims, fieldRoll, rollNow, isShown, inPlay: isShown, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
     newWay, wayWith, turningAt, offerNow, nameOf, nameText, floorHeld, certifiable, targetOf, signsOpen, TRACK_IDS, FAMILY_IDS};
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;
   else root.PLEB_ENGINE = ENGINE;
