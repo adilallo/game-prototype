@@ -1,21 +1,9 @@
-// Standalone dialogue model. Only the final track earns a point. The full
-// route determines later branches, independently of estimated road events.
+// Standalone dialogue model. A track ending scores one point. A connection
+// remembers two tracks and shapes the next opening without scoring.
 const tracks=['Mask','Ghost','Glitch','Occult'];
 const all=[0,1,2,3];
-const keyRules={
-  original:{size:5,name:'5 pieces'},
-  capped:{size:5,name:'5 pieces · limit 2 per boon',perBoon:2},
-  eight:{size:8,name:'8 pieces'},
-  nine:{size:9,name:'9 pieces'},
-  ten:{size:10,name:'10 pieces'},
-  single:{size:8,name:'8 pieces · at most 1 per run',perRun:1},
-  double:{size:9,name:'9 pieces · at most 2 per run',perRun:2},
-  fivePairs:{size:5,name:'5 pieces · 1 per boon per body',pairs:true},
-  pairs:{size:9,name:'9 pieces · 1 per boon per body',pairs:true}
-};
-const defaultKeyRule=keyRules.nine;
-const keySize=defaultKeyRule.size;
-const fresh=()=>({counts:[0,0,0,0],held:[],history:[],pieces:[]});
+const LINK='link';
+const fresh=()=>({counts:[0,0,0,0],held:[],history:[],capacity:3});
 const shapes={
   brief:       {length:1,weight:10,label:'Brief exchange'},
   simple:      {length:2,weight:25,label:'Simple branch'},
@@ -45,7 +33,7 @@ function deal(state,version){
   let n=version>>>0;
   for(const h of state.history){
     for(const t of h.route) n=Math.imul(n^(t+1),16777619);
-    n=Math.imul(n^7,16777619);
+    n=Math.imul(n^(h.link?8:7),16777619);
   }
   function draw(){
     n=(n+0x9e3779b9)>>>0;
@@ -93,7 +81,10 @@ function deal(state,version){
     }else if(form==='intersection'){
       choices=i===1 ? other : i===2 ? other : [other[0],a];
     }
-    if(i===length-1)choices=finalChoices(state,path,choices);
+    if(i===length-1){
+      choices=finalChoices(state,path,choices);
+      if(connection(state,path))choices=[...choices,LINK];
+    }
     branches[path.join('/')]=choices;
     choices.forEach(t=>build([...path,t]));
   }
@@ -112,67 +103,64 @@ function recall(state,plan,prefix,t){
   if(plan.form==='return')return state.history.findLast(h=>h.route.includes(t))?.run??null;
   return null;
 }
-function resolve(state,route){
-  const next=route.at(-1), counts=state.counts.slice();
-  if(!all.includes(next)||state.held.includes(next))throw Error('Choose a track without a boon');
-  counts[next]++;
-  const goal=state.held.length?3:2;
-  const offer=counts[next]>=goal ? next : null;
-  return {counts,next,offer};
+// A growth step needs two distinct conversations. Start fresh after each
+// increase so the same exchange cannot unlock both places.
+function sinceGrowth(state){
+  const start=state.history.findLastIndex(h=>h.grew)+1;
+  return state.history.slice(start);
+}
+function returnsTo(state,t){
+  if(state.capacity===5)return null;
+  return sinceGrowth(state).findLast(h=>h.route.includes(t))?.run??null;
 }
 
-// The canvas estimates a number of reachable bodies, newest first.
-// The optional road study gives a last step for each run instead.
-function collect(pieces,held,run,limit=1,rule=defaultKeyRule,depths=null){
-  const found=[];
-  if(!limit || !held.length || pieces.length>=rule.size)return found;
-  const available=[];
-  const steps=new Set();
-  for(let body=run-1;body>=Math.max(1,run-12);body--){
-    const spent=pieces.filter(p=>p.body===body);
-    if(rule.pairs ? held.every(t=>spent.some(p=>p.track===t)) : spent.length)continue;
-    if(depths){
-      const step=depths[body-1];
-      if(step>depths[run-1] || steps.has(step))continue;
-      steps.add(step);
-    }
-    available.push(body);
-  }
-  if(depths)available.sort((a,b)=>depths[a-1]-depths[b-1]);
-  let index=held.indexOf(pieces.at(-1)?.track);
-  for(const body of available.slice(0,limit)){
-    // Credit boons in turn, skipping any that have reached the trial limit.
-    const order=rule.pairs?all.filter(t=>held.includes(t)):held.slice(index+1).concat(held.slice(0,index+1));
-    for(const track of order){
-      if(rule.pairs && pieces.some(p=>p.body===body && p.track===track))continue;
-      if(rule.perBoon && pieces.concat(found).filter(p=>p.track===track).length>=rule.perBoon)continue;
-      found.push({run,body,track});
-      index=held.indexOf(track);
-      if(pieces.length+found.length===rule.size || found.length===rule.perRun)return found;
-      if(!rule.pairs)break;
+// Link the latest reply (or a brief exchange's opening) to a past reply.
+// Each unordered pair can shape the next opening just once per path.
+function connection(state,prefix){
+  if(!state.held.length)return null;
+  const a=prefix.at(-1)??state.history.at(-1).next;
+  const past=state.capacity===5 ? state.history : sinceGrowth(state);
+  for(let i=past.length-1;i>=0;i--){
+    const h=past[i];
+    for(const b of h.route.slice().reverse()){
+      if(a===b)continue;
+      if(state.history.some(x=>x.link && x.link.pair.includes(a) && x.link.pair.includes(b)))continue;
+      return {pair:[a,b],from:h.run};
     }
   }
-  return found;
+  return null;
 }
-function advance(state,plan,route,limit=1,rule=defaultKeyRule){
+function resolve(state,route){
+  const end=route.at(-1);
+  const link=end===LINK?connection(state,route.slice(0,-1)):null;
+  const next=link?link.pair[1]:end;
+  const counts=state.counts.slice();
+  if(!all.includes(next)||(!link && state.held.includes(next)))throw Error('Invalid ending');
+  if(!link)counts[next]++;
+  const goal=state.held.length?3:2;
+  const offer=!link && counts[next]>=goal ? next : null;
+  const growthFrom=returnsTo(state,next);
+  const capacity=state.capacity+Number(growthFrom!==null);
+  return {counts,next,offer,link,growthFrom,capacity};
+}
+function advance(state,plan,route){
   const prefix=[];
   for(const t of route){
     if(!options(plan,prefix).includes(t))throw Error('Invalid dialogue branch');
     prefix.push(t);
   }
-  if(options(plan,prefix).length)throw Error('Incomplete dialogue branch');
-  const {counts,next,offer}=resolve(state,route);
-  const run=state.history.length+2;
+  if(!prefix.length || options(plan,prefix).length)throw Error('Incomplete dialogue branch');
+  const {counts,next,offer,link,growthFrom,capacity}=resolve(state,route);
   const held=offer===null?state.held:[...state.held,offer];
-  const found=collect(state.pieces,held,run,limit,rule);
-  const pieces=[...state.pieces,...found];
-  const h={run,opening:state.history.at(-1)?.next??null,route:prefix,next,form:plan.form,
-    endings:options(plan,prefix.slice(0,-1)).slice(),
-    from:recall(state,plan,prefix.slice(0,1),prefix[1]),offer,limit,
-    found,keyBefore:state.pieces.length,keyAfter:pieces.length};
-  return {counts,held,pieces,history:[...state.history,h]};
+  const last=state.history.at(-1);
+  const h={run:state.history.length+2,opening:last?.link?.pair??(last?[last.next]:[]),
+    route:[...prefix.slice(0,-1),next],next,form:plan.form,link,
+    endings:options(plan,prefix.slice(0,-1)).filter(t=>t!==LINK),
+    from:recall(state,plan,prefix.slice(0,1),prefix[1]),offer,
+    capacity,grew:capacity>state.capacity,growthFrom};
+  return {counts,held,capacity,history:[...state.history,h]};
 }
-function record(path,version,limits=[],rule=defaultKeyRule){
-  return path.reduce((s,r,i)=>advance(s,deal(s,version),r,limits[i]??1,rule),fresh());
+function record(path,version){
+  return path.reduce((s,r)=>advance(s,deal(s,version),r),fresh());
 }
-if(typeof module!=='undefined')module.exports={tracks,shapes,keySize,keyRules,defaultKeyRule,collect,fresh,deal,options,routes,recall,resolve,advance,record};
+if(typeof module!=='undefined')module.exports={tracks,shapes,LINK,fresh,deal,options,routes,recall,resolve,advance,record,returnsTo};

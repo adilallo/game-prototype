@@ -93,41 +93,38 @@ footer{margin-top:8px}
  #log td:nth-child(3){font-weight:400}
 }
 #progress{display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap}
-#key{display:flex;align-items:center;gap:8px;font-size:14px}
-#slots{display:inline-flex;gap:4px}
-#slots i{display:block;width:15px;height:15px;border:1px solid #adbab2;border-radius:3px;background:#fff}
-#slots i.filled{background:var(--accent);border-color:var(--accent)}
-#slots i.new{background:#b37a20;border-color:#915e13}
-#keyInfo{margin-top:10px;padding:6px 0;border:none}
-#keyInfo summary{color:var(--accent);font-size:14px}
-#keyInfo ul{padding-left:22px;margin:8px 0}
-#keyInfo li{margin:3px 0}
-#keyInfo p{font-size:14px;margin:8px 0}
-#keyInfo select{padding:4px 8px}
+#body{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:14px 0 0;padding:11px 14px;background:var(--light);color:var(--accent);border-radius:8px}
+#growthHint{font-size:14px;color:var(--ink)}
+#flow .connection{background:#f1f7f3;border-color:#68a18f;color:var(--accent)}
+#flow .connection:hover{border-color:var(--accent)}
+#flow .growth small:last-child,#flow .connection small:last-child{color:var(--accent);font-weight:600}
+#log tr.grew td{background:var(--light)}
+#log tr.grew td:first-child{padding-left:8px}
+#log tr.grew td:last-child{padding-right:8px}
 #past{margin-top:15px}
-@media(max-width:730px){td:last-child{grid-row:1;grid-column:2}#progress{gap:7px 14px}}
 #pattern{margin-left:10px;font-weight:400}
 #log td{vertical-align:top}
 @media(min-width:731px) and (max-width:960px){#log td,#log th{font-size:13px}#log td small{font-size:12px}}
-@media(max-width:730px){td:last-child{grid-column:2;grid-row:1}#log tr.highlight{background:#f6ebd0;padding:10px}#log tr.highlight td:first-child{padding-left:0}}
-#keyInfo select{max-width:100%}
-#keyInfo .settings{display:flex;gap:12px 24px;flex-wrap:wrap;margin:14px 0 8px}
-.settings label{display:grid;gap:4px;font-size:14px;font-weight:550}
-#comparison{background:var(--light);padding:14px 16px;margin:12px 0;border-radius:8px}
-#comparison p{max-width:none}
-#comparison p:first-child{margin-top:0}
-#comparison p:last-child{margin-bottom:0}
-#comparison .stats{display:flex;flex-wrap:wrap;gap:10px 32px;margin:12px 0}
-.stats span{font-size:13px;color:var(--muted)}
-.stats strong{display:block;color:var(--ink);font-size:19px}
-@media(max-width:480px){#progress{gap:6px}#slots i{width:12px;height:12px}.settings label{min-width:0}}
+@media(max-width:730px){
+ #log tr.highlight{background:#f6ebd0;padding:10px}#log tr.grew{background:var(--light);padding:10px}
+ #log tr.highlight td:first-child,#log tr.grew td:first-child{padding-left:0}
+ #log td:last-child{grid-column:2;grid-row:1}
+ #log td small{display:block;margin:2px 0}
+ #flow .connection{grid-column:1/-1}
+ #body{padding:9px 11px}
+ .tools{width:100%;justify-content:flex-start}
+ #example{width:100%}
+}
 </style></head>
 <body><main>
 <header><div><div class="tag">Game Prototype · Design draft</div>
-<h1>Dialogue branches</h1><p>Only the final reply earns a point. After you earn a boon, that track can still appear earlier in the conversation.</p></div>
+<h1>Dialogue branches</h1><p>Follow a track toward a boon or connect two tracks. Returning to an earlier reply can grow the body.</p></div>
 <div class="tools">
 <select id="example" aria-label="Try an example">
 <option value="">Try an example</option>
+<option value="growth">Grow without a boon point</option>
+<option value="early">Grow before the first boon</option>
+<option value="connected">After connecting two tracks</option>
 <option value="glitchGhost">Glitch and Ghost on run 7</option>
 <option value="maskGhost">After Mask and Ghost</option>
 <option value="ghost">After earning Ghost</option>
@@ -139,39 +136,30 @@ footer{margin-top:8px}
 <button id="reset">Start over</button><button id="shuffle">New branches</button></div></header>
 <div class="stage">
 <div class="row"><h2><span id="run"></span><span class="hint" id="pattern"></span></h2><div id="progress"><span class="hint" id="held"></span>
-<div id="key"><strong id="keyCount"></strong><span id="slots"></span></div></div></div>
+</div></div>
+<div id="body"><strong>Body · <span id="capacity"></span></strong><span id="growthHint"></span></div>
 <div id="flow"></div>
 <div id="feedback" role="status"></div>
-<details id="keyInfo"><summary id="pickupLabel"></summary>
-<div class="settings">
-<label>Key rule for the whole path<select id="keyRule"></select></label>
-<label>Old bodies per run from here<select id="encounters">
-<option value="0">None</option><option value="1" selected>1</option><option value="2">Up to 2</option><option value="3">Up to 3</option>
-</select></label>
-</div>
-<p id="ruleNote"></p>
-<p id="yourKey"></p>
-<div id="comparison" aria-live="polite"></div>
-<p>The map uses the newest eligible bodies first. Gold squares show new pieces. Changing the rule keeps every dialogue choice.</p>
-<div id="powers"></div>
-<p>Each boon also powers parts of the sign you assign it to. Sign selection and tests happen in the playable. A full key lets you escape when you pass the last test.</p>
-</details>
 </div>
 <section id="past"><div class="row"><h2>Your path</h2><button id="undo">Undo last run</button></div>
 
 <p class="hint" id="pathHelp"></p><div id="log"></div></section>
-<details><summary>Which choices count?</summary>
-<p>Mask → Glitch gives Glitch one point. Mask → Glitch → Mask gives Mask one point. Every reply can affect later branches.</p>
-<p>End on the same track twice for your first boon. If runs 2 and 3 end differently, run 4 lets you start anywhere and then return to either earlier ending for its boon. Later boons take three points each, including earlier progress.</p>
-<p>Every reply stays in your path. Your boons keep working when you switch tracks. Only tracks whose boons you hold can give you key pieces.</p>
+<details><summary>How does the body grow?</summary>
+<p>Every body starts with three places. End a conversation on a track you mentioned in an earlier conversation to raise the maximum to four. Even a middle reply can be the one you return to.</p>
+<p>For the fifth place, start again with the conversations after the first increase. For example, if you grew on run 4 and mentioned Glitch on run 5, you can return to Glitch on run 6. Connecting another track to Glitch also works.</p>
+<p>The higher maximum lasts across runs. In a run, the fourth place becomes usable after test 2 and the fifth after test 4. This preview only models the conversations.</p>
+</details>
+<details><summary>How do boons and connections work?</summary>
+<p>A track ending gives that track one point. End on the same track twice for your first boon. If runs 2 and 3 end differently, run 4 lets you start anywhere and return to either earlier ending. Later boons take three points each, including earlier progress.</p>
+<p>After your first boon, look for <b>Connect</b>. It brings an earlier reply into this conversation and opens the next run with both tracks. You keep your progress and earn no point. Each pair can connect once, in either order. At five parts you can still connect tracks from any earlier run.</p>
+<p>Held tracks can appear in connections and earlier replies. They can’t earn another point. The preview ends when all four boons are held. In the game, passing the Harvest is what lets you escape.</p>
+<div id="powers"></div>
 </details>
 <details><summary>How do branches vary?</summary>
-<p>Conversations last one to four replies. You can branch into a different track, return to an earlier reply, explore one track more deeply or pass through all four. The same conversation type never appears twice in a row.</p>
-<p>Only tracks you haven’t earned can end a conversation. That includes a one-reply exchange. You get at least two endings until only one track remains. The dialogue preview ends when you earn all four boons.</p>
-<p><b>Start over</b> repeats the starting layout. <b>New branches</b> draws a different layout. Both clear your path. Changing an earlier choice can change later conversations.</p>
-<p>The labels show the structure only. Each option is a place for a written reply.</p>
+<p>Conversations last one to four replies. Every choice can change later branches. Each option is a place for a written reply.</p>
+<p><b>Start over</b> repeats the starting layout. <b>New branches</b> draws a different one. Both clear your path.</p>
 </details>
 <footer>Proposed timing and branches · Separate from the game and its saves</footer>
 </main>
-<script src="./scenes.js"></script><script src="./estimates.js"></script><script src="./map.js"></script>
+<script src="./scenes.js"></script><script src="./map.js"></script>
 </body></html>

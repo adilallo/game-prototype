@@ -25,10 +25,7 @@ for(let n=0;n<256;n++){
   if(t!==replies[run-2])off++;
 }
 assert.equal(early,16);assert.equal(off,72);
-const {shapes,keySize,keyRules,defaultKeyRule,collect}=require('./scenes.js');
-assert.equal(defaultKeyRule,keyRules.nine);
-assert.equal(keySize,9);
-assert.equal(keyRules.fivePairs.size,require('../../game/data.js').RULES.keySize);
+const {shapes,LINK,resolve}=require('./scenes.js');
 assert.equal(Object.values(shapes).reduce((n,s)=>n+s.weight,0),100);
 const seen=new Set();
 let checked=0;
@@ -53,11 +50,13 @@ function walk(s,version){
       assert.equal(h.offer,r.at(-1));
       assert.equal(next.counts[h.offer],s.held.length?3:2);
     }
-    assert.equal(h.found.length,next.held.length);
-    for(const p of h.found)assert.ok(next.held.includes(p.track)&&p.body<h.run);
+    assert.equal(next.capacity, h.grew?s.capacity+1:s.capacity);
+    assert.equal(h.grew, s.history.some(a=>a.route.includes(h.next)) && s.capacity===3);
+    if(h.grew)assert.ok(s.history[h.growthFrom-2].route.includes(h.next));
     if(h.run<4)walk(next,version);
     else{
       assert.equal(next.held.length,1);
+      assert.equal(next.capacity,4);
       const expected=next.history[0].next===next.history[1].next?3:4;
       assert.equal(next.history.find(a=>a.offer!==null).run,expected);
       checked++;
@@ -67,108 +66,94 @@ function walk(s,version){
 for(const version of [101,405,0,1,7,42,100,4294967295])walk(fresh(),version);
 assert.equal(seen.size,7);
 console.log('All',checked,'opening routes across eight layouts passed. Six normal forms and the first boon return covered.');
-const maskGhost=[[0],[2,1],[1,0],[2],[2,1,1],[0,2,1]];
-const result=record(maskGhost,101);
-assert.deepEqual(result.held,[0,1]);
-assert.deepEqual(result.counts,[2,3,1,0]);
-assert.deepEqual(result.history.map(h=>h.keyAfter),[0,0,1,2,3,4]);
-assert.deepEqual(result.pieces.map(p=>[p.run,p.body,p.track]),[[4,3,0],[5,4,0],[6,5,0],[7,6,1]]);
-assert.deepEqual(options(deal(record(maskGhost.slice(0,3),101),101),[]),[1,2,3]);
-assert.deepEqual(options(deal(result,101),[2]),[2,3]);
-assert.throws(()=>record([...maskGhost,[2,0]],101),/Invalid dialogue branch/);
-for(const ending of [2,3]){
-  const eighth=record([...maskGhost,[2,ending]],101);
-  assert.deepEqual(eighth.pieces.at(-1),{run:8,body:7,track:0});
-  assert.equal(eighth.pieces.length,5);
-}
-const mixed=record([[0],[1,2],[3,2],[0,1,2,3],[0,3,1],[0,3,0],[0,3]],101);
-assert.deepEqual(mixed.history.map(h=>h.keyAfter),[0,0,1,2,3,4,5]);
-assert.deepEqual(mixed.held,[2]);
-assert.ok(mixed.pieces.every(p=>p.track===2));
-const switched=record([[1],[2,3,1],[3,2,1,3],[0,1,3],[2,0,3,3]],101);
-assert.deepEqual(switched.held,[1,3]);
-assert.deepEqual(switched.history.map(h=>h.keyAfter),[0,1,2,3,4]);
-const none=record(maskGhost,101,maskGhost.map(()=>0));
-assert.deepEqual(none.pieces,[]);
-assert.deepEqual(none.counts,result.counts);
-assert.deepEqual(deal(none,101),deal(result,101));
-assert.deepEqual(collect([],[],4,2),[]);
-const first=collect([],[0],3,2);
-assert.deepEqual(first.map(p=>p.body),[2,1]);
-assert.deepEqual(collect(first,[0,3],3,2),[]);
-assert.deepEqual(collect(first,[0,3],4,2),[{run:4,body:3,track:3}]);
-assert.deepEqual(collect([],[0,3],4,2).map(p=>p.body),[3,2]);
-assert.deepEqual(collect(result.pieces,result.held,10,3,keyRules.original),[{run:10,body:9,track:0}]);
-assert.deepEqual(collect(mixed.pieces,mixed.held,10,3,keyRules.original),[]);
-const nine=collect([],[2],10,12);
-assert.equal(nine.length,9);
-assert.equal(new Set(nine.map(p=>p.body)).size,9);
-assert.deepEqual(collect(nine,[2,1],11,3),[]);
-console.log('Mask and Ghost, separate bodies, missed encounters, new boons on spent bodies and five- and nine-piece limits passed.');
 
-function checkEndings(state,version){
-  const plan=deal(state,version);
-  const remaining=tracks.map((_,t)=>t).filter(t=>!state.held.includes(t));
-  if(!remaining.length){
-    assert.equal(plan.form,'complete');
-    assert.deepEqual(routes(plan),[]);
-    assert.throws(()=>advance(state,plan,[]));
-    return plan;
+// The same branch can grow through a connection or score a track point.
+const path=[[0],[2,1],[1,0],[2]];
+const fourth=record(path,101);
+assert.deepEqual(fourth.history.map(h=>h.capacity),[3,3,4,4]);
+assert.deepEqual(fourth.held,[0]);
+assert.equal(fourth.history[2].growthFrom,2);
+const fork=deal(fourth,101);
+assert.deepEqual(options(fork,[1,3]),[1,3,LINK]);
+const linked=advance(fourth,fork,[1,3,LINK]);
+assert.deepEqual(linked.history.at(-1).link,{pair:[3,2],from:5});
+assert.equal(linked.capacity,5);
+assert.deepEqual(linked.counts,fourth.counts);
+assert.deepEqual(linked.held,fourth.held);
+assert.deepEqual(record([...path,[1,3,LINK]],101),linked);
+assert.deepEqual(record(path,101),fourth);
+const after=deal(linked,101);
+assert.deepEqual(advance(linked,after,routes(after)[0]).history.at(-1).opening,[3,2]);
+for(const t of [1,3]){
+  const scored=advance(fourth,fork,[1,3,t]);
+  assert.equal(scored.capacity,4);
+  assert.equal(scored.counts[t],fourth.counts[t]+1);
+}
+assert.throws(()=>advance(fourth,fork,[1,3]));
+assert.throws(()=>advance(fresh(),deal(fresh(),101),[LINK]));
+const slow=record([...path,[2,1,1],[0,2,1]],101);
+assert.equal(slow.capacity,5);
+assert.equal(slow.history.at(-1).growthFrom,6);
+const fast=record([[2],[2,0,2],[3,2,1],[1,1,1,1]],101);
+assert.deepEqual(fast.history.map(h=>h.capacity),[3,4,4,5]);
+assert.deepEqual(fast.held,[2]);
+// A reply that never scored can also lead to growth, before any boon.
+let unscored=false,brief=false,afterFive=false;
+for(const version of [0,1,7,42,101,405,800,999]){
+  const first=deal(fresh(),version);
+  for(const r of routes(first)){
+    if(r.length<2)continue;
+    const s=advance(fresh(),first,r),second=deal(s,version);
+    for(const reply of routes(second)){
+      if(reply.at(-1)===r.at(-1)||!r.includes(reply.at(-1)))continue;
+      const next=advance(s,second,reply);
+      assert.equal(next.capacity,4);
+      assert.equal(next.held.length,0);
+      unscored=true;
+    }
   }
-  assert.deepEqual(options(plan,[]),plan.length===1?remaining:[0,1,2,3]);
-  for(const route of routes(plan)){
-    const endings=options(plan,route.slice(0,-1));
-    assert.equal(route.length,plan.length);
-    assert.equal(new Set(endings).size,endings.length);
-    assert.ok(endings.length>=Math.min(2,remaining.length));
-    assert.ok(endings.every(t=>remaining.includes(t)));
+  for(const preferLinks of [true,false]){
+    let s=fresh();
+    const pairs=new Set(),chosen=[];
+    while(s.held.length<4){
+      const plan=deal(s,version),paths=routes(plan);
+      assert.ok(paths.length);
+      for(const r of paths){
+        const pick=resolve(s,r),endings=options(plan,r.slice(0,-1));
+        const scoring=endings.filter(t=>t!==LINK);
+        assert.ok(scoring.length>=Math.min(2,4-s.held.length));
+        assert.ok(scoring.every(t=>!s.held.includes(t)));
+        assert.ok(pick.capacity<=5 && pick.capacity>=s.capacity);
+        if(pick.link){
+          assert.equal(r.at(-1),LINK);
+          assert.deepEqual(pick.counts,s.counts);
+          assert.equal(pick.offer,null);
+          const [a,b]=pick.link.pair;
+          assert.notEqual(a,b);
+          assert.ok(s.history[pick.link.from-2].route.includes(b));
+          assert.ok(!pairs.has([a,b].sort().join('/')));
+          if(plan.length===1)brief=true;
+          if(s.capacity===5)afterFive=true;
+        }
+      }
+      const r=(preferLinks && paths.find(p=>p.at(-1)===LINK))||paths[0];
+      chosen.push(r);
+      s=advance(s,plan,r);
+      const h=s.history.at(-1);
+      if(h.link)pairs.add(h.link.pair.slice().sort().join('/'));
+      if(h.grew){
+        const previous=s.history.slice(0,-1).findLast(x=>x.grew);
+        assert.ok(h.growthFrom>(previous?.run??1));
+      }
+      assert.equal(s.counts.reduce((a,b)=>a+b),chosen.length-pairs.size);
+      assert.ok(chosen.length<=17);
+    }
+    assert.equal(s.capacity,5);
+    assert.equal(s.history.at(-1).run,12+pairs.size);
+    assert.ok(!preferLinks||pairs.size>0);
+    assert.deepEqual(s,record(chosen,version));
+    assert.deepEqual(routes(deal(s,version)),[]);
   }
-  return plan;
 }
-for(let mask=1;mask<16;mask++){
-  const held=tracks.map((_,t)=>t).filter(t=>mask&(1<<t));
-  for(let version=0;version<36;version++)checkEndings({...result,held},version);
-}
-for(const version of [0,1,7,42,101,405]){
-  let s=fresh();
-  for(let run=2;run<=12;run++){
-    const plan=checkEndings(s,version);
-    s=advance(s,plan,routes(plan)[0]);
-    assert.equal(new Set(s.pieces.map(p=>p.body)).size,s.pieces.length);
-  }
-  assert.equal(s.held.length,4);
-  assert.equal(s.counts[s.held[0]],2);
-  assert.ok(s.held.slice(1).every(t=>s.counts[t]===3));
-  checkEndings(s,version);
-}
-console.log('All combinations of held boons, one-reply exchanges, final alternatives and fourth boon passed.');
-
-const glitchGhost=[[2],[2,0,2],[3,2,1],[1,1,1,1],[3,1,0],[3,1,1]];
-const current=record(glitchGhost,101);
-assert.deepEqual(current.held,[2,1]);
-assert.deepEqual(current.history.map(h=>h.keyAfter),[0,1,2,3,4,5]);
-for(const rule of Object.values(keyRules)){
-  const trial=record(glitchGhost,101,[],rule);
-  assert.deepEqual(trial.held,current.held);
-  assert.deepEqual(trial.counts,current.counts);
-  assert.deepEqual(deal(trial,101),deal(current,101));
-}
-let later=current;
-for(let run=8;run<=11;run++){
-  const plan=deal(later,101);
-  later=advance(later,plan,routes(plan)[0]);
-  assert.equal(later.pieces.length,run-2);
-}
-assert.equal(later.held.length,3);
-assert.deepEqual(record(glitchGhost,101,[],keyRules.capped).history.map(h=>h.keyAfter),[0,1,2,2,2,3]);
-const both=collect([],[0,2],5,1,keyRules.pairs);
-assert.deepEqual(both.map(p=>[p.body,p.track]),[[4,0],[4,2]]);
-assert.equal(collect(both,[0,2],5,1,keyRules.pairs)[0].body,3);
-assert.equal(collect(both,[0,2,3],5,1,keyRules.pairs)[0].body,4);
-const steps=[3,3,4,6,5];
-const road=rule=>collect([],[0,2],5,6,rule,steps).map(p=>p.body);
-assert.deepEqual(road(keyRules.nine),[2,3]);
-assert.deepEqual(road(keyRules.single),[2]);
-assert.deepEqual(road(keyRules.double),[2,3]);
-assert.deepEqual(collect([],[0],5,6,keyRules.double,[3,4,5,6,6]).map(p=>p.body),[1,2]);
-console.log('Glitch and Ghost, unchanged dialogue, alternative caps, multiple pieces and road steps passed.');
+assert.ok(unscored && brief && afterFive);
+console.log('Growth before a boon, capacity on runs 5–7, connections, alternate endings and replay passed.');
