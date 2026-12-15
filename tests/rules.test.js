@@ -253,41 +253,17 @@ test('parts, bills, boons, progression and the key', () => {
     toTest(s, 0, 'transit'); holdOut(s);
     if (s.credit - credit !== R.payout - R.debtCut) fail('Debt at the mark did not cut the payout');
   }
-  // The key, the win, and the body that stays.
-  const last = (key, extra) => {
-    const x = rig(['eye', 'furnace', 'plate'], Object.assign({way: E.wayWith(null, {boons: {mask: 'Habitat'}, pieces: key})}, extra || {}));
-    x.step = STEPS - 1;
-    for (const p of x.parts) p.bonus = 40;
-    go(x, 'leave'); go(x, 'begin');
-    return holdOut(x);
-  };
-  s = last(R.keySize);
-  if (!s.over || s.over.kind !== 'win' || !s.over.win) fail('a full key and a passed last test is not a win');
-  if (E.legalActions(s).length) fail('a won game goes on');
-  s = last(R.keySize - 1);
-  if (!s.over || s.over.kind !== 'harvest' || s.over.win) fail('a short key and a passed last test is not being brought round');
-  const left = s.bodies[s.bodies.length - 1];
-  if (R.passLeavesBody && (!left || left.step !== STEPS - 1 || left.seen.length)) fail('the body that passed with a short key is not on the road at the last step');
-  s = E.newRun(3, {});
-  s.step = STEPS - 1;
-  for (const p of s.parts) p.bonus = 40;
-  go(s, 'leave'); go(s, 'begin'); holdOut(s);
-  if (s.over.kind !== 'harvest') fail('a body with no boon won');
-  // An old body: read with no boon; one piece a boon, once; two boons, two pieces.
+  // Carcasses are still readable once, with or without boons.
   const lying = () => [{id: 'r1-1', run: 1, step: 0, name: 'x.', why: 'y.', read: false, seen: []}];
   s = E.newRun(5, {bodies: lying(), runs: 1, way: E.newWay({ended: 1})});
-  if (s.phase !== 'body' || s.way.key.length || s.meet.pieces.length) fail('with no boon an old body is not simply read');
+  if (s.phase !== 'body' || 'key' in s.way || 'pieces' in s.meet) fail('with no boon an old body is not simply read');
   if (E.legalActions(s).some(a => !['walk', 'show', 'swap', 'bind'].includes(a.type))) fail('an old body offers something to take');
   s = E.newRun(6, {bodies: s.bodies, runs: 2, way: s.way});
   if (s.phase === 'body') fail('a body already read is met again with no boon');
   s = E.newRun(5, {bodies: lying(), runs: 1, way: E.wayWith(null, {boons: {mask: 'Habitat', ghost: 'Exit'}})});
-  if (s.phase !== 'body' || s.way.key.length !== 2 || s.meet.pieces.length !== 2 || s.bodies[0].seen.length !== 2) fail('two boons new to a body did not take two pieces');
-  const again = E.newRun(6, {bodies: s.bodies, runs: 2, way: s.way});
-  if (again.phase === 'body' || again.way.key.length !== 2) fail('a boon took a second piece from the same body');
+  if (s.phase !== 'body' || !s.bodies[0].read || 'pieces' in s.meet) fail('a boon changed the encounter');
   s = E.newRun(6, {bodies: s.bodies, runs: 2, way: E.wayWith(s.way, {boons: {glitch: 'Mutual'}})});
-  if (s.phase !== 'body' || s.way.key.length !== 3 || s.meet.pieces.length !== 1) fail('a new boon did not take its piece from a body already seen');
-  s = E.newRun(5, {bodies: lying(), runs: 1, way: E.wayWith(null, {boons: {mask: 'Habitat', ghost: 'Exit'}, pieces: R.keySize - 1})});
-  if (s.way.key.length !== R.keySize) fail('the key took more pieces than it holds, or fewer than it could');
+  if (s.phase === 'body') fail('a new boon reopened a read body');
   // One shown part for each boon.
   if (R.onePerBoon) {
     const fam = 'Mandate', kin = Object.keys(D.PARTS).filter(id => D.PARTS[id].family === fam), other = Object.keys(D.PARTS).filter(id => D.PARTS[id].family !== fam);

@@ -19,15 +19,15 @@ function setup(id, step=1) {
 function begin(s) { E.apply(s,{type:'begin'}); L.observe(s); }
 function finish(s) {
   let hit = 0;
-  for (let i=0;i<3;i++) {
+  for (let i=0;i<s.test.turns;i++) {
     E.apply(s,{type:'hold'});
     E.apply(s,{type:'end-turn'});
-    hit += (s.test.last.hits || []).reduce((n,f) => n+f.lost,0);
+    hit += (s.test.last.hits || []).reduce((n,f) => n+(f.lost||0),0);
   }
   return hit;
 }
 test('every placement matches engine values and actual damage, including blind checks', () => {
-  for (const id of Object.keys(D.BIG)) for (const step of [1,3,5]) {
+  for (const id of Object.keys(D.TESTS)) for (const step of (id==='harvest' ? [5] : [1,3])) {
     const s = setup(id,step);
     begin(s);
     A.deepEqual(L.results(s),[]);
@@ -44,7 +44,7 @@ test('every placement matches engine values and actual damage, including blind c
     A.ok(!('schedule' in r));
   }
 });
-test('ordinary, setup, mid-test stop, bill, and final short key stay distinct', () => {
+test('ordinary, setup, mid-test stop, bill, and final win stay distinct', () => {
   const small = setup('open',0);
   begin(small); finish(small);
   A.deepEqual(L.results(small),[]);
@@ -58,10 +58,10 @@ test('ordinary, setup, mid-test stop, bill, and final short key stay distinct', 
   b.doses = ['insulation'];
   begin(b);
   E.apply(b,{type:'dose',i:0});
-  const win = setup('multiple',5);
+  const win = E.practice(12,'harvest',7);
   for (const p of win.parts) { p.bonus=40; p.cond=p.max=20; }
   begin(win); finish(win);
-  A.equal(win.over.kind,'harvest');
+  A.equal(win.over.kind,'win');
   const rows = [s,b,win].flatMap(x => L.results(x));
   A.deepEqual(rows.map(r => r.outcome),['stopped','bill','pass']);
   A.equal(rows[1].doses,1);
@@ -162,4 +162,47 @@ test('watching an older game across tabs captures the opening and keeps filters 
   get('deal').value='12';
   get('deal').onchange();
   A.match(get('summary').innerHTML,/try=open&amp;deal=12/);
+});
+test('Harvest practice logs four turns and boon context without touching the saved game', () => {
+  const db = storage();
+  db.set(L.SAVE,'untouched');
+  for (const gift of [0,1]) {
+    const app=page('?try=harvest&deal=12&gift='+gift);
+    A.match(app.innerHTML,/Four turns/);
+    app.press('begin');
+    for(let i=1;i<=4;i++) {
+      A.match(app.innerHTML,new RegExp('Turn '+i+' of 4'));
+      app.press('hold'); app.press('end');
+    }
+    A.match(app.innerHTML,/Retry with this body/);
+    A.doesNotMatch(app.innerHTML,/data-ui="newgame"/);
+  }
+  const rows=L.read();
+  A.equal(db.get(L.SAVE),'untouched');
+  A.deepEqual(rows.map(r=>r.boons),[0,1]);
+  for(const r of rows) {
+    A.equal(r.mode,'practice');
+    A.equal(r.depth,3);
+    A.equal(r.id,'harvest');
+    A.equal(r.taken,4);
+    A.equal(r.active.length,r.boons);
+    A.deepEqual(r.parts,rows[0].parts);
+  }
+});
+test('an ordinary run resumes mid-Harvest and can win with no boons', () => {
+  const db=storage();
+  const s=E.practice(12,'harvest',7);
+  for(const p of s.parts) p.bonus=40;
+  db.set(L.SAVE,JSON.stringify(s));
+  let app=page('');
+  app.press('begin');
+  for(let i=1;i<=4;i++) {
+    app=page('');
+    A.match(app.innerHTML,new RegExp('Turn '+i+' of 4'));
+    app.press('hold'); app.press('end');
+  }
+  A.match(app.innerHTML,/You are out/);
+  A.equal(L.read().length,1);
+  A.equal(L.read()[0].mode,'run');
+  A.equal(L.read()[0].outcome,'pass');
 });

@@ -15,6 +15,10 @@
     falling: {name: 'Falling Market', cue: 'The lowest roll so far stays in play.'},
   };
 
+  // Only BIG is shuffled. The last slot always uses the ordinary market and aim.
+  const TESTS = {...BIG, harvest: {name: 'Harvest', turns: 4,
+    cue: 'Four turns. Each unblocked check takes a part. Bound parts drop to 0 Condition.'}};
+
   const RULES = {
     turns: 3,                 // turns in a test
     startParts: 3,            // one producer, one defender, one support; at least two of them can be used on a turn
@@ -59,7 +63,6 @@
     speaksToOffer: 3,         // times you speak a way before the voice offers its boon
     offerFloorTalks: 4,       // by this many talks with no boon ever offered, the voice offers the way you have spoken most. Once. 0 = off
     onePerBoon: true,         // Andy: in one body, at most one shown part of a sign that carries a boon. A sign with no boon has no limit
-    keySize: 5,               // pieces in the key. A full key and a passed last test is a win
     furtherReplies: true,     // two further replies in the way you chose. false = one reply a body, except the two yeses
     signsOffered: 'met',      // signs on the sign screen: those you have met on a card ('met'), or all six ('all')
     boonToldAtPick: false,    // false = the sign screen has no words; the boon's sentence stands by the sign once it is picked.
@@ -75,7 +78,7 @@
     bindHealRestores: true,   // a bound pair both at 0, then one healed: both count again. false = the bond is spent once both are at 0
     inbox: true,              // the thread of what was said can be opened from the top bar. false = it is neither kept nor shown
     certifiedKept: false,     // Andy, December 9: certifying at a stop lasts that body only. true = for good, as in pt045
-    passLeavesBody: true,     // Andy, for now: a body that passes the last test with a short key stays on the road at the last step
+
 
     // ---- Parts and market. The defaults describe the playable.
     rollOnUsedPart: true,     // the market roll lands on the part you use, once a turn. false = pt048: it moves every part with a market number
@@ -204,9 +207,6 @@
     glitch: {kind: 'twice',  text: 'Whatever it does, it does twice.'},
     occult: {kind: 'bind',   text: 'It can bind to one other part. A bound part at 0 still counts while the other works.'},
   };
-  // The key. With a boon, each of your old bodies gives one piece for it, once. PLACEHOLDERS: the label, the shape, the
-  // four colours (one a way, in the order of TRACKS). What a piece shows is not written: Andy has not chosen it.
-  const KEY = {label: '[key]', piece: '[a piece]', colours: ['#c9a227', '#7d8ea3', '#3aa6a0', '#8d4fb0'], win: '[You are out.]', newGame: 'New game'};
   // The pieces a name of your own is dealt from, in rows by slot: one piece from each row, a new deal each body.
   // PLACEHOLDERS: Andy writes them. No piece may use a word from FAMILIES or a part's word (see tests/rules.test.js).
   const MASKNAME = ['A', 'B', 'C'].map(row => [1, 2, 3, 4, 5, 6].map(n => `[persona piece ${row}${n}]`));
@@ -352,7 +352,7 @@
     again: {group: 'test',   name: 'Using a part twice', text: `A part you already used this test can be used again for ${RULES.strain} Condition more.`},
     ask:   {group: 'test',   name: 'The ask', text: `At every second test the System asks one thing. Pass and do it: +${RULES.askBonus} Credit.`},  // only with nameAsks on
     body:  {group: 'bodies', name: 'Your old bodies', text: 'A body lies where that run ended.'},
-    harvest: {group: 'bodies', name: 'The last test', text: 'Pass it and the System takes the body. You wake in a new one.'},
+
     'bill:debt':    {group: 'bills', name: 'Debt', text: `At ${RULES.billActsAt} the Lender takes ${RULES.debtCut} Credit from every payout. At ${RULES.billMax} the run ends. Pay it off at the Lender.`},
     'bill:offload': {group: 'bills', name: 'Offload', text: `At ${RULES.billActsAt} you act before you see the roll and the aim. At ${RULES.billMax} the run ends. Pay it off at the Assistant’s desk.`},
     'bill:load':    {group: 'bills', name: 'Load', text: `At ${RULES.billActsAt} a part loses ${RULES.loadWear} Condition as every test begins. At ${RULES.billMax} the run ends. Pay it off at the Dispensary.`},
@@ -424,7 +424,7 @@
     }
   }
 
-  const DATA = {RULES, BIG, PARTS, FAMILIES, SIGNS, DEMANDS, DOSES, STOPS, CHANGES, BOONS, KEY, MASKNAME, TRACKS, TALK, OPENS, KNOW};
+  const DATA = {RULES, BIG, PARTS, FAMILIES, SIGNS, DEMANDS, DOSES, STOPS, CHANGES, BOONS, TESTS, MASKNAME, TRACKS, TALK, OPENS, KNOW};
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.PLEB_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4,17 +4,17 @@
    A step is: an old body (if one of yours lies here), a stop, a test. Before the first small test of every body after the
    first there is a turning: one conversation with the other voice, in which your four replies are the four ways.
    Speaking one way often enough brings the offer of its boon. It is accepted, and the sign screen puts it on one family, for good.
-   With a boon, each old body gives one piece of the key. A full key and a passed last test is a win, and the game ends.
+   A passed Harvest ends the game. Fallen bodies can still be read.
    The System never waits for an answer: no action in a test is a yes or a no.
-   s.way carries from body to body, out of sight: what was spoken, what is on offer, the boons, the key, the count of how
-   each part was used. The screen must never print it, except s.way.inbox (the thread), the boons, the key, and the count
+   s.way carries from body to body, out of sight: what was spoken, what is on offer, the boons, the count of how
+   each part was used. The screen must never print it, except s.way.inbox (the thread), the boons, and the count
    behind the Dev button.
    s.fx is what the last move did that the screen may animate. It changes no rule. */
 (function (root) {
   'use strict';
   const D = (typeof module !== 'undefined' && module.exports) ? require('./data.js') : root.PLEB_DATA;
   const R = D.RULES, PARTS = D.PARTS, FAMILIES = D.FAMILIES, DOSES = D.DOSES, STOPS = D.STOPS,
-    CHANGES = D.CHANGES, OPENS = D.OPENS, KEY = D.KEY, TRACKS = D.TRACKS, TALK = D.TALK, BOONS = D.BOONS, MASKNAME = D.MASKNAME;
+    CHANGES = D.CHANGES, OPENS = D.OPENS, TRACKS = D.TRACKS, TALK = D.TALK, BOONS = D.BOONS, MASKNAME = D.MASKNAME;
   const TRACK_IDS = Object.keys(TRACKS);
   // The order the signs are drawn in. A sign is known to the screen by its place in this list, never by its family's name.
   const FAMILY_IDS = Object.keys(D.SIGNS);
@@ -103,20 +103,16 @@
   const billLimit = s => { const vault = passive(s, 'carry'); return R.billMax + (vault ? times(vault) : 0); };
   // A run that ends leaves its body where it fell. Later runs can come across it.
   function leaveBody(s, why) {
-    // seen: the ways whose boon has looked into it. Each takes one piece of the key from it, once.
-    s.bodies.push({id: `r${s.run}-${s.seed}`, run: s.run, step: s.step, name: nameText(s), why, read: false, seen: []});
+    s.bodies.push({id: `r${s.run}-${s.seed}`, run: s.run, step: s.step, name: nameText(s), why, read: false});
     while (s.bodies.length > R.bodiesMax) s.bodies.shift();
   }
-  // A run ends three ways: a fall, a harvest (the last test passed with a short key: you are brought round), or a win
-  // (the last test passed with a full key: the game ends).
   function end(s, kind, why) {
     if (s.over) return;
     s.over = {kind, win: kind === 'win', why, step: s.step};
     say(s, (kind === 'fall' ? 'The run ends. ' : '') + why, kind === 'fall' ? 'bad' : 'good');
     s.way.ended += 1;
     refreshName(s);
-    if (kind === 'fall' || (kind === 'harvest' && R.passLeavesBody)) leaveBody(s, why);
-    if (kind === 'harvest') see(s, 'harvest');
+    if (kind === 'fall') leaveBody(s, why);
     post(s, kind);
   }
   function checkEnd(s) {
@@ -273,15 +269,15 @@
   // ready: its boon has been offered and the body was given up before the yes. held: you said yes to it, for good.
   // recent: the ways in the order last spoken, latest first. lastSaid: the one last line on a held way has been said. boons: {family: way}, for good. met: families met on a card.
   // story: parts of the story told. mail: what has happened since the last turning. inbox: the thread. ended: bodies that have ended.
-  // key: the pieces of the key, each the way whose boon took it. count: {partId: {offered, taken, shown, used, broke}}.
   function newWay(w) {
-    const x = Object.assign({spoken: {}, side: {}, ready: {}, held: {}, lastSaid: {}, boons: {}, met: [], story: 0, mail: [], inbox: [], ended: 0, recent: [], key: [], count: {}}, clone(w || {}));
+    const x = Object.assign({spoken: {}, side: {}, ready: {}, held: {}, lastSaid: {}, boons: {}, met: [], story: 0, mail: [], inbox: [], ended: 0, recent: [], count: {}}, clone(w || {}));
+    delete x.key; // Older version 50 saves. All other progress carries over.
     for (const k of ['spoken', 'side']) x[k] = Object.assign(zero(), x[k]);
     return x;
   }
   function post(s, cause) { s.way.mail.push(cause); }
   const meet = (s, fam) => { if (!s.way.met.includes(fam)) s.way.met.push(fam); };
-  // For testing: a record that starts part-way along, e.g. {spoken: {mask: 2}, boons: {ghost: 'Exit'}, pieces: 4}. A family may be given by its place in the list of signs.
+  // For testing: a record that starts part-way along, e.g. {spoken: {mask: 2}, boons: {ghost: 'Exit'}}. A family may be given by its place in the list of signs.
   function wayWith(way, given) {
     const w = newWay(way), g = given || {};
     for (const t of TRACK_IDS) {
@@ -292,9 +288,6 @@
       w.held[t] = true;
       if (!w.met.includes(fam)) w.met.push(fam);
     }
-    // pieces: the key starts with that many, taken as the first held boon's.
-    const first = TRACK_IDS.find(t => w.held[t]);
-    if (first) while (w.key.length < Math.min(R.keySize, Math.floor(Number(g.pieces)) || 0)) w.key.push(first);
     // The other voice is silent through the first body. Starting part-way along means that body is behind you.
     w.ended = Math.max(w.ended, 1);
     return w;
@@ -457,7 +450,7 @@
   function newRun(seed, opts) {
     const o = opts || {};
     // Keep the shuffle off the deal's stream. The schedule belongs to this body alone.
-    const schedule = shuffle({rng: seed ^ 0x5054050}, Object.keys(D.BIG)).slice(0, STEPS / 2);
+    const schedule = shuffle({rng: seed ^ 0x5054050}, Object.keys(D.BIG)).slice(0, 2).concat('harvest');
     const s = {version: 50, schedule, seed, rng: seed | 0, run: (o.runs || 0) + 1, runsEnded: o.runs || 0, met: o.met || 0, all: Boolean(o.all),
       credit: R.startCredit, bills: {debt: 0, offload: 0, load: 0}, parts: [], nextUid: 1, doses: [],
       step: 0, phase: 'stop', meet: null, stop: null, route: null, test: null, name: null, maskName: null, labels: [],
@@ -489,31 +482,62 @@
     refreshName(s);
     return s;
   }
-  // Each step opens on the road. If one of your bodies ended at this step, you may meet it before the stop: once to read
-  // it, and again whenever a boon you hold has not yet looked into it.
-  // An old body holds nothing by itself. Each boon sees one piece of the key in it, once: free, at once, with no choice.
-  const keyFull = s => s.way.key.length >= R.keySize;
+  // Preserve an old final test already on the table, including its hidden draws.
+  // Anything still ahead on the road uses the new finale.
+  function resume(s) {
+    delete s.way.key;
+    if (s.meet) delete s.meet.pieces;
+    if (!s.over && !(s.step === STEPS - 1 && s.test)) {
+      s.schedule[2] = 'harvest';
+      if (s.step >= STEPS - 2) see(s, 'big:harvest');
+    }
+    return s;
+  }
+
+  // Isolated practice uses the opening deal, extended to five places for Harvest.
+  // A practice boon attaches to one sign without changing the deal or real progress.
+  function practice(seed, id, rng, boon, partIndex = 0) {
+    const s = newRun(seed);
+    if (id === 'harvest') {
+      s.step = STEPS - 1;
+      s.run = R.ceilingByBody.length;
+      const pool = shuffle(s, Object.keys(PARTS).filter(k => !s.parts.some(p => p.id === k)));
+      while (s.parts.length < slotsOf(s) && pool.length) addPart(s, pool.pop());
+      if (TRACK_IDS.includes(boon) && s.parts[partIndex]) {
+        const family = def(s.parts[partIndex]).family;
+        s.way = wayWith(s.way, {boons:{[boon]: family}});
+        for (const p of s.parts) if (def(p).family === family) {
+          p.boon = boon;
+          p.shown = p === s.parts[partIndex];
+        }
+      }
+      refreshName(s);
+    } else {
+      s.step = 1;
+      s.schedule = [id, s.schedule.find(other => other !== id), 'harvest'];
+    }
+    s.seen = ['big:' + id];
+    s.rng = rng;
+    return apply(s, {type:'leave'});
+  }
+
+  // Stop at an unread body once. Its record stays on the road.
   function enterStep(s) {
     s.stop = null;
     s.test = null;
     s.meet = null;
     if (!isBig(s)) see(s, 'big:' + s.schedule[s.step / 2]);
     say(s, `Step ${s.step + 1}.`, 'depth');
-    const held = TRACK_IDS.filter(t => s.way.held[t]);
-    const fresh = b => !keyFull(s) && held.some(t => !b.seen.includes(t));
-    const here = s.bodies.filter(b => b.step === s.step && !s.metRun.includes(b.id) && (!b.read || fresh(b)));
+    const here = s.bodies.filter(b => b.step === s.step && !b.read && !s.metRun.includes(b.id));
     if (!here.length) return reachStop(s);
-    const b = pick(s, here.some(fresh) ? here.filter(fresh) : here);
+    const b = pick(s, here);
     s.metRun.push(b.id);
     s.met += 1;
     b.read = true;
-    const pieces = [];
-    for (const t of held) if (!b.seen.includes(t) && !keyFull(s)) { b.seen.push(t); s.way.key.push(t); pieces.push(TRACK_IDS.indexOf(t)); }
-    s.meet = {id: b.id, run: b.run, pieces};
+    s.meet = {id: b.id, run: b.run};
     s.phase = 'body';
     see(s, 'body');
     say(s, `One of your bodies lies here. It ended on run ${b.run}.`, 'move');
-    if (pieces.length) { s.fx.push({kind: 'piece', n: pieces.length}); say(s, pieces.map(() => KEY.piece).join(' '), 'good'); }
   }
   function reachStop(s) {
     s.meet = null;
@@ -740,12 +764,12 @@
     const variant = isBig(s) ? s.schedule[Math.floor(s.step / 2)] : null;
     // Keep the empty rolls list and null result dice in the version 50 save format.
     const t = s.test = {big: isBig(s), variant, strength: 1, second: null, standing: null, previous: null,
-      field: {}, pair: null, namedUid: null, settled: false, target: targetOf(s.step), turns: R.turns, turn: 0, quotes: [], market: [], face: 0, aim: null, guard: null, named: null, mod: 0,
+      field: {}, pair: null, namedUid: null, settled: false, target: targetOf(s.step), turns: D.TESTS[variant]?.turns ?? R.turns, turn: 0, quotes: [], market: [], face: 0, aim: null, guard: null, named: null, mod: 0,
       nameNext: null, guardNext: null, played: false, extra: 0, banked: 0, bankTurn: 0, landed: null, blind: false, stops: [], holds: 0, billed: false, blocked: false, last: null, name: null, rolls: [], swing: 1,
       result: null};
     s.stop = null;
     s.phase = 'setup';
-    say(s, `${variant ? D.BIG[variant].name : 'A test'}. Target ${t.target}.`, 'test');
+    say(s, `${variant ? D.TESTS[variant].name : 'A test'}. Target ${t.target}.`, 'test');
     if (variant !== 'open') for (let i = 0; i < t.turns; i++) t.market.push(pick(s, R.marketFaces));
     // Only with RULES.nameAsks on: the ask of pt047, taken from the headline of the name as it stands.
     if (t.big && R.nameAsks && s.name.head) {
@@ -1051,9 +1075,23 @@
     say(s, passed ? `${taken} instead.` : `The check lands on ${def(target).name}.`, 'check');
     // Held by Andy: whether a Membrane that does things twice takes the wear of the second check it covers (RULES.glitchMembraneWearsBoth).
     if (passed && t.guard.free) return;
-    damage(s, target, t.strength, 'the check');
-    event.lost = was - target.cond;
-    event.hit = event.lost > 0;
+    if (t.variant === 'harvest' && !target.bind) {
+      const plate = defender(s, 'restore');
+      if (plate) {
+        fire(s, plate);
+        say(s, `${def(plate).name} prevents the harvest of ${def(target).name}.`, 'good');
+        return false;
+      }
+      event.removed = def(target).name;
+      event.hit = true;
+      say(s, `The System takes ${event.removed}.`, 'hurt');
+      removePart(s, target);
+    } else {
+      // A bond keeps the part on the board. Normal healing and scoring still apply.
+      damage(s, target, t.variant === 'harvest' ? was : t.strength, 'the check');
+      event.lost = was - target.cond;
+      event.hit = event.lost > 0;
+    }
     return event.hit;
   }
   // Only the earlier Clutch variant protects parts from a market loss.
@@ -1092,6 +1130,7 @@
       t.last.prices = t.variant === 'open' ? Object.keys(t.field).map(uid => fieldRoll(t, Number(uid))) : [face];
       t.last.hits = s.fx.slice(beforeCheck).filter(e => e.kind === 'check').map(e => {
         const part = byUid(s, e.uid);
+        if (e.removed) return {name: e.removed, removed: true};
         return {name: part ? def(part).name : '', lost: e.lost || 0};
       });
     }
@@ -1125,10 +1164,8 @@
       if (!last && (pass || !R.missEnds) && slotsAt(s, s.step + 1) > slotsOf(s)) { see(s, 'grow'); line(`From here your body can show ${slotsAt(s, s.step + 1)} parts.`, 'info'); }
     }
     s.phase = 'result';
-    // Andy, December 12: the last test passed with a full key is a win, and the game ends. With a short key you are
-    // brought round: the System takes the body, it stays on the road at the last step, and you wake in a new one.
-    if (last && pass) { if (keyFull(s)) end(s, 'win', KEY.win); else end(s, 'harvest', 'The System takes this body.'); }
-    else if (!pass && R.missEnds) end(s, 'fall', 'You missed the target.');
+    if (last && pass) end(s, 'win', 'You are out.');
+    else if (!pass && R.missEnds) end(s, 'fall', t.variant === 'harvest' ? 'The System takes this body.' : 'You missed the target.');
     else if (last) end(s, 'fall', 'Liquidated at the last test.');
     checkEnd(s);
   }
@@ -1320,8 +1357,8 @@
     else s.over = {kind: 'fall', win: false, why: 'You stopped before the first test.', step: s.step, nobody: true};
     return s;
   }
-  const ENGINE = {newRun, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText,
-    sees, checkAims, fieldRoll, rollNow, isShown, inPlay: isShown, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, keyFull, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
+  const ENGINE = {newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText,
+    sees, checkAims, fieldRoll, rollNow, isShown, inPlay: isShown, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
     newWay, wayWith, turningAt, offerNow, nameOf, nameText, floorHeld, certifiable, targetOf, signsOpen, TRACK_IDS, FAMILY_IDS};
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;
   else root.PLEB_ENGINE = ENGINE;

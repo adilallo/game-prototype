@@ -43,7 +43,7 @@ const unesc = v => v.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt
 const has = re => re.test(app.innerHTML);
 const state = () => JSON.parse(store['plebtown-pt050-run']);
 
-let screens = 0, reloads = 0, named = 0, cards = 0, keys = 0, blind = 0, marksSeen = 0;
+let screens = 0, reloads = 0, named = 0, cards = 0, blind = 0;
 const looks = {};
 const s0 = () => state();
 function look(showOn) {
@@ -63,17 +63,7 @@ function look(showOn) {
   if (fam) throw Error(`the page names a family: …${fam}…`);
   const open = /class="overlay"/.test(html);
   if (/Not now|Parts counter|not on your file|Not on file|Take a part/i.test(html)) throw Error('the page shows something that was removed');
-  // The key: on every screen once a boon is held, and never before. One gap or one piece for each of its places, and no number.
-  {
-    const w = s0().way, boxes = html.match(/<div class="keybox">[\s\S]*?<\/div>/g) || [], holds = TRACKS.some(t => w.held[t]);
-    if (boxes.length !== (holds ? 1 : 0)) throw Error(holds ? 'a boon is held and the key is not on the page' : 'the key shows with no boon held');
-    if (holds) {
-      const all = (boxes[0].match(/<i class="piece[^"]*"/g) || []), gaps = all.filter(x => /gap/.test(x)).length;
-      if (all.length !== D.RULES.keySize || all.length - gaps !== w.key.length) throw Error('the key does not show one place for each piece, filled as the record has it');
-      if (/\d/.test(strip(boxes[0]))) throw Error('the key shows a number');
-      keys += 1;
-    }
-  }
+  if (/keybox|dev-piece|keyshape|class="piece/.test(html)) throw Error('key UI reappeared');
   // With Offload at its mark, the roll and the aim are not on the page until you have acted.
   if (!s0().over && s0().phase === 'act' && !open) {
     const sees = E.sees(s0()), shows = /[Mm]arket roll|Check aimed at|Check lands here|Check aimed here|will stop the check|will take the check|The check is aimed/.test((html.match(/<div class="turnbox">[\s\S]*?<\/div><\/div>/) || [''])[0] + (html.match(/class="flags">[\s\S]*?<\/div>/g) || []).join(''));
@@ -136,15 +126,12 @@ function look(showOn) {
   if (/class="card[^"]*look-\d[^"]*"(?! data-(part|card)=)/.test(html)) throw Error('a look shows on something that is not a part');
   // The body is in view on every screen of a body that is alive: one card for each part you hold.
   if (!s.over && !open) for (const p of s.parts) if (!html.includes(`data-part="${p.uid}"`)) throw Error(`a part you hold has no card: ${D.PARTS[p.id].name}`);
-  // An old body: nothing to press but the way on, no card of a part, and one mark for each boon that has looked into it.
+  // An old body: nothing to press but the way on, no card of a part.
   if (!s.over && s.phase === 'body' && !open) {
     const stage = stageOf(html), b = E.bodyHere(s);
     for (const k of stage.match(/data-key="[^"]*"/g) || []) if (k !== 'data-key="walk"') throw Error(`an old body offers something else: ${k}`);
     if (/data-card=/.test(stage)) throw Error('an old body shows a part');
-    if ((stage.match(/class="piece mark/g) || []).length !== b.seen.length) throw Error('an old body does not show one mark for each boon that has looked into it');
-    if (/look-\d/.test(stage)) throw Error('a mark on an old body looks like a card’s look');
     if (!stage.includes(`run ${b.run}`)) throw Error('an old body does not say when it ended');
-    marksSeen += b.seen.length;
   }
   if (/class="stat label"/.test(html)) throw Error('a borrowed name or a scrambled file is on the page');
   if (D.RULES.onePerBoon && s.phase !== 'sign') for (const f of FAMS) if (s.way.boons[f] && s.parts.filter(q => q.shown && D.PARTS[q.id].family === f).length > 1) throw Error('two parts of a boon’s sign are in view');
@@ -194,24 +181,26 @@ function press(a) {
   click({key: unesc(key), n: String(Math.max(0, n))});
 }
 
-test('each big test at every Depth, visible and blind', t => {
+test('each scheduled test at its Depth, visible and blind', t => {
   const assert = require('node:assert/strict');
-  const ids = Object.keys(D.BIG);
+  const ids = Object.keys(D.TESTS);
   function show(s) {
     store = {'plebtown-pt050-run': JSON.stringify(s)};
     load(''); look(false);
   }
-  for (const [i,id] of ids.entries()) for (const step of [1,3,5]) for (const offload of [0,2]) {
+  for (const [i,id] of ids.entries()) for (const step of (id==='harvest' ? [5] : [1,3])) for (const offload of [0,2]) {
     const s = E.newRun(7+i);
     const d = Math.floor(step / 2);
-    s.schedule = ids.filter(k=>k!==id).slice(0,2);
-    s.schedule.splice(d,0,id);
+    if (d<2) {
+      s.schedule[d] = id;
+      s.schedule[1-d] = ids.find(k=>k!==id);
+    }
     s.step = step-1;
     s.seen = s.schedule.slice(0,d+1).map(k=>'big:'+k);
     s.bills.offload = offload; s.doses=['insulation'];
     show(s);
-    assert(app.innerHTML.includes(D.BIG[id].cue));
-    for(const k of s.schedule.slice(d+1)) assert(!app.innerHTML.includes(D.BIG[k].name));
+    assert(app.innerHTML.includes(D.TESTS[id].cue));
+    for(const k of s.schedule.slice(d+1)) assert(!app.innerHTML.includes(D.TESTS[k].name));
     s.step = step;
     E.apply(s,{type:'leave'});
     show(s);

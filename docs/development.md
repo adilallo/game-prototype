@@ -11,8 +11,8 @@
 
 Run `npm test` with Node 22 and default rules. Clear any local `PLEB_RULES` override first. This suite uses synthetic cases and in-memory storage.
 
-- [Rules](../tests/rules.test.js) covers parts, bills, openings, key pieces and both final outcomes.
-- [Big tests](../tests/bigtests.test.js) covers scheduling, damage, prices and part effects.
+- [Rules](../tests/rules.test.js) covers parts, bills, openings and encounters with fallen bodies.
+- [Big tests](../tests/bigtests.test.js) covers scheduling, damage, prices, part effects, Harvest removal, bound parts, escape and save compatibility.
 - [Page](../tests/page.test.js) draws fixed states, clicks actions and reloads across six tests, three Depths and both visibility states.
 - [Log](../tests/testlog.test.js) checks practice isolation, storage failures, duplicate entries and cross-tab updates.
 

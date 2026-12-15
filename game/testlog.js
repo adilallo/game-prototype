@@ -5,10 +5,12 @@
   // Keep the original storage keys so version 50 saves and logs still open.
   const PREFIX = 'plebtown-pt050-';
   const SAVE = PREFIX + 'run', KEY = PREFIX + 'big-results';
-  const names = new Map(Object.entries(D.BIG).map(([id, spec]) => [spec.name, id]));
+  const names = new Map(Object.entries(D.TESTS).map(([id, spec]) => [spec.name, id]));
   const doses = Object.values(D.DOSES).map(d => 'You take ' + d.name + '.');
   const entry = s => ({
     offload: s.bills.offload,
+    boons: Object.values(s.way.held).filter(Boolean).length,
+    active: s.parts.filter(p => p.shown && p.cond > 0 && p.boon).map(p => p.id),
     parts: s.parts.filter(p => p.shown && p.cond > 0).map(p => p.id)
   });
 
@@ -40,6 +42,7 @@
         row = {key: practiceId ? 'p-' + practiceId : [s.run, s.seed, index].join('-'),
           mode, run: practiceId ? null : s.run, id, depth: (index + 1) / 2,
           target: +start[2], start: null, score: null, hits: 0, doses: 0};
+        if (id === 'harvest') row.taken = 0;
         if (practiceId) row.deal = s.seed;
         if (s.test?.variant === id) Object.assign(row, s.test.entry || observed);
         continue;
@@ -49,6 +52,7 @@
       if (first) row.start = +first[1];
       const hit = text.match(/ loses (\d+) Condition \(the check\)\./);
       if (hit) row.hits += +hit[1];
+      if (row.id === 'harvest' && kind === 'hurt' && text.startsWith('The System takes ')) row.taken++;
       if (doses.some(name => text.startsWith(name))) row.doses++;
       const result = text.match(/^(Passed|Missed): (\d+) against (\d+)\.$/);
       if (result) {

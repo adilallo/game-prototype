@@ -15,10 +15,10 @@ const dose = (s, id) => go(s, 'dose', a => s.doses[a.i] === id);
 function setup(id, parts = ['furnace', 'governor', 'tender'], step = 1, seed = 7) {
   const s = E.newRun(seed, {runs: 4});
   s.step = step;
-  if (id) {
+  if (id && step < 5) {
     const d = Math.floor(step / 2);
-    s.schedule = ids.filter(k => k !== id).slice(0, 2);
-    s.schedule.splice(d, 0, id);
+    s.schedule[d] = id;
+    s.schedule[1-d] = ids.find(k => k !== id);
   }
   s.parts = parts.map((key, i) => ({...E.clone(s.parts[0]), id: key, uid:i+1,
     max:D.PARTS[key].cond, cond:D.PARTS[key].cond, shown:true, bonus:0, boon:null}));
@@ -40,14 +40,15 @@ test('seeded assignments and actual step mapping', () => {
   const s = E.newRun(7);
   A.deepEqual(s.schedule, E.newRun(7).schedule);
   A.equal(new Set(s.schedule).size, 3);
+  A.equal(s.schedule[2],'harvest');
   // Distinct bodies are allowed to draw the same schedule.
-  const pool = new Set([1,2,3,4,5,6,7,8].flatMap(seed => E.newRun(seed).schedule));
+  const pool = new Set([1,2,3,4,5,6,7,8].flatMap(seed => E.newRun(seed).schedule.slice(0,2)));
   A.deepEqual(pool, new Set(ids));
   for (let step=0;step<6;step++) for (const id of ids) {
     const x = ready(id, undefined, step);
-    A.equal(x.test.variant, step % 2 ? id : null);
+    A.equal(x.test.variant, step === 5 ? 'harvest' : step % 2 ? id : null);
     A.equal(x.test.target, [12,13,17,19,23,25][step]);
-    A.equal(x.test.turns, 3);
+    A.equal(x.test.turns, step === 5 ? 4 : 3);
     const c = JSON.parse(JSON.stringify(x));
     for (const run of [x,c]) { hold(run); end(run); }
     A.deepEqual(JSON.parse(JSON.stringify(x)), JSON.parse(JSON.stringify(c)));
@@ -127,7 +128,8 @@ test('pressure counts actual check losses only', () => {
   }
 });
 test('open market resolves every working card once, largest loss first, ordered ties', () => {
-  const s=ready('open',['tender','eye','plate','bud','cortex'],5);
+  // Five visible cards exercise the market calculation independent of the road.
+  const s=ready('open',['tender','eye','plate','bud','cortex'],3);
   A.equal(Object.keys(s.test.field).length,5);
   go(s,'rebid');
   s.test.field={1:-1,2:-2,3:1,4:-2,5:-2};
@@ -188,12 +190,110 @@ test('blind snapshot, crossing at Cortex, and rescue after revelation', () => {
     A.deepEqual(health(s),before);
   }
 });
-test('last-step qualification, short key and full key', () => {
-  for(const full of [true,false]){
-    const s=ready('stress',undefined,5);
-    s.parts.forEach(p=>{p.bonus=30;p.boon='ghost';});
-    if(full)s.way.key=Array(D.RULES.keySize).fill('ghost');
-    for(let i=0;i<3;i++){hold(s);end(s);}
-    A.equal(s.over.kind,full?'win':'harvest');
+const harvest = parts => ready('harvest',parts,5);
+function landCheck(s, aim, act = hold) {
+  Object.assign(s.test, {aim, face:0});
+  act(s);
+  end(s);
+}
+test('Harvest takes the actual target, keeps no value and opens a place for a reserve', () => {
+  const s = setup('harvest',['eye','furnace','governor','bud','relay','lung'],5);
+  s.parts[0].bonus = 20;
+  s.parts[1].changes = ['certified'];
+  s.parts[5].shown = false;
+  go(s,'begin');
+  A.equal(s.test.aim,2);
+  const q = E.quote(s), lost = E.partValue(s,s.parts[1]);
+  landCheck(s,s.test.aim);
+  A.ok(!E.byUid(s,2));
+  A.equal(s.test.quotes[1],q-lost);
+  A.deepEqual(s.test.last.hits,[{name:D.PARTS.furnace.name,removed:true}]);
+  go(s,'show',a=>a.uid===6);
+  A.ok(E.byUid(s,6).shown);
+});
+test('Harvest respects protection, interception, Shunt and the first eligible Plate loss', () => {
+  const s = harvest(['furnace','plate','membrane','shunt']);
+  landCheck(s,1);
+  A.equal(s.parts.length,4);
+  landCheck(s,1, x=>use(x,'membrane'));
+  A.ok(!E.byUid(s,3));
+  landCheck(s,1, x=>{go(x,'aim',a=>a.target===2);hold(x);});
+  A.ok(!E.byUid(s,2));
+  A.ok(E.byUid(s,1));
+  const z = harvest(['furnace','plate']);
+  Object.assign(z.test,{face:-1,aim:1});
+  hold(z);end(z);
+  A.ok(!E.byUid(z,1));
+  const r=harvest(['furnace','metabolic']);
+  landCheck(r,1, x=>use(x,'metabolic'));
+  A.equal(r.parts.length,2);
+});
+test('both ends of a bond can reach zero, keep their slots and heal normally', () => {
+  const s=setup('harvest',['furnace','governor','bud'],5);
+  s.parts[0].boon='occult';
+  go(s,'bind',a=>a.uid===1 && a.target===2);
+  go(s,'begin');
+  const before=E.quote(s);
+  landCheck(s,2);
+  A.equal(s.parts[1].cond,0);
+  A.equal(E.quote(s),before);
+  landCheck(s,1);
+  A.equal(E.quote(s),E.partValue(s,s.parts[2]));
+  A.equal(s.parts.length,3);
+  s.doses=['recovery'];
+  dose(s,'recovery');
+  A.equal(E.quote(s),before);
+  A.equal(s.parts[0].bind,2);
+});
+test('Harvest respects existing boons and protects blind pre-action information', () => {
+  const s=setup('harvest',['furnace','governor','eye'],5);
+  s.parts[0].boon='mask';
+  s.parts[1].boon='glitch';
+  s.parts[2].boon='ghost';
+  s.bills.offload=2;
+  go(s,'begin');
+  A.equal(E.printed(s.parts[0]),D.PARTS.furnace.value*2);
+  A.ok(!E.sees(s));
+  landCheck(s,1,x=>use(x,'governor'));
+  landCheck(s,1);
+  landCheck(s,3);
+  A.equal(s.parts.length,3);
+  s.doses=['insulation'];
+  landCheck(s,1,x=>{hold(x);A.ok(E.sees(x));dose(x,'insulation');});
+  A.equal(s.parts.length,3);
+});
+test('four checks to escape, with no boon requirement, and no payout for taken parts', () => {
+  for(const win of [false,true]) {
+    const s=harvest(['furnace','bud','lung','eye','governor']);
+    s.parts[4].bonus=25-E.printed(s.parts[4])-(win?0:1);
+    for(let i=1;i<=4;i++) {
+      A.ok(!s.over);
+      landCheck(s,i);
+    }
+    A.equal(s.test.result.quote,win?25:24);
+    A.equal(s.over.kind,win?'win':'fall');
+    A.equal(s.bodies.length,win?0:1);
+    A.equal(E.legalActions(s).length,0);
+    A.ok(!('key' in s.way));
   }
+  const empty=harvest(['eye']);
+  landCheck(empty,1);
+  for(let i=0;i<3;i++) {hold(empty);end(empty);}
+  A.equal(empty.test.result.quote,0);
+  A.equal(empty.over.kind,'fall');
+});
+test('resume upgrades the road without replacing an already drawn final test', () => {
+  const s=E.newRun(7);
+  s.schedule[2]='stress';
+  s.way.key=['mask'];
+  const rng=s.rng;
+  E.resume(s);
+  A.equal(s.rng,rng);
+  A.equal(s.schedule[2],'harvest');
+  A.ok(!('key' in s.way));
+  s.step=5;s.schedule[2]='open';
+  go(s,'leave');go(s,'begin');
+  const replay=E.resume(E.clone(s));
+  A.deepEqual(replay,s);
+  A.equal(replay.test.turns,3);
 });

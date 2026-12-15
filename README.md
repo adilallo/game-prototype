@@ -1,6 +1,6 @@
 # Game Prototype
 
-A browser game about building a body, wearing it out and meeting it again on the road. Each stop gives you a chance to prepare for a three-turn test. Bring a full key to the last test and pass it to get out.
+A browser game about building a body, wearing it out and meeting it again on the road. Prepare at each stop, survive two different big tests, then finish the four-turn Harvest with at least 25 value to escape. Boons can help. You can win without them.
 
 ## Play locally
 
@@ -10,7 +10,7 @@ Use Python 3.9+ and Node.js 22 with npm. The game is plain HTML, CSS and JavaScr
 npm start
 ```
 
-Open [the game](http://127.0.0.1:8079/). Choose **What you know** for the rules you've encountered. You can [practice a big test](http://127.0.0.1:8079/?try=stress) separately or [review the log](http://127.0.0.1:8079/log.html). Press Ctrl+C in the terminal to stop the server.
+Open [the game](http://127.0.0.1:8079/). Choose **What you know** for the rules you've encountered. You can [practice a big test](http://127.0.0.1:8079/?try=stress) separately, [try the Harvest](http://127.0.0.1:8079/?try=harvest) with or without a boon, or [review the log](http://127.0.0.1:8079/log.html). Press Ctrl+C in the terminal to stop the server.
 
 **Resuming a pt050 save?** Browser storage belongs to the exact address and browser profile. If you played at `http://127.0.0.1:8078/`, stop the old preview, run `npm run start:resume` here and return to [that address](http://127.0.0.1:8078/) in the same browser. Port 8079 has separate progress. There is no automatic transfer between addresses.
 

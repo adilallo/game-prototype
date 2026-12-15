@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Big test log · Game Prototype</title>
-  <link rel="stylesheet" href="style.css?v=50.3">
+  <link rel="stylesheet" href="style.css?v=50.4">
   <style>
     main { max-width:1060px; margin:auto; padding:24px 16px; }
     h1 { font-size:24px; margin:0; }
@@ -45,6 +45,7 @@
       <select id="mode" aria-label="Source"><option value="run">Runs</option><option value="practice">Practice</option><option value="assisted">Dev-assisted</option></select>
       <select id="depth" aria-label="Depth"><option value="">All Depths</option><option value="1">Depth 1</option><option value="2">Depth 2</option><option value="3">Depth 3</option></select>
       <select id="blind" aria-label="Starting Offload"><option value="">Any Offload</option><option value="low">Offload 0–1</option><option value="high">Offload 2+</option></select>
+      <select id="boon" aria-label="Boons held"><option value="">Any boons</option><option value="no">No boons</option><option value="yes">With boons</option></select>
       <select hidden id="deal" aria-label="Practice body"></select>
     </div>
     <p class="hint" id="scope"></p>
@@ -54,10 +55,10 @@
     <p class="hint">Averages use scored tests only. Margin is the final value minus target. Change is the gain or loss since turn 1. Check loss counts Condition actually lost to checks.</p>
     <h2>Attempts</h2>
     <div class="scroll" id="history"></div>
-    <p class="hint">Bill limits and stopped runs are listed separately. A final pass counts even with a short key. Dashes mark missing data. Older saves may lack starting parts, Offload or Dev history.</p>
+    <p class="hint">Bill limits and stopped runs are listed separately. Parts taken counts removals. A bound part loses Condition instead. Dashes mark missing data. Boon filters exclude older results without a recorded boon count.</p>
   </main>
-  <script src="data.js?v=50.3"></script>
-  <script src="testlog.js?v=50.1"></script>
-  <script src="log.js?v=50.2"></script>
+  <script src="data.js?v=50.4"></script>
+  <script src="testlog.js?v=50.4"></script>
+  <script src="log.js?v=50.4"></script>
 </body>
 </html>

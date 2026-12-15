@@ -5,9 +5,9 @@
   const signed = n => n == null ? '—' : (n > 0 ? '+' : '') + n.toFixed(1);
   const avg = n => n == null ? '—' : n.toFixed(1);
   const parts = r => r.parts?.map(id => D.PARTS[id]?.name).filter(Boolean).join(' · ') || '—';
-  const fields = ['Run','Depth','Test','Outcome','Start','Final','Target','Margin','Check loss','Doses','Offload','Working parts at entry'];
-  const cells = r => [r.run ?? 'Body ' + r.deal, r.depth, D.BIG[r.id].name, names[r.outcome], r.start,
-    r.score, r.target, r.score === null ? null : r.score - r.target, r.hits, r.doses, r.offload, parts(r)];
+  const fields = ['Run','Depth','Test','Outcome','Start','Final','Target','Margin','Boons held','Parts taken','Check loss','Doses','Offload','Working parts at entry','Working parts with boons'];
+  const cells = r => [r.run ?? 'Body ' + r.deal, r.depth, D.TESTS[r.id].name, names[r.outcome], r.start,
+    r.score, r.target, r.score === null ? null : r.score - r.target, r.boons, r.taken, r.hits, r.doses, r.offload, parts(r), parts({parts:r.active})];
   const escape = x => String(x ?? '—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
   const table = (headers, body) => '<table><thead><tr>' + headers.map(h => '<th>' + h + '</th>').join('') +
     '</tr></thead><tbody>' + body + '</tbody></table>';
@@ -17,8 +17,8 @@
   let initialDeal = /^[0-9]{1,9}$/.test(params.get('deal')) ? params.get('deal') : '';
   function draw() {
     const all = L.read(), practice = $('mode').value === 'practice';
-    $('depth').hidden = $('blind').hidden = practice;
-    const depth = practice ? 1 : +$('depth').value, blind = practice ? '' : $('blind').value;
+    $('blind').hidden = practice;
+    const depth = +$('depth').value, boon = $('boon').value, blind = practice ? '' : $('blind').value;
     const deal = $('deal').value || initialDeal;
     initialDeal = '';
     $('deal').hidden = !practice;
@@ -28,10 +28,11 @@
       .map(d => '<option value="' + d + '">Body ' + d + '</option>').join('');
     $('deal').value = deal;
     selected = all.filter(r => !practice || !deal || String(r.deal) === deal).filter(r => r.mode === $('mode').value && (!depth || r.depth === depth) &&
+      (!boon || (r.boons != null && (r.boons > 0) === (boon === 'yes'))) &&
       (!blind || (r.offload != null && (r.offload >= D.RULES.billActsAt) === (blind === 'high')))).reverse();
     $('export').disabled = !selected.length;
     const headers = ['Big test', ...(depth ? [] : ['D1','D2','D3']), 'Passed','Margin','Change','Check loss','Doses','Bill limit','Stopped'];
-    const rows = Object.entries(D.BIG).map(([id, spec]) => {
+    const rows = Object.entries(D.TESTS).map(([id, spec]) => {
       const group = selected.filter(r => r.id === id), m = L.summary(group);
       const ratio = x => x.scored ? x.passes + '/' + x.scored : '—';
       const split = depth ? [] : [1,2,3].map(d => ratio(L.summary(group.filter(r => r.depth === d))));
@@ -42,7 +43,7 @@
     });
     $('summary').innerHTML = table(headers, rows.join(''));
     const m = L.summary(selected);
-    $('scope').textContent = practice ? 'Practice uses Depth 1. Select a body to repeat its opening parts with fresh rolls.' : '';
+    $('scope').textContent = practice ? 'Harvest practice uses Depth 3. The other tests use Depth 1. Select a body to repeat its opening parts with fresh rolls.' : '';
     $('totals').textContent = m.scored + ' scored · ' + m.bills + ' ended by bills · ' + m.stopped + ' stopped';
     $('history').innerHTML = selected.length ? table(practice ? ['Body',...fields.slice(1)] : fields, selected.map(r => '<tr>' + cells(r).map((x,i) =>
       '<td class="' + (i === 3 ? r.outcome : '') + '">' + escape(x) + '</td>').join('') + '</tr>').join('')) :
@@ -58,7 +59,7 @@
         L.observe(s); // Detached copy only. Never write game progress from here.
         if (s.test?.entry) observed = s.test.entry;
         if (!L.record(s, null, observed)) throw new Error();
-        const t = s.test, name = D.BIG[t?.variant]?.name;
+        const t = s.test, name = D.TESTS[t?.variant]?.name;
         $('live').textContent = 'Run ' + s.run + ' · Depth ' + (1 + Math.floor(s.step/2)) +
           (name ? ' · ' + name : '') + (s.over ? ' · Ended' : t?.result ? ' · Scored' : t?.turn ? ' · Turn ' + t.turn : '');
       }
@@ -75,7 +76,7 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
-  for (const id of ['mode','depth','blind','deal']) $(id).onchange = draw;
+  for (const id of ['mode','depth','blind','boon','deal']) $(id).onchange = draw;
   addEventListener('storage', e => {
     if (e.key === L.SAVE) update(e.newValue);
     else if (e.key === L.KEY || e.key === null) update();
