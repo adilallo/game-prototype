@@ -103,7 +103,8 @@
   const billLimit = s => { const vault = passive(s, 'carry'); return R.billMax + (vault ? times(vault) : 0); };
   // A run that ends leaves its body where it fell. Later runs can come across it.
   function leaveBody(s, why) {
-    s.bodies.push({id: `r${s.run}-${s.seed}`, run: s.run, step: s.step, name: nameText(s), why, read: false});
+    const tag = nameTag(s);
+    s.bodies.push({id: `r${s.run}-${s.seed}`, run: s.run, step: s.step, name: tagText(tag), tag, why, read: false});
     while (s.bodies.length > R.bodiesMax) s.bodies.shift();
   }
   function end(s, kind, why) {
@@ -537,7 +538,7 @@
     s.meet = {id: b.id, run: b.run};
     s.phase = 'body';
     see(s, 'body');
-    say(s, `One of your bodies lies here. It ended on run ${b.run}.`, 'move');
+    say(s, 'One of your bodies lies here.' + (b.run == null ? '' : ` It ended on run ${b.run}.`), 'move');
   }
   function reachStop(s) {
     s.meet = null;
@@ -750,12 +751,23 @@
     }
     s.name = {lead: r.lead, head: r.head, words, standing: riskLine(s), own: worn ? s.maskName.slice() : null};
   }
-  // The name in plain words, as the System writes it on the tag of a body left behind.
-  function nameText(s) {
-    const n = s.name, flat = [].concat(...n.words).map(x => PARTS[x.id].word);
-    const main = n.own ? n.own.join(' ') : [n.head ? nameOf(n.head, n.lead) : ''].concat(flat).filter(Boolean).join(' · ');
-    return (main ? main + '. ' : '') + n.standing;
+  // Freeze only what can be read. A gap has no underlying word and the persona replaces the whole headline.
+  function nameTag(s) {
+    const n = s.name;
+    const piece = x => {
+      if (x.gap) return null;
+      const word = PARTS[x.id].word;
+      return x.twice ? word + ' ' + word : word;
+    };
+    const title = n.own ? n.own.join(' ') : n.head ? nameOf(n.head, n.lead) : '';
+    return {title, words: n.own ? [] : n.words.map(group => group.map(piece)), standing: n.standing};
   }
+  function tagText(tag) {
+    const groups = tag.words.map(group => group.map(word => word ?? '____').join(''));
+    const main = [tag.title, ...groups].filter(Boolean).join(' · ');
+    return (main ? main + '. ' : '') + tag.standing;
+  }
+  const nameText = s => tagText(nameTag(s));
 
   // ---------- tests
   function startTest(s) {
@@ -1359,7 +1371,7 @@
   }
   const ENGINE = {newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText,
     sees, checkAims, fieldRoll, rollNow, isShown, inPlay: isShown, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
-    newWay, wayWith, turningAt, offerNow, nameOf, nameText, floorHeld, certifiable, targetOf, signsOpen, TRACK_IDS, FAMILY_IDS};
+    newWay, wayWith, turningAt, offerNow, nameOf, nameTag, nameText, floorHeld, certifiable, targetOf, signsOpen, TRACK_IDS, FAMILY_IDS};
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;
   else root.PLEB_ENGINE = ENGINE;
 })(typeof window !== 'undefined' ? window : globalThis);

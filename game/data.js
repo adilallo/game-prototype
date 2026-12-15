@@ -195,7 +195,7 @@
   // The one change a part can take: certified, at the Certifier. It lasts this body only (RULES.certifiedKept).
   const C = {certified: 2};
   const CHANGES = {
-    certified:  {name: 'Certified',  verb: 'Certify',  text: `Worth ${C.certified} more. Checks go to it first.`, gain: C.certified},
+    certified:  {name: 'Certified',  verb: 'Certify',  text: `Worth ${C.certified} more this run. Ordinary checks aim at certified parts first.`, gain: C.certified},
   };
 
   // The four boons, one a way. A boon is accepted in the talk and goes on a family, by the sign you then pick, for good.
@@ -345,17 +345,17 @@
   // "What you know": a line is added the first time you meet the thing. Stops, changes and lines
   // use their own cards above; these are the rest. Nothing here is about the turning or the other voice.
   const KNOW = {
-    look:  {group: 'stops',  name: 'Look again', text: `Pay ${RULES.lookPrice} Credit to see what else is here. What was there before is gone.`},
-    carry: {group: 'body',   name: 'Carried parts', text: 'A part with no open place is carried. It counts for nothing and cannot be used. Between tests you can swap it in.'},
-    grow:  {group: 'body',   name: 'A bigger body', text: 'Your body can come to show more parts.'},
+    look:  {group: 'stops',  name: 'Look again', text: `From step ${OPENS.look.step}, pay ${RULES.lookPrice} Credit per look, up to ${RULES.looks} times per stop. You leave the old place and may find nothing.`},
+    carry: {group: 'body',   name: 'Carried parts', text: 'Carried parts give no value or abilities. Swap between tests. If a part leaves during a test, bring out an eligible reserve before acting on a later turn. Broken parts still take a place.'},
+    grow:  {group: 'body',   name: 'A bigger body', text: 'When a new place opens, a scrap heap follows.'},
     level: {group: 'body',   name: 'Parts grow', text: 'A part you use grows. It is worth more in every run.'},
-    again: {group: 'test',   name: 'Using a part twice', text: `A part you already used this test can be used again for ${RULES.strain} Condition more.`},
+    again: {group: 'test',   name: 'Using a part again', text: `Each extra use in the same test costs ${RULES.strain} more Condition. You must leave at least 1 after paying.`},
     ask:   {group: 'test',   name: 'The ask', text: `At every second test the System asks one thing. Pass and do it: +${RULES.askBonus} Credit.`},  // only with nameAsks on
-    body:  {group: 'bodies', name: 'Your old bodies', text: 'A body lies where that run ended.'},
+    body:  {group: 'bodies', name: 'Tags', text: 'You can read each fallen body once, at the step where it fell.'},
 
     'bill:debt':    {group: 'bills', name: 'Debt', text: `At ${RULES.billActsAt} the Lender takes ${RULES.debtCut} Credit from every payout. At ${RULES.billMax} the run ends. Pay it off at the Lender.`},
-    'bill:offload': {group: 'bills', name: 'Offload', text: `At ${RULES.billActsAt} you act before you see the roll and the aim. At ${RULES.billMax} the run ends. Pay it off at the Assistant’s desk.`},
-    'bill:load':    {group: 'bills', name: 'Load', text: `At ${RULES.billActsAt} a part loses ${RULES.loadWear} Condition as every test begins. At ${RULES.billMax} the run ends. Pay it off at the Dispensary.`},
+    'bill:offload': {group: 'bills', name: 'Offload', text: `Each turn you start at ${RULES.billActsAt} or more hides the new roll and aim until you use a part or Hold. At ${RULES.billMax} the run ends. Pay it off at the Assistant’s desk.`},
+    'bill:load':    {group: 'bills', name: 'Load', text: `At ${RULES.billActsAt} one working part in view risks ${RULES.loadWear} Condition as each test begins. At ${RULES.billMax} the run ends. Pay it off at the Dispensary.`},
   };
 
   // Optional comparison rules. The normal game uses PARTS above unchanged.

@@ -14,11 +14,15 @@ Open [the log](http://127.0.0.1:8079/log.html) alongside the game. Completed big
 
 Compare one Depth at a time. Check the number scored, how close each result was to target, and the change from the starting value after Load wear. The attempt rows show the working parts in view and starting Offload. The Offload filter uses that opening value even if bills change later. Check loss counts actual Condition lost to checks before repairs. Doses count uses, even if a part kept the dose.
 
-The log lists bill limits and deliberate stops separately and excludes them from scored averages. Practice links from a specific body's log repeat that deal. Select **Depth 3** for the Harvest and compare **No boons** with **With boons**. The filter uses boons held at entry, even if no matching part is active. The attempt row lists working parts with boons and the number of parts taken. An ordinary removal counts as a part taken, while a bound part loses Condition. Older results missing boon information appear only under **Any boons**. Switching away before finishing practice leaves no result. Seeded, preconfigured and shortcut-assisted tests have their own view. Simply opening Dev does not mark an attempt assisted.
+The log lists bill limits and deliberate stops separately and excludes them from scored averages. Practice links from a specific body's log repeat that deal. Select **Depth 3** and read the **Harvest** row separately from any earlier final tests. Compare **No boons** with **With boons**. The filter uses boons held at entry, even if no matching part is active. The attempt row lists working parts with boons and the number of parts taken. An ordinary removal counts as a part taken, while a bound part loses Condition. Older results missing boon information appear only under **Any boons**. Switching away before finishing practice leaves no result. Seeded, preconfigured and shortcut-assisted tests have their own view. Simply opening Dev does not mark an attempt assisted.
 
 Results stay in this browser at this address. The log reads the saved event lines and can recover earlier scores from the current save. It cannot recover overwritten runs, past shortcut use or entry details never recorded. Export the selection as CSV to keep a copy. **Forget everything** also clears the log. Starting another run keeps it.
 
-## The road
+## Rules in this checkout
+
+These are the default rules in the records branch, dated December 14, 2026. [Pending changes](#pending-integration) are listed separately. The [matched pt050 study](run-history.md) used an earlier schedule and ending.
+
+### The road
 
 The first two Depths draw two distinct tests from six, giving 30 possible orders. The final Depth always ends in the Harvest. The same order may recur on a different body. The shuffle uses a separate stream seeded with the run seed XOR 0x5054050. The schedule lives on the run. A normal reload preserves it. Opening a seeded link starts a run.
 
@@ -26,13 +30,42 @@ At steps 1, 3 and 5 the road names the upcoming big test, including when an old 
 
 The ordinary targets remain 12, 17, 23 and the big targets 13, 19, 25. The first five tests last three turns. Step 6 lasts four.
 
-## Harvest
+### Building the body
 
-The market and targeting follow the ordinary rules, including certification and blind turns. Each check that lands takes the entire part and its value. The marker is a solid diamond. The other parts stay in place, and you can bring out a reserve before acting on a later turn. Governor, Metabolic Reserve and Insulation stop the check. Membrane intercepts it. Plate can prevent collection if its protection is still available. A bound part drops to zero Condition instead of leaving the board. It counts while its working partner is in view and can be healed normally.
+Wake with 3 Credit, zero bills and one producer, defender and support. A part’s role governs the deal. Its sign belongs to one of six families. Two kinds from each family are available at first. The third of each arrives on body 3. Every body starts with three places. Bodies 1 and 2 stay at three, bodies 3 and 4 can reach four, and body 5 onward can reach five. The fourth place opens after test 2 and the fifth after test 4 when unlocked.
 
-Finish the fourth turn with at least 25 value to escape. There is no key or boon requirement. A failed run leaves a body on the road to read once. Saved runs keep their first two big tests, dialogue, boons and bodies. A legacy final test already drawn at setup or in progress keeps its original rolls and rules for that test. A pass still wins. Old completed runs retain their outcomes.
+- A free heap at waking and after each increase in places offers a choice of parts. Heaps are the only source of new parts. A carried part contributes no value or abilities. Carry up to two, swap between tests or fill a vacancy before acting on a later turn. A broken part still occupies a place.
+- From step 2, Look again costs 1 Credit and replaces the place. Up to two looks per stop are allowed. A 1 or 2 on the die finds nothing. The Certifier adds 2 value for this body. Ghost cannot be certified.
+- The Assistant routes to a service for 1 Offload. A working Transit Joint in view routes for free and can also choose the desk. A guaranteed heap precedes a promised service. No route starts at step 6. This branch still allows a pending choice to be overwritten at a heap.
+- The System gives one changing name from waking. It asks nothing and pays nothing. The first body is silent. On later bodies a turning follows the first stop. A third matching opening reply can earn a boon. If none has been offered by conversation four, the most spoken track gets the offer, with the latest breaking ties. Choose a sign you have met that has no boon. Only one part of that sign can be shown at a time. The dialogue canvas separately explores earned capacity.
 
-## Rules and cues
+### Turns and bills
+
+Use a part or Hold. The ordinary market rolls −2, −1, 0, 0, +1 or +2. It settles once per turn, normally on the first part used. On Hold it lands on the primary aim if available. Open Market rolls for each working part in view. Checks ordinarily aim at working parts in view, certified first, and take 1 Condition. The score after the **last check** decides the test. A miss ends the run.
+
+Eye, Payroll and Furnace each give +3 for 1 Debt, 1 Credit or 1 Condition respectively. Reusing a part costs 1 additional Condition each time in that test and must leave at least 1. An armed, working Valve can refuse a bill or Credit payment for 1 wear. Condition costs stand. Cortex currently offers five prices. Transit Joint and Vault each need to be working and in view. Glitch repeats a part’s own benefit for one activation cost, with no extra market or check phase. Transit Joint gets no extra route. Mask doubles printed worth alone.
+
+A pass pays 3 Credit. At 2 or 3, Debt cuts each payout by 1, Load risks 1 Condition on a working part at each test entry and Offload hides each qualifying turn’s new roll and aim until commitment. **Any bill at 4 ends the run.** Repay a point for 3 Credit at the Lender, Dispensary or Assistant’s desk respectively.
+
+### Harvest
+
+This branch uses the ordinary certified-first draw and market. An unblocked hit takes the entire part and its value. Governor, Metabolic Reserve and Insulation stop the check. Membrane intercepts it. Plate can prevent collection if its protection remains. A bound part drops to zero Condition instead of leaving. It scores while its working partner is also in view. Healing can restore the pair.
+
+Finish turn four with at least 25 to escape. No key, boon count, minimum body number or fifth place is required. Escape leaves no body. A miss or fatal bill leaves one. A voluntary stop leaves one only after finishing test 1. You can read each fall once at its step. The latest twelve remain. There is no reward menu. New tags preserve the final headline, risk and working words, including Ghost gaps, Glitch repeats and Occult joins. Mask replaces the headline and words with a persona while its sign is in view. Older tags retain their recorded text.
+
+Saved runs keep their first two big tests, dialogue, boons and bodies. A legacy final test already drawn at setup or in progress keeps its original rolls and rules for that test. A pass still wins. Old completed runs retain their outcomes.
+
+## Pending integration
+
+These changes belong to the [parts](handoffs/01-parts-and-road.md) and [resolution](handoffs/02-tests-and-harvest.md) sessions. Verify them together before treating them as current.
+
+- **Approved Harvest trial.** After actions, a single market settlement and responses, target the highest current eligible value. Include Mask’s doubled printed worth, certification, inheritance and test changes. Skip Ghost, carried and broken parts, including scoring broken partners. A lower certified part cannot divert collection. With no eligible part there is no automatic target. For equal highest values the provisional convention prefers certification, then a stable seeded choice. Hold settles on the aim before the market change. Reassess collection afterward. Preserve Shunt, deliberate Ghost Membrane interception and normal protection without retargeting after a stop. Other tests keep certification priority. Preserve already drawn turns.
+- **Cortex.** One action sets +2 and keeps +1 value, +1 Offload and reuse strain. Open Market sets only its own price. A later action cannot change a settled receipt or pay again. Falling Market can carry the new standing price forward. Honor the chosen face on legacy pending repeats.
+- **Other corrections to verify.** A route waits through heaps without another charge or replacement. Valve can cover Payroll even at zero Credit. A terminal bill stops further effects. Check the resulting name after actual losses, especially on a failed Harvest.
+
+Changes to the opening deal, carried passives, a protected look for Transit Joint, shorter Offload concealment, abandonment and a wider role for fallen bodies remain open. No comparison here establishes a win rate.
+
+## Six big tests
 
 | Practice | What changes |
 |---|---|

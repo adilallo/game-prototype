@@ -1,6 +1,6 @@
 # Game Prototype
 
-A browser game about building a body, wearing it out and meeting it again on the road. Prepare at each stop, survive two different big tests, then finish the four-turn Harvest with at least 25 value to escape. Boons can help. You can win without them.
+A browser game about building a body, wearing it out and meeting it again on the road. Prepare at each stop, survive two different big tests, then finish the four-turn Harvest with at least 25 value to escape. Escape requires no key, boon, minimum run number or five-place body. A loss leaves a tag you can read once at the step where that body fell.
 
 ## Play locally
 
@@ -20,10 +20,12 @@ Open [the game](http://127.0.0.1:8079/). Choose **What you know** for the rules 
 | --- | --- |
 | [game](game/) | The playable, practice mode and local log. Serve just this folder. |
 | [tests](tests/) | Fixed scenarios for the engine, interface, saves and log. Run `npm test`. |
-| [Run history](docs/run-history.md) | Findings from pt050 and the earlier simulations, with human playtest observations. |
+| [Run history](docs/run-history.md) | Historical pre-Harvest pt050 comparison, earlier simulations and human observations. |
 | [Playtest guide](docs/playtesting.md) | Test rules, interactions, practice and interpreting results. |
 | [Design tools](design/) | Decision tree and dialogue experiments. Run `npm run design` to explore them. |
 
-The starting point is the December 14, 2026 version of **pt050 · Six big tests**. The rules and content files match that build byte for byte at import. [Development notes](docs/development.md) cover the code, provenance and testing boundaries.
+The [playtest guide](docs/playtesting.md#rules-in-this-checkout) distinguishes this checkout from the approved Harvest targeting and Cortex changes awaiting integration. Run `npm run design` to browse the [current rules](http://127.0.0.1:8072/decisions/#rules) alongside the December 12 record. The dialogue canvas is a separate experiment.
+
+The starting point is the December 14, 2026 import of **pt050 · Six big tests**. Its original rules and content hashes identify the imported files only. [Development notes](docs/development.md) cover the code, provenance and testing boundaries.
 
 Keep one working copy of the game in `game/`. Use Git commits and branches for revisions.
