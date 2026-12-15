@@ -1,6 +1,8 @@
 # Session 3 · Body records and current rules
 
-**Review draft. Wait for Andy's implementation confirmation.** Read the [coordination and preservation rules](README.md). Own the System name and tag, death record, player help, README, docs and decision tree. Leave test behavior to Session 2, part actions to Session 1 and the dialogue canvas and its README to the narrative session.
+**Implementation authorized for the coordinated pass.** Use the decisions in this handoff. Keep open comparisons separate from shipped changes. Read the [coordination and preservation rules](README.md). Own the System name and tag, death record, player help, README, docs and decision tree. Leave test behavior to Session 2, part actions to Session 1 and the dialogue canvas and its README to the narrative session.
+
+For the integrated rules, Andy approved Harvest targeting the highest current eligible value after actions and market changes, skipping Ghost and superseding lower certified parts. Other tests still prioritize certification. Coordinate tied targets with Session 2. Session 1 simplifies Cortex to +2. Leave carried abilities and Offload timing at their current defaults. Label any documentation awaiting integration clearly.
 
 ## A body's final record
 

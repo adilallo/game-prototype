@@ -1,6 +1,6 @@
 # Session 1 · Parts, families and the road
 
-**Review draft. Wait for Andy's implementation confirmation.** Read the [coordination and preservation rules](README.md) first. Work in the parts, deal, action and stop sections of [data.js](../../game/data.js), [engine.js](../../game/engine.js) and [ui.js](../../game/ui.js). Session 2 owns how the market and checks resolve. Session 3 owns names and reference material.
+**Implementation authorized for the coordinated pass.** Use the decisions in this handoff. Keep open comparisons separate from shipped changes. Read the [coordination and preservation rules](README.md) first. Work in the parts, deal, action and stop sections of [data.js](../../game/data.js), [engine.js](../../game/engine.js) and [ui.js](../../game/ui.js). Session 2 owns how the market and checks resolve. Session 3 owns names and reference material.
 
 ## What to preserve
 
@@ -52,7 +52,9 @@ Distinguish Mask and Glitch on the same kind of part in separate examples. Payro
 
 Compare the current role-by-role selection with drawing among valid trios. Keep meaningful actions, one of each role, no duplicate types, and restrictions on boon-bearing signs. Inspect both pools and examples with boons. Compare analytically without a run campaign. Equal family frequency is not an established goal. Report any change to future seeded deals before adoption. Do not alter a saved deal.
 
-**Transit Joint.** The [December 11 proposal](/Users/Andy/Archives/Plebtown/design-audits/2026-12-11-families-under-tracks.md#L627) gave a free first Look again while keeping the existing place. The [December 12 handoff](/Users/Andy/Archives/Plebtown/PLEBTOWN_PT049_KEY_AND_PARTS_PLAYABLE_HANDOFF_2026-12-12.md#L121) selected the free destination that shipped. Today a player can show it, route and swap it back out before a test.
+**Transit Joint and carried passives.** Andy is open to exploring a consistent category of passive effects in reserve, including Transit Joint and Pharmacopeia Vault. Compare a carried Joint at a stop and a carried Vault on the first dose with the current shown-only rule. Consider broken parts, swaps, activation limits, boon-bearing sign restrictions and the cost of an exception. Keep the existing shown-only behavior for now.
+
+**Transit Joint history.** The [December 11 proposal](/Users/Andy/Archives/Plebtown/design-audits/2026-12-11-families-under-tracks.md#L627) gave a free first Look again while keeping the existing place. The [December 12 handoff](/Users/Andy/Archives/Plebtown/PLEBTOWN_PT049_KEY_AND_PARTS_PLAYABLE_HANDOFF_2026-12-12.md#L121) selected the free destination that shipped. Today a player can show it, route and swap it back out before a test.
 
 Compare free routing with one protected free look at a stop where looking is already allowed. For each, consider a working Joint that functions from reserve. The proposed exception grants only the road ability. A carried part contributes no test value, action or protection. Consider whether swapping still matters and how to signal this exception. Do not grant both abilities by default.
 

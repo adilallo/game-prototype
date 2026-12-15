@@ -1,6 +1,6 @@
 # Game Prototype revision · review packet
 
-December 14, 2026 · Based on `3961d80` and the seven outstanding narrative changes in the working directory. **For review only.** Andy will confirm the implementation scope after reading these handoffs. No session launch, branch creation, gameplay change or narrative integration is part of this packet.
+December 14, 2026 · Based on `3961d80` and the seven outstanding narrative changes in the working directory. **Andy authorized the three implementation sessions.** The original review packet and narrative work are preserved on `codex/narrative-snapshot`. Andy handles the narrative session independently. No narrative integration in this pass.
 
 ## Four handoffs
 
@@ -15,11 +15,11 @@ December 14, 2026 · Based on `3961d80` and the seven outstanding narrative chan
 
 Keep six families and eighteen parts, the three producers and their prices, four distinct boons, one shown part per boon-bearing sign, fixed targets and one implementation. Keep the separation between the body and the System's representation. Preserve the final distorted name. Leave the future purpose of fallen bodies open. Keys have been retired.
 
-The following are **recommendations for discussion**. Approval to fix discrepancies alone leaves these rules at their current defaults.
+The Harvest change is approved for this trial. Other comparisons remain open.
 
 | Question | Starting recommendation | What would change the recommendation |
 |---|---|---|
-| What does the Harvest collect? | Consider the most valuable eligible part. Skip Ghost at selection. Keep a deliberate Ghost interception possible. | If predictability eliminates too much risk, retain the current draw. Decide certification priority explicitly. |
+| What does the Harvest collect? | Use the highest eligible value after actions and market settlement. Skip Ghost and supersede lower certified parts. Keep a deliberate Ghost interception possible. | Review predictability and ties after playing the trial. |
 | How long does Offload obscure information? | Compare the first qualifying turn of each test with every qualifying turn. | If a single hidden turn has little consequence, especially with predictable targeting, keep the current duration. |
 | What distinguishes Transit Joint? | Compare carried access to one protected free look with free routing. Choose one function. | Does it change an actual stop decision even with ample Credit? Can Glitch repeat it naturally? |
 | How should the opening deal vary? | Preserve at least two useful action choices and reduce forced Cortex openings if feasible. | Check the effect on family exposure, player agency and complexity before changing weights or roles. |

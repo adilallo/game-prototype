@@ -1,6 +1,6 @@
 # Session 2 · Tests, bills and the Harvest
 
-**Review draft. Wait for Andy's implementation confirmation.** Read the [coordination and preservation rules](README.md). Own test targeting, resolution, protection, meter timing, test feedback and previews. Coordinate action generation and costs with Session 1. Keep the losing body record and general help with Session 3.
+**Implementation authorized for the coordinated pass.** Use the decisions in this handoff. Keep open comparisons separate from shipped changes. Read the [coordination and preservation rules](README.md). Own test targeting, resolution, protection, meter timing, test feedback and previews. Coordinate action generation and costs with Session 1. Keep the losing body record and general help with Session 3.
 
 ## Does another big test already take the most valuable part?
 
@@ -12,20 +12,20 @@ See [test definitions](../../game/data.js#L9), [aim selection](../../game/engine
 
 The player spends five tests making the body valuable. The System then tries to take what it has taught the player to build. A surviving value of 25 after four turns represents what it failed to possess. Preserve the current escape rule, including the possibility of a boon-free win. No key, required boon count or second score.
 
-**Direction from Andy:** If the highest-value part has Ghost, move down to the next most valuable eligible part. Do this when selecting the Harvest's initial aim. The ordinary tests retain their current Ghost behavior. The following details are proposals to confirm before changing the default.
+**Approved trial for implementation.** The Harvest checks the highest eligible value at collection, after the player's action, market settlement, extra actions and any responses. Higher value outranks certification. Other tests retain their current targeting rules.
 
-1. At the usual turn-start draw, consider shown, working parts. Ignore reserves, broken parts even if a bond keeps their value, and Ghost. If none qualify, aim at nothing. The market and turn still resolve. Check Hold and Redline with no aim.
-2. **Certification needs a decision.** The proposed default preserves the existing promise that certified parts get checked first. If any eligible parts are certified, rank those by current value. Otherwise rank all eligible parts. The alternative ranks all eligible parts and uses certification to break ties. That requires an explicit exception to the certification promise.
-3. Use the same current part value the player sees, including Mask, certification, inherited value and gains or losses so far. For equal priorities and equal values, use the existing seeded draw. Save the aim. Do not silently change it when the player acts, heals or the market moves.
+1. Consider shown, working parts. Skip Ghost and move down to the next highest eligible value. Ignore reserves and broken parts even if a bond keeps their value. If none qualify, aim at nothing. Preserve deliberate Ghost Membrane interception.
+2. Include Mask, certification's value bonus, inherited value and test gains or losses. For equal highest values, prefer certified among ties as a provisional convention, then use stable seeded selection. State this assumption in the hand-back. Avoid changes to randomness from redraws, previews and reloads.
+3. Show the current projected target when visible and refresh it as values change. Hold needs a market recipient before settlement. Use the then-current aim for that roll, then recalculate collection without paying the market twice. Preserve explicit Shunt redirection and all normal protection. Respect Offload. Preserve already drawn legacy turns and document the transition.
 4. Preserve Shunt, deliberate Membrane interception, whole-turn protection, Plate, bonds and later reserve entry. A Ghost Membrane may still intercept deliberately under this proposal. Skip Ghost during selection only. Do not repeatedly retarget after a defense works.
 5. Consider whether visible values make Offload's hidden aim too predictable. Check whether a cheap certified part can serve as a decoy, whether spreading value becomes useful, and whether the final market is still interesting. Avoid introducing another resource or permanent rule switch.
 
 | Fixed situation | Expected result under the proposal |
 |---|---|
 | Ghost worth 11, unprotected 8 and 5 | Aim at 8. If it is collected, consider 5 on the next turn. |
-| Same body with 5 certified | Certified-first takes aim at 5. Highest-first takes aim at 8. Show Andy the difference. |
+| Same body with 5 certified | Take aim at 8 despite certification on 5. |
 | Only Ghost and a broken, scoring partner remain | No eligible initial target. No collection, and no invented Hold recipient. |
-| Two parts tied at 7 | The tie draw survives reload. An action raising another part to 10 does not move this aim. |
+| Two parts tied at 7 | The tie survives reload. Payroll rising to 10 after acting becomes the target, even over a certified 7. |
 | Membrane deliberately intercepts | Resolve protection at the destination. If it is Ghost, the check fails. No second collection attempt. |
 | Bound 9 and unbound 6 | If 9 is targeted, normal bond rules can keep its value at zero Condition. Exclude it from next turn's initial aim. |
 
@@ -44,7 +44,7 @@ At 2 or 3, Debt removes one Credit from each payout, Load can cost one Condition
 | Reach 2 on the last action | No retroactive blindness | Same. The next test qualifies if still at 2. |
 | Enter Harvest at 3 | Up to four blind turns | Turn 1 blind, with a potentially inferable aim |
 
-Keep the alternative distinct from one blind turn ever when crossing 2. In the proposed version, each test checks afresh, with at most one blind turn per test. Keep commitment timing, visible established information, post-action responses and the immediate limit at 4. Avoid changing both Harvest and Offload together in a comparison. Leave both defaults unchanged until selected.
+Keep the alternative distinct from one blind turn ever when crossing 2. In the proposed version, each test checks afresh, with at most one blind turn per test. Keep commitment timing, visible established information, post-action responses and the immediate limit at 4. Compare Offload separately. Implement the approved Harvest rule. Leave Offload unchanged pending selection.
 
 ## Corrections for the coordinated pass
 
