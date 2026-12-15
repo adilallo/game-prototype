@@ -151,9 +151,12 @@
   const pickFrom = () => (picked === null ? current[picking] : current[picking].filter(a => a.heal && a.heal[0] === picked && a.heal.length > 1));
   const pickOf = a => (picked !== null ? a.heal[1] : targetOf(a));
   const hearts = (on, max) => { let h = ''; for (let i = 1; i <= max; i++) h += `<i class="heart${i <= on ? ' on' : ''}"></i>`; return h; };
-  function costTag(pd) {
-    const c = pd.work ? pd.work.cost : pd.act ? pd.act.cost : pd.free && pd.free.cost ? pd.free.cost : pd.trigger && pd.trigger.wear ? {cond: pd.trigger.wear} : null, text = c ? E.costText(c) : '';
-    return text ? `<span class="cost">costs ${esc(text.replace(/^\+/, ''))}</span>` : '';
+  const partCost = d => d.work?.cost || d.act?.cost || d.free?.cost || (d.trigger?.wear ? {cond: d.trigger.wear} : null);
+  function costTag(c, active = false) {
+    const text = c ? E.costText(c) : '';
+    if (!text) return '';
+    const prefix = active && E.coveringValve(state, c) ? 'Valve covers' : 'costs';
+    return `<span class="cost">${prefix} ${esc(text.replace(/^\+/, ''))}</span>`;
   }
   const inTest = () => !state.over && ['setup', 'act'].includes(state.phase);
   // A family's sign: a shape and a colour, and nothing that names it.
@@ -338,14 +341,14 @@
     if (checks) flags.push(['dark', state.test.variant === 'harvest' ? 'Harvest here' : checks === 2 ? 'Two checks here' : 'Check lands here']);
     if (incoming.some(a => a.aimed === p.uid)) flags.push(['mute', 'Check aimed here']);
     if (!E.working(p)) flags.push(['bad', 'Broken']);
-    if (p.armed && testing && shown) flags.push(['good', 'Refusing']);
+    if (p.armed && !p.spent && E.working(p) && testing && shown) flags.push(['good', 'Refusing']);
     if (!p.shown) flags.push(['dark', 'Carried']);
     if (p.spent && testing && shown) flags.push(['mute', 'Used']);
     if (p.bonus) flags.push(['good', `+${p.bonus} this run`]);
     if (p.once && testing && shown) flags.push(['mute', 'Done this test']);
     return `<div class="${cls}" data-part="${p.uid}"${p.bind ? ` data-bond="${p.bind}"` : ''}${pickable ? ` data-pick="${p.uid}"` : ''}>` +
       rollOn(p) + (checks ? checkToken('rest', state.test.strength, checks) : '') +
-      `<div class="card-top"><span class="role">${signOf(d.family)}${ROLE[d.role]}</span>${costTag(d)}</div>` +
+      `<div class="card-top"><span class="role">${signOf(d.family)}${ROLE[d.role]}</span>${costTag(partCost(d), shown && E.working(p))}</div>` +
       `<div class="name">${esc(d.name)}${levelTag(p.lv)}</div>` +
       `<div class="nums"><span class="value">${value}</span><span class="hearts" title="Condition">${hearts(p.cond, p.max)}</span></div>` +
       `<div class="text">${esc(d.text)}</div>` + changeLines(p) +
@@ -357,7 +360,7 @@
   function offerCard(rec, cond, actions, gone) {
     // A part you do not hold yet already has what its sign carries, and what is kept for its kind.
     const pd = D.PARTS[rec.id], held = {id: rec.id, bonus: 0, lv: E.level(state, rec.id), changes: E.keptChanges(state, rec.id), boon: state.way.boons[pd.family] || null};
-    return `<div class="card ${pd.role}${gone ? ' gone' : ''}${lookOf(pd.family)}" data-card="${rec.id}"><div class="card-top"><span class="role">${signOf(pd.family)}${ROLE[pd.role]}</span>${costTag(pd)}</div><div class="name">${esc(pd.name)}${levelTag(held.lv)}</div>` +
+    return `<div class="card ${pd.role}${gone ? ' gone' : ''}${lookOf(pd.family)}" data-card="${rec.id}"><div class="card-top"><span class="role">${signOf(pd.family)}${ROLE[pd.role]}</span>${costTag(partCost(pd))}</div><div class="name">${esc(pd.name)}${levelTag(held.lv)}</div>` +
       `<div class="nums"><span class="val">${E.baseValue(held)}</span><span class="hearts" title="Condition">${hearts(cond, pd.cond)}</span></div>` +
       `<div class="text">${esc(pd.text)}</div>${changeLines(held)}<div class="card-actions">${actions}</div></div>`;
   }
@@ -380,7 +383,7 @@
     let html = '<section class="zone hand"><h3>Doses</h3><div class="row">';
     state.doses.forEach((id, i) => {
       const d = D.DOSES[id], key = 'dose:' + i;
-      html += `<div class="card small dose"><div class="card-top"><span class="role">Dose</span><span class="cost">costs 1 Load</span></div><div class="name">${esc(d.name)}</div><div class="text">${esc(d.text)}</div>` +
+      html += `<div class="card small dose"><div class="card-top"><span class="role">Dose</span>${costTag({load: 1}, true)}</div><div class="name">${esc(d.name)}</div><div class="text">${esc(d.text)}</div>` +
         `<div class="card-actions">${current[key] ? button(key) : ''}</div></div>`;
     });
     return html + '</div></section>';
@@ -517,7 +520,8 @@
     if (th.kind === 'nothing') html += '<h2>Nothing here</h2>';
     const place = th.kind === 'supply' ? D.STOPS[th.id] : null;
     if (place) {
-      html += `<h2>${esc(place.name)}</h2><p class="rule">${esc(place.text)}</p>`;
+      const rule = th.id === 'desk' && !current.route ? `Pay off 1 Offload for ${place.repay} Credit.` : place.text;
+      html += `<h2>${esc(place.name)}</h2><p class="rule">${esc(rule)}</p>`;
       if (th.id === 'certifier') html += `<p class="prompt">${th.done ? esc(th.result) : 'Choose one part below, or leave it.'}</p>`;
       if (th.parts && !th.done) {
         const n = state.parts.filter(p => p.shown).length, slots = E.slotsOf(state);
@@ -535,7 +539,7 @@
       }
       if (th.id === 'clinic') html += `<p class="prompt">${!state.parts.some(p => p.cond < p.max) ? 'Nothing needs healing.' : state.credit < place.price ? 'You have no Credit for it.' : 'Use Heal on a part below.'}</p>`;
     }
-    if (state.route) html += `<p class="prompt">Your next stop: the ${esc(D.STOPS[state.route].name)}.</p>`;
+    if (state.route) html += `<p class="prompt">${esc(E.routeNotice(state))}</p>`;
     // A look or a pay-off you cannot pay for still shows, greyed, so its price is never a mystery.
     const broke = E.isOpen(state, 'look') && st.looks < R.looks && !current.look;
     const owed = place && place.pays && state.bills[place.pays] > 0 && !current['repay:' + place.pays];

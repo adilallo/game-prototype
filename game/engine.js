@@ -124,6 +124,18 @@
     const v = s.test && s.test.turn > 0 && s.phase === 'act' ? defender(s, 'refuse') : null;
     return v && (!R.valveChosen || v.armed) ? v : null;
   }
+  // Part prices have one bill or Credit payment at most. Strain and other
+  // Condition costs stay on the acting part even when the Valve covers it.
+  function coveringValve(s, c) {
+    const v = refuser(s);
+    return v && ((c.credit && def(v).trigger.credit) || BILLS.some(b => c[b])) ? v : null;
+  }
+  function actionCost(s, c) {
+    const v = coveringValve(s, c);
+    if (!v) return costText(c);
+    const wear = def(v).trigger.wear;
+    return [costText({cond: c.cond}), wear ? `Valve pays ${wear} Condition` : 'Refused'].filter(Boolean).join(' · ');
+  }
   // A refusal is a price the part pays by itself, so nothing steps in and it can break the part.
   function refuse(s, valve, what) {
     fire(s, valve);
@@ -551,7 +563,7 @@
   // ---------- a stop: one thing is there. Use it, pay to look again, or move on.
   const supplyUseful = (s, id) => (id === 'clinic' ? s.parts.some(p => p.cond < p.max)
     : id === 'dispensary' ? s.doses.length < R.doseMax || s.bills.load > 0
-    : id === 'desk' ? s.bills.offload > 0 || (R.deskChoice && s.step < STEPS - 1) : id === 'certifier' ? s.parts.some(p => !has(p, 'certified') && certifiable(p)) : true);
+    : id === 'desk' ? s.bills.offload > 0 || (R.deskChoice && canRoute(s)) : id === 'certifier' ? s.parts.some(p => !has(p, 'certified') && certifiable(p)) : true);
   function drawSupply(s, had) {
     const bag = [];
     for (const id of Object.keys(STOPS)) if (!had.includes(id) && supplyUseful(s, id)) for (let i = 0; i < STOPS[id].weight; i++) bag.push(id);
@@ -581,19 +593,25 @@
     if (th.kind === 'supply') { st.had.push(th.id); see(s, 'stop:' + th.id); say(s, `${STOPS[th.id].name}.`, 'move'); }
     if (th.kind === 'nothing') say(s, 'Nothing here.', 'info');
   }
+  // A chosen destination waits through any guaranteed heap, including after a reload.
+  const heapAt = (s, step) => (R.heapAtStart && step === 0) ||
+    (R.heapAtGrowth && step > 0 && slotsAt(s, step) > slotsAt(s, step - 1));
+  function nextServiceStep(s) {
+    let step = s.step + 1;
+    while (step < STEPS && heapAt(s, step)) step += 1;
+    return step;
+  }
+  const canRoute = s => !s.route && !s.stop.routed && nextServiceStep(s) < STEPS;
+  const routeNotice = s => `Your stop at step ${nextServiceStep(s) + 1} is the ${STOPS[s.route].name}.`;
   function makeStop(s) {
     s.stop = {looks: 0, die: null, thing: null, had: [], routed: false};
     s.phase = 'stop';
-    // The heap is the only place a part comes from. One at the start of every run, one each time the body gains a place.
-    const heap = (R.heapAtStart && s.step === 0) || (R.heapAtGrowth && s.step > 0 && slotsAt(s, s.step) > slotsAt(s, s.step - 1));
-    // A stop you chose waits for the next stop that is not a heap.
+    const heap = heapAt(s, s.step);
     const chosen = !heap && s.route ? s.route : null;
     if (chosen) s.route = null;
     say(s, 'You stop.', 'info');
     setThing(s, makeSupply(s, heap ? 'heap' : chosen || drawSupply(s, [])));
   }
-  // One choice of road a stop, and none at the last step, where no stop follows.
-  const canRoute = s => !s.stop.routed && s.step < STEPS - 1;
   const canLook = s => isOpen(s, 'look') && s.stop.looks < R.looks && s.credit >= R.lookPrice;
   function stopActions(s) {
     const st = s.stop, th = st.thing, out = [];
@@ -612,12 +630,12 @@
         else out.push(base);
       });
       // The desk sells one thing: where the road goes next. Not back to the desk.
-      if (th.id === 'desk' && R.deskChoice && canRoute(s)) for (const to of ROUTES) out.push({type: 'route', to, choice: STOPS[to].name, key: 'route', at: 'stop', label: 'Choose your next stop', cost: '+1 Offload', fatal: fatalBill(s, 'offload', 1)});
+      if (th.id === 'desk' && R.deskChoice && canRoute(s)) for (const to of ROUTES) out.push({type: 'route', to, choice: STOPS[to].name, key: 'route', at: 'stop', label: `Choose your stop at step ${nextServiceStep(s) + 1}`, cost: '+1 Offload', fatal: fatalBill(s, 'offload', 1)});
       if (th.id === 'certifier' && !th.done) for (const p of s.parts) if (!has(p, 'certified') && certifiable(p)) out.push({type: 'change', uid: p.uid, key: 'change:' + p.uid, at: 'part', label: CHANGES.certified.verb});
     }
     // A part that chooses the road does so at any stop, free.
     const guide = passive(s, 'route');
-    if (guide && canRoute(s)) for (const to of ROUTES.concat('desk')) out.push({type: 'route', uid: guide.uid, to, choice: STOPS[to].name, key: 'route:' + guide.uid, at: 'part', label: 'Choose your next stop'});
+    if (guide && canRoute(s)) for (const to of ROUTES.concat('desk')) out.push({type: 'route', uid: guide.uid, to, choice: STOPS[to].name, key: 'route:' + guide.uid, at: 'part', label: `Choose your stop at step ${nextServiceStep(s) + 1}`});
     out.push(...arrangeActions(s));
     if (canLook(s)) out.push({type: 'look', key: 'look', at: 'flow', label: 'Look again', cost: `${R.lookPrice} Credit`});
     out.push({type: 'leave', key: 'leave', at: 'flow', label: 'Move on'});
@@ -642,11 +660,12 @@
         break;
       }
       case 'route': {
+        if (!canRoute(s)) break;
         st.routed = true;
         s.route = a.to;
         const guide = a.uid ? byUid(s, a.uid) : null;
-        if (guide) { tally(s, guide.id, 'used'); evidence(s, guide); say(s, `${def(guide).name}: your next stop is the ${STOPS[a.to].name}.`, 'info'); }
-        else { say(s, `Your next stop is the ${STOPS[a.to].name}.`, 'info'); addBill(s, 'offload', 1, 'the desk'); }
+        if (guide) { tally(s, guide.id, 'used'); evidence(s, guide); say(s, `${def(guide).name}. ${routeNotice(s)}`, 'info'); }
+        else { say(s, routeNotice(s), 'info'); addBill(s, 'offload', 1, 'the desk'); }
         break;
       }
       case 'change': {
@@ -795,12 +814,13 @@
   // would paying this end the run?
   const fatalBill = (s, b, n) => !refuser(s) && s.bills[b] + n >= billLimit(s);
   const fatalCost = (s, c) => BILLS.some(b => c[b] && fatalBill(s, b, c[b]));
-  // What using this part costs right now, or null if it cannot be used.
+  const needsCredit = (s, c) => c.credit && s.credit < c.credit && !coveringValve(s, c);
+  // Keep the full price for pay() so the Valve fires only on commitment.
   // A part already used this test can be used again by paying Condition (RULES.strain) on top of its usual cost.
   function useCost(s, p, base) {
     const c = Object.assign({}, base);
     if (p.spent) { if (!R.strain) return null; c.cond = (c.cond || 0) + R.strain; }
-    if (c.credit && s.credit < c.credit) return null;
+    if (needsCredit(s, c)) return null;
     if (c.cond && p.cond <= c.cond) return null;
     return c;
   }
@@ -816,13 +836,13 @@
     if (!w || !s.test || s.phase !== 'act' || !isShown(p)) return '';
     if (!working(p)) return 'Broken';
     if (useCost(s, p, w.cost)) return '';
-    if (w.cost.credit && s.credit < w.cost.credit) return `Needs ${w.cost.credit} Credit`;
+    if (needsCredit(s, w.cost)) return `Needs ${w.cost.credit} Credit`;
     return p.spent ? 'Too worn to use again' : 'Too worn to use';
   }
   function pay(s, p, c, why) {
     if (c.credit) {
-      const valve = refuser(s);
-      if (valve && def(valve).trigger.credit) refuse(s, valve, `${c.credit} Credit (${why})`);
+      const valve = coveringValve(s, c);
+      if (valve) refuse(s, valve, `${c.credit} Credit (${why})`);
       else { s.credit -= c.credit; say(s, `You pay ${c.credit} Credit (${why}).`, 'bill'); }
     }
     // A price you choose to pay. useCost has already made sure it cannot break the part.
@@ -985,12 +1005,15 @@
       const pd = def(p), again = p.spent ? ' again' : '';
       if (pd.work) {
         const c = useCost(s, p, pd.work.cost);
-        if (c) out.push({type: 'work', uid: p.uid, key: 'work:' + p.uid, at: 'part', label: `Work${again} +${pd.work.gain}`, cost: costText(c), fatal: fatalCost(s, c), again: p.spent});
+        if (c) out.push({type: 'work', uid: p.uid, key: 'work:' + p.uid, at: 'part', label: `Work${again} +${pd.work.gain}`, cost: actionCost(s, c), fatal: fatalCost(s, c), again: p.spent});
       }
       const c = pd.act ? useCost(s, p, pd.act.cost) : null;
       if (!c) continue;
-      const base = {type: 'act', kind: pd.act.type, uid: p.uid, key: 'act:' + p.uid, at: 'part', cost: costText(c), fatal: fatalCost(s, c), again: p.spent};
-      if (pd.act.type === 'name') for (const f of [-2, -1, 0, 1, 2]) out.push(Object.assign({face: f, choice: (f > 0 ? '+' : f < 0 ? '−' : '') + Math.abs(f), label: `Choose the market roll${again}`}, base));
+      const base = {type: 'act', kind: pd.act.type, uid: p.uid, key: 'act:' + p.uid, at: 'part', cost: actionCost(s, c), fatal: fatalCost(s, c), again: p.spent};
+      if (pd.act.type === 'name') {
+        const label = !t.settled ? 'Set roll to +2' : t.variant === 'falling' ? 'Set standing price to +2' : `Gain +${pd.act.gain * times(p)}`;
+        out.push({...base, face: 2, label: label + again});
+      }
       if (pd.act.type === 'share' && s.parts.some(q => q !== p && isShown(q) && working(q))) out.push(Object.assign({label: `Give${again} +${pd.act.gain} each`}, base));
       if (pd.act.type === 'insulate') out.push(Object.assign({label: pd.act.count === 1 ? `Stop this check${again}` : `Stop ${pd.act.count} checks${again}`}, base));
       if (pd.act.type === 'inherit') for (const q of s.parts) if (q !== p) out.push(Object.assign({}, base, {target: q.uid, pick: true, label: `Destroy a part${again}`, fatal: base.fatal || destroyEnds(s, q)}));
@@ -1003,7 +1026,7 @@
         if (!f || !isShown(p) || !working(p) || p.once) continue;
         const m = f.type === 'shunt' ? shuntMove(s) : null;
         if (f.type === 'rebid') out.push({type: 'rebid', uid: p.uid, key: 'free:' + p.uid, at: 'part', label: 'Roll the market again'});
-        if (f.type === 'prime') out.push({type: 'prime', uid: p.uid, key: 'free:' + p.uid, at: 'part', label: 'Start', cost: costText(f.cost), fatal: fatalCost(s, f.cost)});
+        if (f.type === 'prime') out.push({type: 'prime', uid: p.uid, key: 'free:' + p.uid, at: 'part', label: 'Start', cost: actionCost(s, f.cost), fatal: fatalCost(s, f.cost)});
         // Never onto a part no check can land on. The part it is aimed at now is not left out: that would tell you the aim.
         if (f.type === 'aim') for (const q of s.parts) if (isShown(q) && working(q) && boonKind(q) !== 'unseen') out.push({type: 'aim', uid: p.uid, target: q.uid, pick: true, key: 'free:' + p.uid, at: 'part', label: 'Choose where the check lands'});
         if (m) out.push({type: 'shunt', uid: p.uid, key: 'free:' + p.uid, at: 'part', label: `Move 1 ${BILL_NAMES[m.from]} to ${BILL_NAMES[m.to]}`});
@@ -1033,7 +1056,7 @@
       }
     }
     s.doses.forEach((id, i) => {
-      const dd = DOSES[id], base = {type: 'dose', i, key: 'dose:' + i, at: 'hand', label: 'Take', cost: '+1 Load', fatal: fatalBill(s, 'load', 1)};
+      const dd = DOSES[id], base = {type: 'dose', i, key: 'dose:' + i, at: 'hand', label: 'Take', cost: actionCost(s, {load: 1}), fatal: fatalBill(s, 'load', 1)};
       if (dd.target === 'damaged') { for (const p of s.parts) if (p.cond < p.max) out.push(Object.assign({target: p.uid, pick: true}, base)); }
       else if (dd.choose) { for (const b of dd.choose) if (s.bills[b] > 0) out.push(Object.assign({bill: b, choice: BILL_NAMES[b]}, base)); }
       else out.push(base);
@@ -1226,7 +1249,7 @@
           const doomed = [byUid(s, a.target)];
           if (times(p) > 1) for (let i = 1; i < R.glitchGlandDestroys; i++) { const rest = s.parts.filter(q => q !== p && !doomed.includes(q)); if (rest.length) doomed.push(pick(s, rest)); }
           for (const q of doomed) { removePart(s, q); say(s, `${def(q).name} is destroyed.`, 'hurt'); }
-          again(s, p, () => { p.bonus += ad.gain; say(s, `${def(p).name} gains ${ad.gain} value for good.`, 'hurt'); });
+          again(s, p, () => { p.bonus += ad.gain; say(s, `${def(p).name} gains ${ad.gain} value for this body.`, 'hurt'); });
         }
         land(s, p);
         afterPlay(s, p);
@@ -1357,7 +1380,7 @@
     else s.over = {kind: 'fall', win: false, why: 'You stopped before the first test.', step: s.step, nobody: true};
     return s;
   }
-  const ENGINE = {newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText,
+  const ENGINE = {newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText, coveringValve, routeNotice,
     sees, checkAims, fieldRoll, rollNow, isShown, inPlay: isShown, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
     newWay, wayWith, turningAt, offerNow, nameOf, nameText, floorHeld, certifiable, targetOf, signsOpen, TRACK_IDS, FAMILY_IDS};
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;
