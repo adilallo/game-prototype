@@ -18,6 +18,7 @@
   const GIVEN = params.get('spoken') || params.get('boons') ? {spoken: pairsOf(params.get('spoken'), true), boons: pairsOf(params.get('boons'), false)} : null;
   const app = document.getElementById('app');
   let state = null, picking = null, picked = null, panel = false, current = {};
+  let chatOpen = false;
   // The Dev button's setting outlives "forget everything". ?dev=1 only decides it where the button has never been pressed.
   const DEVKEY = L.PREFIX + 'dev';
   let dev = !trial && (() => { try { const v = localStorage.getItem(DEVKEY); return v === null ? params.get('dev') === '1' : v === 'on'; } catch (e) { return params.get('dev') === '1'; } })();
@@ -57,6 +58,7 @@
     if (newer?.version !== 50) return false;
     lastSave = raw;
     state = E.resume(newer);
+    if (state.over?.win) chatOpen = false;
     picking = picked = null;
     panel = false;
     render();
@@ -83,6 +85,8 @@
       if (state.test?.result || state.over) L.record(state, practiceId);
       return;
     }
+    if (state.over?.win) chatOpen = false;
+    if (chatOpen) state.noticesSeen = state.way.channel.assistant.length;
     const k = readKnown();
     for (const key of state.seen) if (!k.seen[key]) { k.seen[key] = true; if (entryOf(key)) k.fresh += 1; }
     k.met = Math.max(k.met, state.met);
@@ -95,6 +99,7 @@
     if (state.test?.variant && (state.test.result || state.over)) L.record(state);
   }
   function start(seed, given, previous, offer) {
+    chatOpen = false;
     // During a wake the active run is authoritative, including when an old
     // save has no separate way, bodies or known key, or storage is full.
     const k = readKnown(), way = previous?.way ?? read(WAY, null);
@@ -127,6 +132,8 @@
   function dispatch(a) {
     if (after) return;
     if (a.at === 'channel') {
+      if (!chatOpen) return;
+      if (a.type === 'later') chatOpen = false;
       if (a.type === 'assign' && (!confirm('Assign this boon to this sign permanently?') || changedElsewhere())) return;
       E.apply(state, a);
       write(WAY, state.way);
@@ -273,10 +280,7 @@
   // ---------- pieces of the page
   function header() {
     if (trial) return `<header class="top"><div><span class="brand">GAME PROTOTYPE</span> <span class="sub">Practice · same body</span></div><a href="log.html?practice=1&amp;deal=${state.seed}" target="_blank" rel="noopener">Practice log ↗</a><a href="./">Back to game</a></header>`;
-    const pending = state.way.channel.pending;
-    const link = !state.turning && state.phase !== 'sign' ?
-      `<a class="jump-channel" href="#channel">${symbol('chat')}Messages${pending && !pending.read ? '<i class="dot" aria-label="Unread"></i>' : ''}</a>` : '';
-    return `<header class="top"><div><span class="brand">GAME PROTOTYPE</span> <span class="sub">run ${state.run}</span></div>${link}` +
+    return `<header class="top"><div><span class="brand">GAME PROTOTYPE</span> <span class="sub">run ${state.run}</span></div>` +
       `<div><button class="btn quiet" data-ui="panel">What you know${readKnown().fresh ? '<i class="dot"></i>' : ''}</button>` +
       `<button class="btn quiet" data-ui="new">New run</button><button class="btn quiet${dev ? ' active' : ''}" data-ui="dev" aria-pressed="${dev}">Dev</button></div></header>`;
   }
@@ -353,7 +357,7 @@
     const piece = word => word === null ? '<span class="gap" role="img" aria-label="blank"></span>' : esc(word);
     const groups = tag.words.map(group => `<span class="nw">${group.map(piece).join('')}</span>`);
     const main = [esc(tag.title), ...groups].filter(Boolean).join(' · ');
-    return (main ? main + '. ' : '') + esc(tag.standing);
+    return (main ? main + '. ' : '') + '<span class="standing">' + esc(tag.standing) + '</span>';
   }
   function nameRow(dealt) {
     return `<div class="namebox${dealt ? ' dealt' : ''}"><span class="k">The System calls you</span><span class="nm">${renderTag(E.nameTag(state))}</span></div>`;
@@ -580,6 +584,7 @@
   // Separate symbols for the two senders and four tracks. Family signs
   // stay on the cards and assignment controls.
   const symbols = {
+    close:'M6 6l12 12M18 6 6 18',
     chat:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2ZM8 10h.2m3.8 0h.2m3.8 0h.2',
     send:'M3 3l18 9-18 9 4-9-4-9ZM7 12h14',
     system:'M2 12h5l2-7 5 14 2-7h6',
@@ -645,7 +650,7 @@
     let exchange = 0, reply = 0;
     for (let i = 0; i <= c.transcript.length; i++) {
       for (const m of c.assistant) {
-        if (m.position === i && m.id !== 'escape' && !m.id?.startsWith('wake.')) bubble('system', attempt, m.text);
+        if (m.position === i && visibleNotice(m)) bubble('system', attempt, m.text);
       }
       const m = c.transcript[i];
       if (!m) break;
@@ -687,8 +692,52 @@
     for (const [f,t] of Object.entries(c.assignments)) html += `<p>${glyph(f)} From the next test · ${esc(D.BOONS[t].text)}</p>`;
     return html;
   }
+  const visibleNotice = m => m.id !== 'escape' && !m.id?.startsWith('wake.');
+  const canChat = () => !trial && !state.practice && (Boolean(state.over) || (!state.turning && !state.sign));
+  const newNotice = c => c.assistant.some((m, i) => i >= (state.noticesSeen || 0) && visibleNotice(m));
+  function chatButton() {
+    if (!canChat()) return '';
+    const c = state.way.channel, won = state.over?.win;
+    let badge = '', label = chatOpen ? 'Close messages' : 'Open messages';
+    if (!won && !chatOpen) {
+      if ((c.pending && !c.pending.read) || newNotice(c)) {
+        badge = 'unread';
+        label += ' · New messages';
+      } else if (c.pending) {
+        badge = 'draft';
+        label += ' · Reply pending';
+      } else if (Object.values(current).some(g => g[0].type === 'assign')) {
+        badge = 'ready';
+        label += ' · Boon available';
+      }
+    }
+    return `<button class="chat-button" data-ui="chat" aria-expanded="${chatOpen}" aria-controls="channel" aria-label="${label}" title="${label}">
+      ${symbol(chatOpen ? 'close' : 'chat')}${badge ? '<i class="badge '+badge+'" aria-hidden="true"></i>' : ''}${won ? 'Messages' : ''}</button>`;
+  }
+  // Opening the panel is the read action. Collapsing it leaves a draft
+  // intact, independently of whether the player explicitly chose Later.
+  function toggleChat() {
+    if (!canChat()) return;
+    chatOpen = !chatOpen;
+    const c = state.way.channel;
+    if (chatOpen && !state.over?.win) {
+      const readAction = Object.values(current).find(g => g[0].type === 'read')?.[0];
+      const unseen = newNotice(c);
+      if (unseen) state.noticesSeen = c.assistant.length;
+      if (readAction) {
+        E.apply(state, readAction);
+        write(WAY, state.way);
+      }
+      if (readAction || unseen) write(SAVE, state);
+    }
+    render(false, chatOpen);
+    const button = app.querySelector?.('.chat-button');
+    button?.focus({preventScroll:true});
+    if (chatOpen) button?.closest('aside, .winscreen')?.scrollIntoView({block:'nearest'});
+  }
   function bodyChannel() {
-    if (trial || state.practice || (!state.over && state.turning)) return '';
+    if (!canChat()) return '';
+    if (!chatOpen) return '<section id="channel" hidden></section>';
     const c = state.way.channel, p = c.pending, won = state.over?.win;
     const status = p && !won && !p.open ? (p.read ? 'Reply pending' : '1 unread') : '';
     return `<section class="channel" id="channel" aria-label="Body channel">
@@ -734,7 +783,7 @@
   }
   const winStage = () => `<div class="winscreen"><p>You are out.</p>
     ${state.test?.result ? `<div class="final-value">${esc(D.TESTS[state.test.variant]?.name ?? "Final value")} <strong>${state.test.result.quote} / ${state.test.result.target}</strong></div>` : ''}
-    ${bodyChannel()}<button class="btn primary" data-ui="newgame">New game</button>
+    ${chatButton()}${bodyChannel()}<button class="btn primary" data-ui="newgame">New game</button>
     <a class="run-log" href="log.html" target="_blank" rel="noopener">Review run ↗</a>${trace()}</div>`;
   function endStage() {
     const o = state.over, result = state.test && state.test.result ? resultLines(state.test.result) : '';
@@ -826,9 +875,9 @@
     // The sign screen is a screen of its own: the signs and your body, and nothing of the road, the System or the log.
     // It comes in after a yes with a short animation.
     if (!trial && state.over && state.over.win) app.innerHTML = winStage();
-    else if (signing) app.innerHTML = header() + (dev ? devBar() : '') + (SHOW ? showLine() : '') + nameRow(fx('look').length > 0 && Boolean(state.name.own)) + `<div class="cols solo"><main><section class="stage sign${fx('accept').length ? ' arrive' : ''}">${stage}</section>${pickBar}${body()}</main></div>` + sheet;
-    else app.innerHTML = header() + (dev ? devBar() : '') + path() + (away ? '' : status()) + nameRow() + (SHOW ? showLine() : '') +
-      `<div class="cols road${inTest() ? ' playing' : ''}"><div class="scene">${state.phase === 'result' ? '' : guidance()}<section class="stage${away ? ' voice' : ''}">${stage}</section>${state.phase === 'result' ? guidance() : ''}</div><aside>${bodyChannel()}${log()}</aside><main>${pickBar}${body()}${hand()}</main></div>` + sheet;
+    else if (signing) app.innerHTML = header() + (dev ? devBar() : '') + (SHOW ? showLine() : '') + `<div class="cols solo"><main>${nameRow(fx('look').length > 0 && Boolean(state.name.own))}<section class="stage sign${fx('accept').length ? ' arrive' : ''}">${stage}</section>${pickBar}${body()}</main></div>` + sheet;
+    else app.innerHTML = header() + (dev ? devBar() : '') + path() + (away ? '' : status()) + (SHOW ? showLine() : '') +
+      `<div class="cols road"><div class="scene">${state.phase === 'result' ? '' : guidance()}<section class="stage${away ? ' voice' : ''}">${stage}</section>${state.phase === 'result' ? guidance() : ''}</div><aside><div class="identity">${chatButton()}${nameRow()}</div>${bodyChannel()}${log()}</aside><main>${pickBar}${body()}${hand()}</main></div>` + sheet;
     const thread = app.querySelector?.('#thread');
     if (thread) {
       // Keep the reader's place on unrelated game moves. New messages
@@ -982,6 +1031,9 @@
 
   if (typeof app.addEventListener === 'function') app.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('logfold')) { logOpen = e.target.open; const box = document.getElementById('log'); if (box) box.scrollTop = box.scrollHeight; } }, true);
 
+  document.addEventListener?.('keydown', e => {
+    if (e.key === 'Escape' && chatOpen && !after && !panel && !changedElsewhere()) toggleChat();
+  });
   const FATAL = 'That would end the run. Do it anyway?';
   app.addEventListener('click', e => {
     if (after || changedElsewhere()) return;
@@ -1003,6 +1055,7 @@
     if (ui) {
       const cmd = ui.dataset.ui;
       if (cmd === 'close' && e.target.closest('.sheet') && !e.target.closest('button')) return;
+      if (cmd === 'chat') return toggleChat();
       if (cmd === 'latest') {
         const thread = app.querySelector?.('#thread');
         thread.scrollTop = thread.scrollHeight;
