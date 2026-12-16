@@ -1,8 +1,8 @@
 {
   "title": "Game Prototype · decision tree",
   "reading": "Open a box for details. December 12 entries record the decisions and prototypes of their time.",
-  "updated": "2026-12-14",
-  "note": "Two different big tests from six, then a four-turn Harvest. Finish with 25 or more to escape. Harvest targeting and Cortex +2 await integration.",
+  "updated": "2026-12-15",
+  "note": "Two different big tests from six, then a four-turn Harvest. Finish with 25 or more to escape. The Harvest targets the highest eligible value after actions and market changes.",
   "history": {
     "updated": "2026-12-12, after Andy's decisions of December 10 to 12",
     "reading": "How this reads: the tree is the player's decisions through a playthrough. Each box is a moment or a choice, with what it costs and gives, now and for good.",
@@ -37,7 +37,7 @@
       "id": "services",
       "parent": "road",
       "label": "Look again or route",
-      "line": "From step 2, Look again costs 1 Credit, replaces the place and can find nothing. Up to two looks per stop. The Assistant charges 1 Offload for a route to the next service. A working Transit Joint in view routes for free and can also choose the desk. No new route at step 6. A guaranteed heap comes first. Blocking replacement of a pending route awaits integration.",
+      "line": "From step 2, Look again costs 1 Credit, replaces the place and can find nothing. Up to two looks per stop. The Assistant charges 1 Offload for a route to the next service. A working Transit Joint in view routes for free and can also choose the desk. No new route at step 6. A guaranteed heap comes first. A booked route stays in place until arrival.",
       "status": "current",
       "source": "game/engine.js · makeStop, canRoute, canLook, applyStop, docs/handoffs/01-parts-and-road.md"
     },
@@ -45,7 +45,7 @@
       "id": "certification",
       "parent": "road",
       "label": "Certification",
-      "line": "The Certifier adds 2 value for this body. Ghost cannot be certified. Checks normally aim at working parts in view, certified first. The pending Harvest trial gives higher eligible value priority over certification.",
+      "line": "The Certifier adds 2 value for this body. Ghost cannot be certified. Checks normally aim at working parts in view, certified first. In the Harvest, certification only breaks ties for the highest eligible value.",
       "status": "current",
       "source": "game/data.js · CHANGES, game/engine.js · certify, certifiable, drawAim"
     },
@@ -69,7 +69,7 @@
       "id": "costs",
       "parent": "tests",
       "label": "Parts and prices",
-      "line": "Eye, Payroll and Furnace each give +3 for 1 Debt, 1 Credit or 1 Condition respectively. An armed, working Valve can refuse a bill or Credit payment for 1 wear per refusal. It cannot pay Condition. Payroll at zero Credit awaits the Valve fix. Gland inheritance lasts this body. Cortex currently offers five prices.",
+      "line": "Eye, Payroll and Furnace each give +3 for 1 Debt, 1 Credit or 1 Condition respectively. An armed, working Valve can refuse a bill or Credit payment for 1 wear per refusal. It cannot pay Condition. Valve can cover Payroll at zero Credit. Gland inheritance lasts this body. Cortex sets the roll to +2 before settlement.",
       "status": "current",
       "source": "game/data.js · PARTS, game/engine.js · pay, refuse, useCost, actActions"
     },
@@ -127,17 +127,17 @@
       "id": "target-trial",
       "parent": "escape",
       "label": "Harvest targeting",
-      "line": "Pending integration. Replace the ordinary certified-first draw with the highest eligible value after actions, market and responses. Skip Ghost, reserves and broken parts. A lower certified part cannot divert it. Keep Shunt, deliberate Ghost interception and protection. Hold settles once on the prior aim. Provisional ties prefer certification, then stable seeded selection.",
-      "status": "pending",
-      "source": "docs/handoffs/02-tests-and-harvest.md · approved trial"
+      "line": "The System targets the highest eligible value after actions, market and responses. Skip Ghost, reserves and broken parts. A lower certified part cannot divert it. Keep Shunt, deliberate Ghost interception and protection. Hold settles once on the prior aim. Certification breaks ties first, then a saved draw.",
+      "status": "current",
+      "source": "game/engine.js · refreshHarvestAim, resolveCheck"
     },
     {
       "id": "cortex-trial",
       "parent": "costs",
       "label": "Cortex sets +2",
-      "line": "Pending integration. One +2 action retains +1 value, +1 Offload and reuse strain. No second payout or rewritten receipt. Keep the standing Falling Market price effect and honor old pending repeats.",
-      "status": "pending",
-      "source": "docs/handoffs/01-parts-and-road.md, docs/handoffs/02-tests-and-harvest.md"
+      "line": "Pay 1 Offload for +1 value and set the roll to +2. Reuse costs strain. After settlement, a second action can set the future Falling Market price without changing the receipt or paying again. Old repeats keep their saved price.",
+      "status": "current",
+      "source": "game/engine.js · actActions, applyTest"
     },
     {
       "id": "comparisons",

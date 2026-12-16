@@ -20,7 +20,7 @@ Results stay in this browser at this address. The log reads the saved event line
 
 ## Rules in this checkout
 
-These are the default rules in the records branch, dated December 14, 2026. [Pending changes](#pending-integration) are listed separately. The [matched pt050 study](run-history.md) used an earlier schedule and ending.
+The [matched pt050 study](run-history.md) used an earlier schedule and ending.
 
 ### The road
 
@@ -36,32 +36,30 @@ Wake with 3 Credit, zero bills and one producer, defender and support. A part’
 
 - A free heap at waking and after each increase in places offers a choice of parts. Heaps are the only source of new parts. A carried part contributes no value or abilities. Carry up to two, swap between tests or fill a vacancy before acting on a later turn. A broken part still occupies a place.
 - From step 2, Look again costs 1 Credit and replaces the place. Up to two looks per stop are allowed. A 1 or 2 on the die finds nothing. The Certifier adds 2 value for this body. Ghost cannot be certified.
-- The Assistant routes to a service for 1 Offload. A working Transit Joint in view routes for free and can also choose the desk. A guaranteed heap precedes a promised service. No route starts at step 6. This branch still allows a pending choice to be overwritten at a heap.
+- The Assistant routes to a service for 1 Offload. A working Transit Joint in view routes for free and can also choose the desk. A guaranteed heap precedes a promised service. No route starts at step 6. The booking stays in place until arrival. You cannot book another destination while waiting.
 - The System gives one changing name from waking. It asks nothing and pays nothing. The first body is silent. On later bodies a turning follows the first stop. A third matching opening reply can earn a boon. If none has been offered by conversation four, the most spoken track gets the offer, with the latest breaking ties. Choose a sign you have met that has no boon. Only one part of that sign can be shown at a time. The dialogue canvas separately explores earned capacity.
 
 ### Turns and bills
 
 Use a part or Hold. The ordinary market rolls −2, −1, 0, 0, +1 or +2. It settles once per turn, normally on the first part used. On Hold it lands on the primary aim if available. Open Market rolls for each working part in view. Checks ordinarily aim at working parts in view, certified first, and take 1 Condition. The score after the **last check** decides the test. A miss ends the run.
 
-Eye, Payroll and Furnace each give +3 for 1 Debt, 1 Credit or 1 Condition respectively. Reusing a part costs 1 additional Condition each time in that test and must leave at least 1. An armed, working Valve can refuse a bill or Credit payment for 1 wear. Condition costs stand. Cortex currently offers five prices. Transit Joint and Vault each need to be working and in view. Glitch repeats a part’s own benefit for one activation cost, with no extra market or check phase. Transit Joint gets no extra route. Mask doubles printed worth alone.
+Eye, Payroll and Furnace each give +3 for 1 Debt, 1 Credit or 1 Condition respectively. Reusing a part costs 1 additional Condition each time in that test and must leave at least 1. An armed, working Valve can refuse a bill or Credit payment for 1 wear. Valve can cover Payroll at zero Credit. Condition costs stand. Cortex costs 1 Offload, adds 1 value and sets the roll to +2 before settlement. Transit Joint and Vault each need to be working and in view. Glitch repeats a part’s own benefit for one activation cost, with no extra market or check phase. Transit Joint gets no extra route. Mask doubles printed worth alone.
 
-A pass pays 3 Credit. At 2 or 3, Debt cuts each payout by 1, Load risks 1 Condition on a working part at each test entry and Offload hides each qualifying turn’s new roll and aim until commitment. **Any bill at 4 ends the run.** Repay a point for 3 Credit at the Lender, Dispensary or Assistant’s desk respectively.
+A pass pays 3 Credit. At 2 or 3, Debt cuts each payout by 1, Load risks 1 Condition on a working part at each test entry and Offload hides each qualifying turn’s new roll and aim until commitment. **Any bill at 4 ends the run immediately**, before the action grants its benefit. Repay a point for 3 Credit at the Lender, Dispensary or Assistant’s desk respectively.
 
 ### Harvest
 
-This branch uses the ordinary certified-first draw and market. An unblocked hit takes the entire part and its value. Governor, Metabolic Reserve and Insulation stop the check. Membrane intercepts it. Plate can prevent collection if its protection remains. A bound part drops to zero Condition instead of leaving. It scores while its working partner is also in view. Healing can restore the pair.
+The System targets the highest-value working part in view after your actions, market changes and responses. Count bonuses and temporary changes. Skip Ghost, carried parts and broken parts, even if a bond keeps their value. Certification breaks ties for highest value. A saved random draw settles any remaining tie. If nothing qualifies, nothing is collected.
+
+Hold puts the ordinary roll on the current target once. The target can change afterward. For example, Payroll Spool rising from 4 to 7 overtakes a certified part worth 6. Shunt can still redirect collection and a Ghost Membrane can intercept it. A stopped check does not seek a second target.
+
+An unblocked hit takes the entire part and its value. Governor, Metabolic Reserve and Insulation stop the check. Membrane intercepts it. Plate can prevent collection if its protection remains. A bound part drops to zero Condition instead of leaving. It scores while its working partner is also in view. Healing can restore the pair.
 
 Finish turn four with at least 25 to escape. No key, boon count, minimum body number or fifth place is required. Escape leaves no body. A miss or fatal bill leaves one. A voluntary stop leaves one only after finishing test 1. You can read each fall once at its step. The latest twelve remain. There is no reward menu. New tags preserve the final headline, risk and working words, including Ghost gaps, Glitch repeats and Occult joins. Mask replaces the headline and words with a persona while its sign is in view. Older tags retain their recorded text.
 
-Saved runs keep their first two big tests, dialogue, boons and bodies. A legacy final test already drawn at setup or in progress keeps its original rolls and rules for that test. A pass still wins. Old completed runs retain their outcomes.
+Saved runs keep their first two big tests, dialogue, boons and bodies. A Harvest turn drawn before the targeting change keeps its original aim for that turn. A saved Cortex repeat keeps its original price. A legacy final test already drawn at setup or in progress keeps its original rolls and rules for that test. A pass still wins. Old completed runs retain their outcomes.
 
-## Pending integration
-
-These changes belong to the [parts](handoffs/01-parts-and-road.md) and [resolution](handoffs/02-tests-and-harvest.md) sessions. Verify them together before treating them as current.
-
-- **Approved Harvest trial.** After actions, a single market settlement and responses, target the highest current eligible value. Include Mask’s doubled printed worth, certification, inheritance and test changes. Skip Ghost, carried and broken parts, including scoring broken partners. A lower certified part cannot divert collection. With no eligible part there is no automatic target. For equal highest values the provisional convention prefers certification, then a stable seeded choice. Hold settles on the aim before the market change. Reassess collection afterward. Preserve Shunt, deliberate Ghost Membrane interception and normal protection without retargeting after a stop. Other tests keep certification priority. Preserve already drawn turns.
-- **Cortex.** One action sets +2 and keeps +1 value, +1 Offload and reuse strain. Open Market sets only its own price. A later action cannot change a settled receipt or pay again. Falling Market can carry the new standing price forward. Honor the chosen face on legacy pending repeats.
-- **Other corrections to verify.** A route waits through heaps without another charge or replacement. Valve can cover Payroll even at zero Credit. A terminal bill stops further effects. Check the resulting name after actual losses, especially on a failed Harvest.
+## Open questions
 
 Changes to the opening deal, carried passives, a protected look for Transit Joint, shorter Offload concealment, abandonment and a wider role for fallen bodies remain open. No comparison here establishes a win rate.
 

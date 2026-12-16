@@ -24,7 +24,7 @@ Open [the game](http://127.0.0.1:8079/). Choose **What you know** for the rules 
 | [Playtest guide](docs/playtesting.md) | Test rules, interactions, practice and interpreting results. |
 | [Design tools](design/) | Decision tree and dialogue experiments. Run `npm run design` to explore them. |
 
-The [playtest guide](docs/playtesting.md#rules-in-this-checkout) distinguishes this checkout from the approved Harvest targeting and Cortex changes awaiting integration. Run `npm run design` to browse the [current rules](http://127.0.0.1:8072/decisions/#rules) alongside the December 12 record. The dialogue canvas is a separate experiment.
+The [playtest guide](docs/playtesting.md#rules-in-this-checkout) covers Harvest targeting, Cortex and how to read the local log. Run `npm run design` to browse the [current rules](http://127.0.0.1:8072/decisions/#rules) alongside the December 12 record. The dialogue canvas is a separate experiment.
 
 The starting point is the December 14, 2026 import of **pt050 · Six big tests**. Its original rules and content hashes identify the imported files only. [Development notes](docs/development.md) cover the code, provenance and testing boundaries.
 

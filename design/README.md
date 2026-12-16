@@ -7,7 +7,7 @@ Run `npm run design` from the repository root. Both views are separate from the 
 | [Decision tree](http://127.0.0.1:8072/decisions/) | Open a box to read a choice and its consequences. Filter by status at the top. |
 | [Dialogue branches](http://127.0.0.1:8072/narrative/) | Choose replies, connect tracks and compare when the body grows or earns a boon. |
 
-The [decision tree](decisions/tree.json) records design work through December 12, 2026. Its statuses reflect the builds cited at the time. Source paths in the entries refer to the local archive. For the current game, check [the rules](../game/data.js) and [engine](../game/engine.js).
+The [decision tree](decisions/tree.json) opens on the current rules. The December 12, 2026 entries preserve historical decisions and their original sources in the local archive. For the current game, check [the rules](../game/data.js) and [engine](../game/engine.js).
 
 To update the tree, edit the JSON. Each node needs a unique stable ID, a parent ID (null for the root), a label, a line of explanation, a status and a source. Sibling order follows file order. Update the date and reload to check for missing parents, duplicates and unknown statuses.
 

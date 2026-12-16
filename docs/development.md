@@ -29,7 +29,7 @@ Keep version 50 and the original storage keys. Plain and incomplete records use 
 
 Run `npm run test:design` for the [decision tree](../design/decisions/tree.json) and independent dialogue checks. The viewer shares [tree validation](../design/decisions/tree.js) with the tests. Earlier entries inherit the nearest ancestor’s `today` reference unless they specify one. Preserve historical IDs, sources, dates and quotations when adding current rules.
 
-The [playtest guide](playtesting.md#pending-integration) lists the approved targeting and Cortex changes. Recheck carried abilities, routes across growth heaps, a fatal bill, final tags, already drawn turns and old outcomes in the combined build before updating pending labels. Use separate browser storage and ports for each active checkout.
+See the [playtest guide](playtesting.md#harvest) for collection timing and the [parts and road review](parts-and-road-review.md) for deal comparisons. A saved Harvest turn without a tie draw keeps its original aim through that turn. New turns use the saved tie draw when the highest values are equal. Use separate browser storage and ports for each active checkout.
 
 ## Import record
 

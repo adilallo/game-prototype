@@ -392,3 +392,19 @@ test('help reveals reserve, repeat and bill details as encountered', () => {
   assert.ok(has(/Each turn you start/));
   assert.ok(!has(/The ask|Parts grow/));
 });
+
+test('Valve pays once for Insulation and the protected turn cannot use a second dose', () => {
+  const assert = require('node:assert/strict');
+  harvestPage(['valve','eye'], s => { s.doses = ['insulation','insulation']; });
+  click({key:'free:1'});
+  assert.ok(has(/Valve covers 1 Load/));
+  assert.equal(E.legalActions(state()).find(a => a.type === 'dose').cost, 'Valve pays 1 Condition');
+  click({key:'dose:0'});
+  assert.equal(state().bills.load, 0);
+  assert.equal(state().parts[0].cond, D.PARTS.valve.cond - 1);
+  assert.ok(has(/Already protected this turn/));
+  assert.ok(!E.legalActions(state()).some(a => a.type === 'dose'));
+  click({key:'hold'});
+  assert.equal(state().test.turn, 2);
+  assert.equal(E.legalActions(state()).find(a => a.type === 'dose').cost, '+1 Load');
+});
