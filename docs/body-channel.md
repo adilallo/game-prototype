@@ -9,10 +9,13 @@ Run `npm start` from this checkout. Open [the game](http://127.0.0.1:8079/) in a
 3. Finish a reply on a loss screen. You can leave a boon unassigned, earn another and choose either later. Check **Channel history** after waking. The assistant starts fresh. Earlier opened questions and replies remain.
 4. Pass test 2 or 4 and compare the open places with the next body's limit. On a future body, pass that test again for the extra place and a heap. Leave a message waiting through an opening. It keeps its place with no backlog.
 5. Check **Dev → Conversation trace** and the [big test log](http://127.0.0.1:8079/log.html). Opening Dev alone leaves the run unassisted. Practice has no channel.
+6. After escape, **Review run** opens the log. Expand **What happened** before starting a new game. Only the current save holds the full event list. The big test summaries persist across games.
+
+The assistant uses a blue pulse. The incoming signal and track icons are purple. Your replies sit on the right. Each filled dot represents the final reply of one exchange on that track. The first boon takes two, then each remaining track needs three, keeping any earlier progress. A connection changes the next opening and fills no dot. History marks the outcome on the final reply.
 
 ## For the writing session
 
-All new narrative text is provisional. Edit [lines.js](../game/lines.js). Keep the IDs and the variables in braces. Each menu saves the displayed text along with the ID when first shown. A saved prompt keeps the wording from delivery. New wording can appear in later menus. The playable uses [dialogue.js](../game/dialogue.js) for branches and [channel.js](../game/channel.js) for events, menus and history. The old TALK lines in [data.js](../game/data.js) remain for legacy saves.
+New messages use provisional track and branch labels until the writing session supplies copy. Edit [lines.js](../game/lines.js). Keep the IDs and the variables in braces. Each menu saves the displayed text along with the ID when first shown. A saved prompt keeps the wording from delivery. New wording can appear in later menus. The playable uses [dialogue.js](../game/dialogue.js) for branches and [channel.js](../game/channel.js) for events, menus and history. The old TALK lines in [data.js](../game/data.js) remain for legacy saves.
 
 | Numeric choice | Catalog prefix | Boon effect |
 | --- | --- | --- |
@@ -21,7 +24,7 @@ All new narrative text is provisional. Edit [lines.js](../game/lines.js). Keep t
 | 2 | glitch | twice |
 | 3 | occult | bind |
 
-Each track has a topic, an intermediate `via` line, a first landing `Start`, middles `A` and `B`, and endings `A1`, `A2`, `B1`, `B2`. The first boon goes straight from Start to an ending. A callback such as `mask.callback.B1` quotes the saved ending by default. A connection uses `reply.link` and supplies two topics. The next opening remembers both.
+Each track has a topic, an intermediate `via` line, a first landing `Start`, middles `A` and `B`, and endings `A1`, `A2`, `B1`, `B2`. The first boon goes straight from Start to an ending. A callback such as `mask.callback.B1` displays “Recall Mask · B1” and points to the original exchange. A connection uses `reply.link` and supplies two topics. The next opening remembers both.
 
 In Dev, each completed exchange has a one-based `run` number. Use `sent`, `opened`, `steps[].body` and `answered` for bodies and attempts. Within a step, `choices` preserves sibling order and `choice` is the exact selection, including `link` or `end2:3`. Use `selected.id` to find the line. The normalized `route` alone cannot distinguish alternate endings. Follow `reference.exchange` for a follow-up, `choices[].from` for a returning option, `choices[].callback` for the resolved exchange and `link.from` for a connection. An unopened message and its plan live in `pending`. The trace is for development and can reveal unread content.
 
@@ -33,22 +36,24 @@ The [route fixture](../tests/channel.test.js) uses layout 24. Exchange 1 is an e
 
 **Unrecognized communication** · Body 1 · Fell at test 1 (`source.fall`)
 
-**What do you remember about that fall?** (`prompt.fall.0`)
+**Choose a track.** (`prompt.fall.0`)
 
 | Step | Offered lines in order | Selected |
 | --- | --- | --- |
-| 1 | 0 · How it looked. / 1 · What went unseen. / 2 · What happened twice. / 3 · What held together. | 2 · `glitch.via` |
-| 2 | 3 · What held together. / 1 · What went unseen. / 0 · How it looked. | 0 · `mask.via` |
-| 3 | 0 · I wanted to look different. / 1 · I wanted to go unnoticed. | 1 · `ghost.Start` |
+| 1 | Mask / Ghost / Glitch / Occult | 2 · `glitch.via` |
+| 2 | Occult / Ghost / Mask | 0 · `mask.via` |
+| 3 | Mask · Start / Ghost · Start | 1 · `ghost.Start` |
 
 The saved route is `[2,0,1]`. Ghost alone starts, with counts `[0,1,0,0]`. No boon is awarded. For a callback, see exchange 5 in the six-body test. It follows up on exchange 1, recalls Mask B1 from exchange 3 and offers Occult A1, Occult A2 and Ghost Start.
 
 ## Persistence and integration decisions
 
 - Version 50 and its keys stay unchanged. The run and its carried `way` share the same channel state. The initial layout uses the opening seed as an unsigned integer. Branch and opportunity draws never advance the deal, market or check generator. Reloading or retrying preserves the layout. Counted falls advance the body number. Stopping after a completed test shows the loss screen before the next wake.
-- A legacy save retains the old ceiling for its current body. Future eligibility keeps that ceiling and any higher qualification evidenced by the current step or settled pass. For a completed counted body, it also keeps the old entitlement of the next body. Migration sends no retrospective messages. Earlier openings outside the saved run may be unknown.
-- Old transcripts and spoken counts remain on the save. A queued legacy Harvest report moves to history. A conversation or sign screen already under way can finish once. Old assigned, held and outstanding offers close their tracks. An offer waiting for its legacy yes stays there. Other outstanding offers become unassigned awards. No invented choices, middle, ending or points are added. A callback to an imported award uses a generic line.
+- A legacy save retains the old ceiling for its current body. Future eligibility keeps that ceiling and any higher qualification evidenced by the current step, settled pass or retained fallen body tags. Reaching step 3 proves test 2 passed. Falling at test 2 alone proves no such thing. For a completed counted body, it also keeps the old entitlement of the next body. Migration sends no retrospective messages. Only openings supported by those records count as used. If the immediately preceding fall is known, it can trigger a return.
+- Old transcripts and spoken counts remain on the save. A queued legacy Harvest report moves to history. A conversation or sign screen already under way can finish once. Finishing a waking sign leaves other awards available for later. Old assigned, held and outstanding offers close their tracks. An offer waiting for its legacy yes stays there. Other outstanding offers become unassigned awards. No invented choices, middle, ending or points are added. A callback to an imported award uses a generic line.
 - Boons earned in the channel are permanent. Assigning during setup, a test, its result or a loss reserves the sign until the next step or deal. Assigning between tests equips it for the upcoming test. The existing rules determine eligible signs, certification and which duplicate moves to reserve. A persona first displayed by an immediate channel assignment uses a separate draw. Channel actions skip the normal turn, settlement and result recording paths.
+- The full run save carries the draft through waking even if separate storage keys are missing. Clicking in a stale tab reloads the newer save and discards the stale click. A Dev boon preset cannot close a track during a pending exchange.
+- Escape ends the game without another payout or a message from the assistant. Prior receipts and transcripts stay in storage. The win screen omits the old permission line and payout.
 - The growth tip appears at the actual heap, after any fallen record. The result announces the opening first. Guidance stays outside history. The merged deal, later parts, route bookings, tests, Harvest condition, records and log keep their existing rules.
 
 Use Node 22 and run `env -u PLEB_RULES npm test` and `env -u PLEB_RULES npm run test:design`. The game tests use fixed outcomes and canvas choices. The design suite in this checkout retains the historical conversation comparison through the legacy turning code. Neither command needs the live canvas server.

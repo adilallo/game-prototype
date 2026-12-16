@@ -291,6 +291,9 @@
     for (const t of TRACK_IDS) {
       if (g.spoken && g.spoken[t] !== undefined) w.spoken[t] = Math.max(0, Math.floor(Number(g.spoken[t])) || 0);
       const x = g.boons ? g.boons[t] : undefined, fam = FAMILY_IDS.includes(x) ? x : FAMILY_IDS[Number(x)];
+      // A Dev preset cannot change the set of open tracks underneath a
+      // saved menu, or take a sign already reserved for the next test.
+      if (w.channel?.pending || w.channel?.assignments[fam]) continue;
       if (x === undefined || x === '' || !fam || w.boons[fam] || w.held[t]) continue;
       w.boons[fam] = t;
       w.held[t] = true;
@@ -365,15 +368,16 @@
     const back = s.turning.back;
     s.way.held[t] = true;
     s.way.ready[t] = false;
-    C.importAwards(s);
     s.turning = null;
+    C.importAwards(s);
     s.fx.push({kind: 'accept'});
     startSign(s, t);
-    s.sign.back = back;
+    s.sign.back = back ?? null;
   }
   // After the talk: the small test ahead, played as normal. back: the talk was brought on early by offerNow, and the
   // body goes on from where it stood, with no second talk.
   function goOn(s, back) {
+    C.importAwards(s);
     if (!back) return startTest(s);
     s.phase = back;
   }
@@ -394,11 +398,9 @@
     // If every sign you have met already carries a boon, the rest are shown.
     return R.signsOffered === 'met' && met.length ? met : free;
   }
-  // A boon accepted whose sign was never picked: the body was given up at the sign screen. The yes is final, so it is owed.
-  const owed = s => TRACK_IDS.find(t => s.way.held[t] && !Object.keys(s.way.boons).some(f => s.way.boons[f] === t));
-  // waking: an owed sign, picked on waking in the next body.
-  function startSign(s, t, waking) {
-    s.sign = {track: t, signs: signsOpen(s), picked: null, waking: Boolean(waking), back: null};
+  // Finish just the sign screen already in progress. Other awards remain optional.
+  function startSign(s, t) {
+    s.sign = {track: t, signs: signsOpen(s), picked: null, waking: false, back: null};
     s.phase = 'sign';
     say(s, 'A sign.', 'move');
   }
@@ -435,7 +437,7 @@
       return;
     }
     s.sign = null;
-    if (g.waking) return owed(s) ? startSign(s, owed(s), true) : enterStep(s);
+    if (g.waking) return enterStep(s);
     // The small test ahead is played as normal, for its normal pay.
     goOn(s, g.back);
   }
@@ -453,7 +455,7 @@
       step: 0, phase: 'stop', meet: null, stop: null, route: null, test: null, name: null, maskName: null, labels: [],
       turning: null, sign: null, fx: [],
       evidence: {}, bodies: clone(o.bodies || []), kept: clone(o.kept || {}), way: newWay(o.way), metRun: [], seen: [], log: [], over: null};
-    C.wake(s, o.layout ?? seed, Boolean(o.legacyWay && !s.way.channel));
+    C.wake(s, o.layout ?? seed, {legacy:o.legacyWay && !s.way.channel});
     activateAwards(s);
     // A record written while certified was for good may still hold it. With the switch off it is dropped here.
     if (!R.certifiedKept) for (const id of Object.keys(s.kept)) s.kept[id].changes = s.kept[id].changes.filter(c => c !== 'certified');
@@ -1217,12 +1219,12 @@
     line(pass ? `Passed: ${q} against ${t.target}.` : `Missed: ${q} against ${t.target}.`, pass ? 'good' : 'bad');
     // The earlier Vault variant can earn growth just by being present.
     if (pass) for (const p of s.parts) if (isShown(p) && working(p) && def(p).passive && def(p).passive.type === 'carry') learn(s, p);
-    if (pass) {
+    if (pass && !last) {
       let amount = R.payout;
       if (s.bills.debt >= R.billActsAt) { amount = Math.max(0, amount - R.debtCut); line(`Debt is at ${s.bills.debt}. The Lender takes ${R.debtCut} of your payout.`, 'bill'); }
       s.credit += amount;
       line(`Payout: ${amount} Credit.`, 'good');
-    } else if (!R.missEnds) {
+    } else if (!pass && !R.missEnds) {
       res.lines.push({text: `+${R.failDebt} Debt.`, kind: 'bad', die: null});
       addBill(s, 'debt', R.failDebt, 'a missed test');
     }
@@ -1463,6 +1465,10 @@
       return s;
     }
     if (s.over) return s;
+    // Stale legacy buttons must never skip the next screen or pick twice.
+    if (['turning','sign'].includes(s.phase) || /^(t-|sign-)/.test(a.type)) {
+      if (!roadActions(s).some(x => x.type === a.type && x.i === a.i)) return s;
+    }
     s.fx = [];
     if (a.type === 'bind') applyBind(s, a);
     else if (a.type === 'show' || a.type === 'swap') applyArrange(s, a);

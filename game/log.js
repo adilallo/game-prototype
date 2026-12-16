@@ -8,7 +8,7 @@
   const fields = ['Run','Depth','Test','Outcome','Start','Final','Target','Margin','Boons held','Parts taken','Check loss','Doses','Offload','Working parts at entry','Working parts with boons'];
   const cells = r => [r.run ?? 'Body ' + r.deal, r.depth, D.TESTS[r.id].name, names[r.outcome], r.start,
     r.score, r.target, r.score === null ? null : r.score - r.target, r.boons, r.taken, r.hits, r.doses, r.offload, parts(r), parts({parts:r.active})];
-  const escape = x => String(x ?? '—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  const escape = x => String(x ?? '—').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
   const table = (headers, body) => '<table><thead><tr>' + headers.map(h => '<th>' + h + '</th>').join('') +
     '</tr></thead><tbody>' + body + '</tbody></table>';
   const params = new URLSearchParams(location.search);
@@ -53,6 +53,12 @@
     try {
       const s = JSON.parse(value === undefined ? localStorage.getItem(L.SAVE) : value);
       $('live').textContent = '';
+      // Only the current save retains the event lines behind the summary.
+      const finished = s?.version === 50 && s.over && Array.isArray(s.log);
+      $('finished').hidden = !finished;
+      $('run-title').textContent = finished ? 'Run ' + s.run + ' · What happened' : '';
+      $('run-events').innerHTML = finished ? s.log.map(l =>
+        '<li class="' + escape(l.kind) + '">' + escape(l.text) + '</li>').join('') : '';
       if (s?.version === 50) {
         const key = [s.run, s.seed, s.step].join('-');
         if (key !== previous) { observed = null; previous = key; }

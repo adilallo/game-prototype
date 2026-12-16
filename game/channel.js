@@ -23,8 +23,11 @@
   function importAwards(s){
     const w=s.way, c=w.channel;
     if(!c)return;
+    if(s.sign?.track)w.held[s.sign.track]=true;
+    if(s.turning?.stage==='yes' && s.over)w.ready[s.turning.way]=true;
     for(const [i,t] of tracks.entries()){
-      if(w.ready[t] && !(s.turning && !s.over && s.turning.way===t)){
+      // A legacy reply may still select an already offered track.
+      if(w.ready[t] && !(s.turning && !s.over)){
         w.held[t]=true;
         w.ready[t]=false;
       }
@@ -33,10 +36,20 @@
     }
   }
   const oldLimit=run=>run>=5?5:run>=3?4:3;
-  function wake(s,layout,legacy=false){
+  function wake(s,layout,{legacy=false,resuming=false}={}){
     const w=s.way;
     const c=w.channel??={layout:layout>>>0,unlocked:legacy?oldLimit(s.run):3,
       largestUsed:3,talk:D.dialogue(),recalled:[],tips:{},pending:null,assignments:{},transcript:[]};
+    // A retained tag at step 3 or 5 proves the preceding big test passed.
+    // The step where a body fell never counts as a pass by itself.
+    if(legacy)for(const b of s.bodies||[]){
+      if(!Number.isInteger(b?.run) || b.run<1 || b.run>=s.run ||
+         !Number.isInteger(b.step) || b.step<0 || b.step>5)continue;
+      const limit=qualification(b.step);
+      c.unlocked=Math.max(c.unlocked,limit);
+      c.largestUsed=Math.max(c.largestUsed,Math.min(limit,oldLimit(b.run)));
+      if(b.run===s.run-1)c.fall={body:'Body '+b.run,test:b.step+1};
+    }
     const retry=c.body===s.run;
     if(!retry){
       c.previousFall=c.fall??null;
@@ -47,7 +60,9 @@
     }
     c.body=s.run;
     c.attempt=retry?c.attempt+1:1;
-    c.eligible=c.unlocked;
+    // A resumed body keeps its old limit and road bookings. New deals
+    // may use the additional qualifications proved by those old tags.
+    c.eligible=resuming ? oldLimit(s.run) : c.unlocked;
     c.assistant=[];
     c.notice=c.tip=c.receipt=null;
     if(c.pending)c.pending.fresh=false;
@@ -61,19 +76,17 @@
       guidance(c,'intro');
     }
   }
+  const qualification=passed=>passed>=4?5:passed>=2?4:3;
   function migrate(s){
     if(s.way.channel)return;
-    wake(s,s.seed,true);
+    wake(s,s.seed,{legacy:true,resuming:true});
     const c=s.way.channel;
     // Reaching a later step or a settled pass is evidence. A drawn test isn't.
     const passed=s.step+Number(Boolean(s.test?.result?.pass));
-    const qualified=passed>=4?5:passed>=2?4:3;
-    c.largestUsed=Math.min(qualified,c.eligible);
-    c.unlocked=Math.max(c.eligible,qualified,oldLimit(s.run+Number(Boolean(s.over && !s.over.nobody))));
-    if(s.over){
-      if(s.over.kind==='fall' && !s.over.nobody)c.fall={body:body(c),test:s.step+1};
-      if(s.over.win)notice(c,'escape');
-    }
+    const qualified=qualification(passed);
+    c.largestUsed=Math.max(c.largestUsed,Math.min(qualified,c.eligible));
+    c.unlocked=Math.max(c.unlocked,qualified,oldLimit(s.run+Number(Boolean(s.over && !s.over.nobody))));
+    if(s.over?.kind==='fall' && !s.over.nobody)c.fall={body:body(c),test:s.step+1};
   }
   function draw(c,offset){
     let n=(c.layout+Math.imul(c.body,0x9e3779b9)+offset)>>>0;
@@ -127,7 +140,7 @@
       notice(c,c.unlocked===3?'fall.initial':'fall',{limit:c.unlocked});
       return contact(c,test,'fall');
     }
-    if(kind==='win')return notice(c,'escape');
+    if(kind==='win')return;
     if(kind==='retry')return notice(c,'retry');
     if(test===2 || test===4){
       const places=test===2?4:5;
@@ -160,7 +173,7 @@
       if(D.options(plan,route).length){
         const memory=c.talk.history.find(h=>h.offer===id);
         if(memory)return {id,from,callback:memory.run,memory:memory.node,
-          line:line(tracks[id]+'.callback.'+memory.node,{memory:memory.steps.at(-1).selected.text})};
+          line:line(tracks[id]+'.callback.'+memory.node)};
         if(c.talk.held.includes(id))return {id,from,line:line('reply.legacy',{topic:topic(id)})};
         return {id,from,line:line(tracks[id]+'.via')};
       }

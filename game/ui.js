@@ -36,7 +36,32 @@
 
   // ---------- saving
   const read = (key, empty) => { if (trial) return empty; try { return JSON.parse(localStorage.getItem(key)) || empty; } catch (e) { return empty; } };
-  const write = (key, value) => { if (trial) return; try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage full or blocked: play goes on without it */ } };
+  // The run snapshot includes its draft. Do not let a stale tab overwrite
+  // a newer menu or undo a completed exchange with a click on an old button.
+  function storedRun() {
+    if (!trial) try { return localStorage.getItem(SAVE); } catch { /* unavailable */ }
+  }
+  let lastSave = storedRun();
+  function write(key, value) {
+    if (trial) return;
+    try {
+      const raw = JSON.stringify(value);
+      localStorage.setItem(key, raw);
+      if (key === SAVE) lastSave = raw;
+    } catch { /* storage full or blocked: play goes on in memory */ }
+  }
+  function changedElsewhere() {
+    const raw = storedRun();
+    if (!raw || raw === lastSave) return false;
+    const newer = read(SAVE, null);
+    if (newer?.version !== 50) return false;
+    lastSave = raw;
+    state = E.resume(newer);
+    picking = picked = null;
+    panel = false;
+    render();
+    return true;
+  }
   const readKnown = () => Object.assign({runs: 0, met: 0, fresh: 0, seen: {}}, read(KNOWN, {}));
   // What a "seen" key from the engine says in "What you know". Anything without an entry is not listed.
   function entryOf(key) {
@@ -61,7 +86,7 @@
     const k = readKnown();
     for (const key of state.seen) if (!k.seen[key]) { k.seen[key] = true; if (entryOf(key)) k.fresh += 1; }
     k.met = Math.max(k.met, state.met);
-    if (state.over && !state.counted) { if (!state.over.nobody) k.runs += 1; state.counted = true; }
+    if (state.over && !state.counted) { if (!state.over.nobody) k.runs = Math.max(k.runs, state.run); state.counted = true; }
     write(KNOWN, k);
     write(BODIES, state.bodies);
     write(KEPT, state.kept);
@@ -69,21 +94,18 @@
     write(SAVE, state);
     if (state.test?.variant && (state.test.result || state.over)) L.record(state);
   }
-  function start(seed, given) {
-    const k = readKnown(), way = read(WAY, null);
-    state = E.newRun(seed === undefined ? Math.floor(Math.random() * 1e9) : seed,
-      {bodies: read(BODIES, []), kept: read(KEPT, {}), way: given ? E.wayWith(way, given) : way, legacyWay: Boolean(way), runs: k.runs, met: k.met, all: ALL});
-    if (seed !== undefined || given || ALL) state.devFrom = 0;
-    picking = null;
-    sync();
-    render();
-  }
-  // The Dev shortcut can open a legacy offer when no exchange is waiting.
-  function jump(i) {
-    const k = readKnown();
-    state = E.newRun(Math.floor(Math.random() * 1e9), {bodies: read(BODIES, []), kept: read(KEPT, {}), way: read(WAY, null), legacyWay: true, runs: k.runs, met: k.met, all: ALL});
-    state.devFrom = 0;
-    E.offerNow(state, i);
+  function start(seed, given, previous, offer) {
+    // During a wake the active run is authoritative, including when an old
+    // save has no separate way, bodies or known key, or storage is full.
+    const k = readKnown(), way = previous?.way ?? read(WAY, null);
+    const runs = previous ? previous.run - Number(Boolean(previous.over?.nobody)) : k.runs;
+    state = E.newRun(seed === undefined ? Math.floor(Math.random() * 1e9) : seed, {
+      bodies: previous?.bodies ?? read(BODIES, []), kept: previous?.kept ?? read(KEPT, {}),
+      way: given ? E.wayWith(way, given) : way, legacyWay: Boolean(way), runs,
+      met: previous?.met ?? k.met, all: ALL
+    });
+    if (seed !== undefined || given || ALL || offer !== undefined) state.devFrom = 0;
+    if (offer !== undefined) E.offerNow(state, offer);
     picking = null;
     sync();
     render();
@@ -105,7 +127,7 @@
   function dispatch(a) {
     if (after) return;
     if (a.at === 'channel') {
-      if (a.type === 'assign' && !confirm('Assign this boon to this sign permanently?')) return;
+      if (a.type === 'assign' && (!confirm('Assign this boon to this sign permanently?') || changedElsewhere())) return;
       E.apply(state, a);
       write(WAY, state.way);
       write(SAVE, state);
@@ -553,18 +575,75 @@
     const tip = state.way.channel.tip;
     return trial || !tip ? '' : `<div class="guidance"><button class="btn small" data-ui="dismiss" aria-label="Dismiss guidance">×</button><b>First time</b> ${esc(tip.text)}</div>`;
   }
+  // Separate symbols for the two senders and four tracks. Family signs
+  // stay on the cards and assignment controls.
+  const symbols = {
+    system:'M2 12h5l2-7 5 14 2-7h6',
+    signal:'M2 15h4l2-9 3 13 2-9 2 4h2l2-9 1 10h2',
+    mask:'M3 5q9 4 18 0v7q-1 7-6 5l-3-3-3 3q-5 2-6-5ZM7 10l2 1m6 0 2-1',
+    ghost:'M5 20V10a7 7 0 0 1 14 0v10l-4-3-3 3-3-3ZM9 10v2m6-2v2',
+    glitch:'M4 8h13l-3-3m3 3-3 3M20 16H7l3-3m-3 3 3 3',
+    occult:'M2 12q10-16 20 0-10 16-20 0Zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+    link:'M10 7l2-2a5 5 0 1 1 7 7l-2 2M7 10l-2 2a5 5 0 1 0 7 7l2-2m-5-2 6-6'
+  };
+  const symbol = key => `<svg class="channel-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${symbols[key]}"/></svg>`;
+  function progress(c) {
+    if (!c.talk.history.length && !c.talk.held.length) return '';
+    const goal = c.talk.held.length ? 3 : 2;
+    const tracks = E.TRACK_IDS.map((t,i) => {
+      const earned = c.talk.held.includes(i);
+      const label = wording(t+'.topic');
+      const marks = earned ? '✓ Boon' : Array.from({length:goal},(_,j) =>
+        `<i class="${j < c.talk.counts[i] ? 'filled' : ''}"></i>`).join('');
+      const description = earned ? 'Boon earned' : c.talk.counts[i] + ' of ' + goal + ' exchanges';
+      return `<div class="track${earned ? ' earned' : ''}" title="${description}">
+        ${symbol(t)}${label}<span role="img" aria-label="${description}">${marks}</span></div>`;
+    }).join('');
+    return `<div class="tracks" role="group" aria-label="Boon progress">${tracks}</div>`;
+  }
+  function exchange(p) {
+    let html = `<div class="incoming"><b>${symbol('signal')}${wording('sender')}</b>
+      <small>${esc(p.sent)} · ${esc(p.source.text)}</small>`;
+    if (!p.open) return html + buttons(a => ['read','later'].includes(a.type)) + '</div>';
+    const final = p.plan.length === p.replies.length + 1;
+    const prefix = p.steps.map(step => esc(step.selected.text)).join(' → ');
+    html += `<p>${p.intro ? '<strong>' + esc(p.intro) + '</strong> · ' : ''}${esc(p.prompt.text)}</p>`;
+    if (prefix) html += `<p class="sent">You · ${prefix}</p>`;
+    html += `<small>Reply ${p.replies.length+1} of ${p.plan.length} · ${final ? 'Final choice' : 'Continue'}</small>`;
+    for (const m of p.menu) {
+      const a = Object.values(current).find(g => g[0].type === 'reply' && g[0].id === m.id)?.[0];
+      if (!a) continue; // During the check animation the road is locked.
+      const t = m.id === 'link' ? 'link' : E.TRACK_IDS[Number(String(m.id).split(':').pop())];
+      const hint = t === 'link' ? 'Next opening' : !final ? '→' :
+        /\.[AB][12]$/.test(m.line.id) ? 'Earn boon' : 'Advance';
+      html += `<button class="btn" data-key="${esc(a.key)}">${symbol(t)}${esc(a.label)}<span>${hint}</span></button>`;
+    }
+    html += `<small>Only the final reply advances a track.${p.menu.some(m=>m.link) ? ' A connection changes the next opening instead.' : ''}</small>`;
+    return html + buttons(a => a.type === 'later') + '</div>';
+  }
   function channelHistory(c) {
     const rows = [];
-    function row(who, when, text, css = '') {
-      rows.push(`<li class="${css}"><b>${who}</b> · ${esc(when)}<p>${esc(text)}</p></li>`);
+    // One opened question followed by its replies. Assistant notices can
+    // fall anywhere in between, even in a different body.
+    const outcomes = new Map();
+    let index = 0;
+    for (const h of c.talk.history) {
+      index += 1 + h.steps.length;
+      const track = E.TRACK_IDS[h.next];
+      outcomes.set(index - 1, h.link ? symbol('link') + 'Connected · next opening' :
+        symbol(track) + wording(track+'.topic') + (h.offer === null ? ' advanced' : ' · Boon earned'));
+    }
+    function row(who, when, text, css = '', outcome = '') {
+      const mark = css === 'routine' ? symbol('system') : who === 'You' ? '' : symbol('signal');
+      rows.push(`<li class="${who === 'You' ? 'outgoing' : css}"><b>${mark}${who}</b> · ${esc(when)}<p>${esc(text)}</p>${outcome ? '<strong>'+outcome+'</strong>' : ''}</li>`);
     }
     for (const m of state.way.inbox) row(m.you ? 'You' : wording('sender'), 'Run ' + m.run, m.text);
     for (let i = 0; i <= c.transcript.length; i++) {
-      for (const m of c.assistant) if (m.position === i) row('System assistant', 'This attempt', m.text, 'routine');
+      for (const m of c.assistant) if (m.id !== 'escape' && m.position === i) row('System assistant', 'This attempt', m.text, 'routine');
       const m = c.transcript[i];
       if (!m) break;
       const when = m.sent && m.sent !== m.body ? m.sent + ' · opened in ' + m.body : m.body;
-      row(m.you ? 'You' : wording('sender'), when, (m.intro ? m.intro + ' · ' : '') + m.line.text);
+      row(m.you ? 'You' : wording('sender'), when, (m.intro ? m.intro + ' · ' : '') + m.line.text, '', outcomes.get(i));
     }
     return `<details class="history"><summary>Channel history</summary><ol>${rows.join('')}</ol></details>`;
   }
@@ -573,7 +652,7 @@
     for (const [track, t] of E.TRACK_IDS.entries()) {
       const choices = Object.values(current).map(g => g[0]).filter(a => a.type === 'assign' && a.track === track);
       if (!choices.length) continue;
-      html += `<details class="award"><summary>Assign boon · ${esc(D.BOONS[t].text)}</summary>
+      html += `<details class="award"><summary>${symbol(t)}Assign ${wording(t+'.topic')} · ${esc(D.BOONS[t].text)}</summary>
         <p>Choose a permanent sign for future tests. Only one matching part can be in view.</p>
         ${choices.map(a => {
           const f = E.FAMILY_IDS[a.i], parts = state.parts.filter(p => E.def(p).family === f).map(p => E.def(p).name);
@@ -587,20 +666,15 @@
     if (trial || state.practice || (!state.over && state.turning)) return '';
     const c = state.way.channel, p = c.pending, won = state.over?.win;
     const help = state.over ? 'fall' : state.step === 5 || c.notice?.id === 'advice.harvest' ? 'harvest' : state.test && !state.test.result ? 'test' : 'places';
-    const interrupt = p && !won && (p.fresh || p.open);
+    const interrupt = p && !won && (p.open || (p.fresh && (state.over || state.phase === 'result')));
     let html = '<h3>Body channel</h3>';
-    if (c.notice) html += `<div class="routine"><b>System assistant</b><p>${esc(c.notice.text)}</p></div>`;
+    if (c.notice && !won) html += `<div class="routine"><b>${symbol('system')}System assistant</b><p>${esc(c.notice.text)}</p></div>`;
     if (c.receipt && !won) html += `<p class="sent">You · ${esc(c.receipt.text)}</p>`;
     if (p && !won) {
       if (p.warning && p.fresh) html += `<p class="interruption">${wording('interrupted')}</p>`;
-      html += `<div class="incoming"><b>${wording('sender')}</b><small>${esc(p.sent)} · ${esc(p.source.text)}</small>`;
-      if (p.open) {
-        html += `<p>${p.intro ? '<strong>' + esc(p.intro) + '</strong> · ' : ''}${esc(p.prompt.text)}</p>`;
-        for (const step of p.steps) html += `<p class="sent">You · ${esc(step.selected.text)}</p>`;
-        html += `<small>Reply ${p.replies.length+1} of ${p.plan.length}</small>`;
-      }
-      html += buttons(a => a.at === 'channel' && a.type !== 'assign') + '</div>';
+      html += exchange(p);
     }
+    html += progress(c);
     if (won && p) html += `<p>You escaped with an ${p.read ? 'unfinished' : 'unread'} message from ${esc(p.sent)}.</p>`;
     if (!won) {
       html += awards(c);
@@ -643,8 +717,9 @@
       `<div class="flow">${broke ? `<button class="btn" disabled>Look again <span class="cost">${R.lookPrice} Credit</span></button>` : ''}${buttons(a => a.at === 'flow')}</div>`;
   }
   const winStage = () => `<div class="winscreen"><p>You are out.</p>
-    ${state.test?.result ? resultLines(state.test.result) : ''}
-    ${bodyChannel()}<button class="btn primary" data-ui="newgame">New game</button></div>`;
+    ${state.test?.result ? `<div class="final-value">${esc(D.TESTS[state.test.variant]?.name ?? "Final value")} <strong>${state.test.result.quote} / ${state.test.result.target}</strong></div>` : ''}
+    ${bodyChannel()}<button class="btn primary" data-ui="newgame">New game</button>
+    <a class="run-log" href="log.html" target="_blank" rel="noopener">Review run ↗</a>${trace()}</div>`;
   function endStage() {
     const o = state.over, result = state.test && state.test.result ? resultLines(state.test.result) : '';
     if (trial) return `<h2>${esc(o.why)}</h2>${result}${retry()}`;
@@ -674,7 +749,7 @@
       <ul><li>Each of the ${E.STEPS} steps has a stop and a test. Every second test has a special rule.</li>
       <li>Use a part or Hold. The market settles once per turn. Usually the first part you use gets the roll. Hold puts the roll on the first target, if any.</li>
       <li>An ordinary check costs 1 Condition. At 0 the part breaks. Working parts in view count toward your target.</li>
-      <li>Meet the target after the last check to earn ${R.payout} Credit before deductions. ${R.missEnds ? 'Miss and the run ends.' : `A miss costs ${R.failDebt} Debt.`}</li>
+      <li>Meet the target after the last check. The first five passes pay ${R.payout} Credit before deductions. ${R.missEnds ? 'Miss and the run ends.' : `A miss costs ${R.failDebt} Debt.`}</li>
       <li>Each bill takes effect at ${R.billActsAt}. Any bill at ${R.billMax} ends the run.</li>
       <li>Tests last ${R.turns} turns until the four-turn Harvest. Finish it with ${E.targetOf(E.STEPS - 1)} or more to escape.</li>
       <li>A loss leaves a body. Escape leaves none. Stopping by choice leaves one only after the first test.</li></ul>`;
@@ -870,20 +945,20 @@
 
   const FATAL = 'That would end the run. Do it anyway?';
   app.addEventListener('click', e => {
-    if (after) return;
+    if (after || changedElsewhere()) return;
     const ui = e.target.closest('[data-ui]'), key = e.target.closest('[data-key]'), pk = e.target.closest('[data-pick]');
     if (key && current[key.dataset.key]) {
       const g = current[key.dataset.key];
       if (g[0].pick && key.dataset.n === undefined) { picking = picking === key.dataset.key ? null : key.dataset.key; picked = null; return render(); }
       const a = g[Number(key.dataset.n || 0)];
       if (a.at === 'channel' && e.detail > 1) return;
-      if (a.fatal && !confirm(FATAL)) return;
+      if (a.fatal && (!confirm(FATAL) || changedElsewhere())) return;
       return dispatch(a);
     }
     if (pk && picking && current[picking]) {
       const a = pickFrom().find(x => String(pickOf(x)) === pk.dataset.pick);
       if (a && a.heal && a.heal.length > 1 && picked === null) { picked = a.heal[0]; return render(); }
-      if (a && a.fatal && !confirm(FATAL)) return;
+      if (a && a.fatal && (!confirm(FATAL) || changedElsewhere())) return;
       if (a) return dispatch(a);
     }
     if (ui) {
@@ -892,16 +967,16 @@
       if (cmd === 'jump') {
         if (!state.over) { state = E.giveUp(state); sync(); }
         if (state.way.channel.pending) return render();
-        return jump(Number(ui.dataset.i));
+        return start(undefined, null, state, Number(ui.dataset.i));
       }
       if (cmd === 'new') {
         if (!state.over) {
-          if (!confirm(state.step || state.test?.result ? 'Stop this run and leave a body here?' : 'Stop this run here and start another?')) return;
+          if (!confirm(state.step || state.test?.result ? 'Stop this run and leave a body here?' : 'Stop this run here and start another?') || changedElsewhere()) return;
           state = E.giveUp(state);
           sync();
           if (!state.over.nobody) return render();
         }
-        return start();
+        return start(undefined, null, state);
       }
       // Dev shortcuts. They change the saved run directly and are for testing only.
       if (['dev-bill','dev-credit'].includes(cmd) && !state.over && state.devFrom === undefined)
@@ -923,7 +998,7 @@
       if (cmd === 'close') panel = false;
       if (cmd === 'cancel') { picking = null; picked = null; }
       if (cmd === 'dev') { dev = !dev; try { localStorage.setItem(DEVKEY, dev ? 'on' : 'off'); } catch (e) { /* blocked storage: the setting lasts until reload */ } }
-      if (cmd === 'forget' && confirm('Forget everything you know, every body you left and the big test log?')) {
+      if (cmd === 'forget' && confirm('Forget everything you know, every body you left and the big test log?') && !changedElsewhere()) {
         for (const name of [SAVE, KNOWN, BODIES, KEPT, WAY, L.KEY]) localStorage.removeItem(name);
         panel = false;
         return start();
@@ -943,6 +1018,7 @@
     render();
   } else if (seeded || GIVEN) start(seeded ? Number(asked) : undefined, GIVEN);
   else if (saved && saved.version === 50) {
+    saved.way ??= read(WAY, null);
     const legacy = !saved.way?.channel;
     state = E.resume(saved);
     if (legacy) {

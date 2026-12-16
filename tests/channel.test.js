@@ -348,3 +348,87 @@ test('follow-up cites an unscored mention on an open track and cannot reuse it',
   A.equal(channel(s).talk.counts[2],0);
   A.equal(channel(used).pending,null);
 });
+
+test('a legacy receipt or tag proves only the big tests already passed and preserves current bookings',()=>{
+  const old=E.newRun(7,{runs:3});
+  old.bodies=[{run:3,step:4,read:true,name:'Saved name'}];
+  old.route='clinic';
+  old.step=1;
+  delete old.way.channel;
+  const s=reload(old);
+  A.equal(E.ceiling(s),4);
+  A.equal(channel(s).unlocked,5);
+  A.equal(channel(s).largestUsed,4);
+  A.deepEqual(channel(s).previousFall,{body:'Body 3',test:5});
+  A.deepEqual(s.bodies,old.bodies);
+  A.equal(s.route,'clinic');
+  A.equal(E.ceiling(wake(E.giveUp(s))),5);
+  old.bodies[0].step=3;
+  A.equal(channel(reload(old)).unlocked,4);
+});
+
+test('finish an offered legacy reply exactly once even with a second unassigned offer',()=>{
+  const old=E.newRun(7,{runs:1});
+  delete old.way.channel;
+  old.phase='turning';
+  old.stop=null;
+  old.turning={stage:'reply',part:0,lines:[]};
+  old.way.ready={mask:true,ghost:true};
+  const s=reload(old);
+  const reply=go(s,'t-reply',x=>x.i===0);
+  A.equal(s.turning.stage,'yes');
+  const before=E.clone(s);
+  E.apply(s,reply);
+  A.deepEqual(s,before);
+  const yes=go(s,'t-yes');
+  E.apply(s,yes);
+  A.equal(s.phase,'sign');
+  const pick=go(s,'sign-pick');
+  const after=E.clone(s);
+  E.apply(s,pick);
+  A.deepEqual(s,after);
+  go(s,'sign-go');
+  A.equal(s.phase,'setup');
+  A.deepEqual(channel(s).talk.held,[0,1]);
+  A.deepEqual(Object.values(s.way.boons),['mask']);
+  A.ok(E.legalActions(s).some(a=>a.type==='assign' && a.track===1));
+});
+
+test('a saved waking sign does not force assignment of other outstanding awards',()=>{
+  const old=E.newRun(7,{runs:3});
+  delete old.way.channel;
+  old.phase='sign';
+  old.sign={waking:true,track:'ghost',signs:['Yield'],picked:null};
+  old.way.held={ghost:true,glitch:true};
+  const s=reload(old);
+  go(s,'sign-pick');
+  go(s,'sign-go');
+  A.equal(s.phase,'stop');
+  A.equal(s.way.boons.Yield,'ghost');
+  A.ok(E.legalActions(s).some(a=>a.type==='assign' && a.track===2));
+});
+
+test('a delayed draft survives presets, even with alternate endings already on screen',()=>{
+  const s=play(['fall','open',0,'wake','fall','open',0,'later']);
+  const draft=E.clone(channel(s).pending);
+  const next=E.newRun(7,{runs:s.run,way:E.wayWith(s.way,{boons:{mask:'Yield'}})});
+  A.deepEqual(channel(next).pending.menu,draft.menu);
+  A.deepEqual(next.way.boons,{});
+  const c=channel(play(['open','end2:0'],next));
+  A.equal(c.talk.history.at(-1).node,'A2');
+  A.deepEqual(c.talk.held,[0]);
+  A.equal(c.transcript.filter(m=>!m.you).length,2);
+});
+
+test('the final pass pays nothing, emits no permission message and leaves earlier payouts intact',()=>{
+  const s=play(['pass','pass','pass','pass','pass']);
+  const before=s.credit;
+  A.equal(before,D.RULES.startCredit+5*D.RULES.payout);
+  s.bills.debt=2;
+  finish(s,true);
+  A.ok(s.over.win);
+  A.equal(s.credit,before);
+  A.equal(s.test.result.lines.length,1);
+  A.equal(channel(s).notice,null);
+  A.equal(s.log.filter(l=>l.text.startsWith('Payout:')).length,5);
+});

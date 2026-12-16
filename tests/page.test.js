@@ -52,12 +52,12 @@ function look(showOn) {
   if (/undefined|NaN|\[object/.test(text)) throw Error(`the page prints a blank value: ${text.match(/.{0,60}(undefined|NaN|\[object).{0,40}/)[0]}`);
   // A win keeps its receipt and read-only channel. Only a new game is actionable.
   if (s0().over && s0().over.win) {
-    if (!has(/class="winscreen"/) || !has(/Assessment complete/) || !has(/data-ui="newgame"/) || has(/data-key=|\$\{/)) throw Error('invalid escape screen');
+    if (!has(/class="winscreen"/) || has(/Assessment complete|You may leave|Payout:/) || !has(/data-ui="newgame"/) || has(/data-key=|\$\{/)) throw Error('invalid escape screen');
     return;
   }
   if (showOn) { if (!/class="showline"/.test(html)) throw Error('?show=1 is on and its line is missing'); return; }
   if (/class="showline"/.test(html)) throw Error('the test line shows without ?show=1');
-  const m = html.match(NAMES);
+  const m = html.replace(/<section class="channel"[\s\S]*?<\/section>/g,'').match(NAMES);
   if (m) throw Error(`the page names a way: …${html.slice(Math.max(0, m.index - 80), m.index + 40)}…`);
   const fam = namesFamily(html);
   if (fam) throw Error(`the page names a family: …${fam}…`);
@@ -422,9 +422,11 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   const frozen = state();
   A.equal(frozen.over.kind,'fall');
   A.ok(has(/Channel interrupted/));
-  A.ok(!has(/What do you remember/));
+  A.ok(!has(/Choose a track/));
   const choose = (type,id) => press(E.legalActions(state()).find(a=>a.type===type && a.id===id));
   choose('read','');
+  A.ok(has(/Choose a track/));
+  A.ok(has(/Only the final reply advances a track/));
   choose('reply',2);
   reload(false);
   A.ok(has(/Reply 2 of 3/));
@@ -433,8 +435,14 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   A.ok(has(/Ask the assistant/));
   choose('read','');
   choose('reply',0);
+  A.ok(has(/Reply 3 of 3 · Final choice/));
+  A.ok(!has(/Boon progress/));
   choose('reply',1);
   reload(false);
+  A.ok(has(/Boon progress/));
+  A.ok(has(/1 of 2 exchanges/));
+  A.ok(has(/Ghost advanced/));
+  A.ok(!has(/Glitch advanced|Mask advanced/));
   A.equal(L.read().length,1);
   A.deepEqual(state().bodies,frozen.bodies);
   A.deepEqual(state().test,frozen.test);
@@ -465,7 +473,62 @@ test('escape keeps the final receipt and closes an unread channel', () => {
   store={'plebtown-pt050-run':JSON.stringify(next)};
   load('');
   look(false);
-  A.ok(has(/Passed: .* against 25/));
+  A.ok(has(/Harvest <strong>\d+ \/ 25/));
   A.ok(has(/unread message from Body 1/));
   A.ok(!has(/Read message/));
+});
+
+test('a run-only save carries the exact pending question, offered menu and bodies through a wake',()=>{
+  const A=require('node:assert/strict');
+  const s=E.newRun(7,{layout:24,runs:2});
+  s.step=1;
+  E.giveUp(s);
+  E.apply(s,E.legalActions(s).find(a=>a.type==='read'));
+  const p=s.way.channel.pending;
+  p.prompt.text='Previous question';
+  p.menu[1].line.text='Earlier wording';
+  store={'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  click({ui:'new'});
+  A.equal(state().run,4);
+  A.deepEqual(state().bodies,s.bodies);
+  A.ok(has(/Previous question/));
+  A.ok(has(/Earlier wording/));
+  A.deepEqual(state().way.channel.pending.menu,p.menu);
+  reload(false);
+  A.ok(has(/Previous question/));
+});
+test('a stale tab cannot overwrite a newer reply or silently apply an old button',()=>{
+  const A=require('node:assert/strict');
+  const s=E.newRun(7,{layout:24});
+  s.step=1;
+  E.giveUp(s);
+  E.apply(s,E.legalActions(s).find(a=>a.type==='read'));
+  store={'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  const replies=E.legalActions(s).filter(a=>a.type==='reply');
+  E.apply(s,replies[2]);
+  const newer=store['plebtown-pt050-run']=JSON.stringify(s);
+  click({key:replies[0].key});
+  A.equal(store['plebtown-pt050-run'],newer);
+  A.ok(has(/Reply 2 of 3/));
+  A.ok(has(/You · Glitch/));
+});
+test('older wins retain the saved result but hide the obsolete reward and permission line',()=>{
+  const A=require('node:assert/strict');
+  const s=E.newRun(7);
+  s.step=5;
+  s.over={kind:'win',win:true};
+  s.test={variant:"harvest",result:{pass:true,quote:25,target:25,lines:[{text:'Payout: 3 Credit.'}]}};
+  const old={id:'escape',text:'You may leave.',position:0};
+  s.way.channel.notice=old;
+  s.way.channel.assistant.push(old);
+  store={'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  look(false);
+  A.ok(has(/25 \/ 25/));
+  A.ok(has(/Review run/));
+  load('?show=1');
+  A.ok(has(/Conversation trace/));
+  A.deepEqual(state(),s);
 });

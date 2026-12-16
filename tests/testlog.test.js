@@ -162,6 +162,16 @@ test('watching an older game across tabs captures the opening and keeps filters 
   get('deal').value='12';
   get('deal').onchange();
   A.match(get('summary').innerHTML,/try=open&amp;deal=12/);
+  const stopped=E.giveUp(E.newRun(7));
+  stopped.log.push({kind:'note" title="unsafe',text:'Saved <name> & text'});
+  notify(stopped);
+  A.equal(get('finished').hidden,false);
+  A.match(get('run-title').textContent,/Run 1 · What happened/);
+  A.match(get('run-events').innerHTML,/Saved &lt;name&gt; &amp; text/);
+  A.doesNotMatch(get('run-events').innerHTML,/title="unsafe/);
+  notify(E.newRun(7));
+  A.equal(get('finished').hidden,true);
+  A.equal(get('run-events').innerHTML,'');
 });
 test('Harvest practice logs four turns and boon context without touching the saved game', () => {
   const db = storage();

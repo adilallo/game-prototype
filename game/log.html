@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Big test log · Game Prototype</title>
-  <link rel="stylesheet" href="style.css?v=50.4">
+  <link rel="stylesheet" href="style.css?v=50.6">
   <style>
     main { max-width:1060px; margin:auto; padding:24px 16px; }
     h1 { font-size:24px; margin:0; }
@@ -26,6 +26,10 @@
     .empty { text-align:left; padding:16px 12px; margin:0; }
     .pass { color:var(--good); }
     .miss, .bill, #warning { color:var(--bad); }
+    #finished summary { cursor:pointer; font-weight:600; }
+    #run-events { max-height:48vh; overflow:auto; background:var(--panel); padding:12px 38px; }
+    #run-events li { padding:2px 0; }
+    #run-events .depth, #run-events .test { font-weight:700; margin-top:6px; }
     #live { font-weight:500; }
     #history { max-height:420px; }
     #history thead { position:sticky; top:0; }
@@ -53,12 +57,16 @@
     <p class="totals" id="totals"></p>
     <p class="hint">Passes / scored tests. Compare the same Depth with similar starting values. A few attempts can swing the rate sharply.</p>
     <p class="hint">Averages use scored tests only. Margin is the final value minus target. Change is the gain or loss since turn 1. Check loss counts Condition actually lost to checks.</p>
+    <details id="finished" hidden>
+      <summary id="run-title"></summary>
+      <ol id="run-events"></ol>
+    </details>
     <h2>Attempts</h2>
     <div class="scroll" id="history"></div>
     <p class="hint">Bill limits and stopped runs are listed separately. Parts taken counts removals. A bound part loses Condition instead. Dashes mark missing data. Boon filters exclude older results without a recorded boon count.</p>
   </main>
-  <script src="data.js?v=50.4"></script>
-  <script src="testlog.js?v=50.4"></script>
-  <script src="log.js?v=50.4"></script>
+  <script src="data.js?v=50.6"></script>
+  <script src="testlog.js?v=50.6"></script>
+  <script src="log.js?v=50.6"></script>
 </body>
 </html>

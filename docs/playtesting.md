@@ -45,7 +45,7 @@ Use a part or Hold. The ordinary market rolls −2, −1, 0, 0, +1 or +2. It set
 
 Eye, Payroll and Furnace each give +3 for 1 Debt, 1 Credit or 1 Condition respectively. Reusing a part costs 1 additional Condition each time in that test and must leave at least 1. An armed, working Valve can refuse a bill or Credit payment for 1 wear. Valve can cover Payroll at zero Credit. Condition costs stand. Cortex costs 1 Offload, adds 1 value and sets the roll to +2 before settlement. Transit Joint and Vault each need to be working and in view. Glitch repeats a part’s own benefit for one activation cost, with no extra market or check phase. Transit Joint gets no extra route. Mask doubles printed worth alone.
 
-A pass pays 3 Credit. At 2 or 3, Debt cuts each payout by 1, Load risks 1 Condition on a working part at each test entry and Offload hides each qualifying turn’s new roll and aim until commitment. **Any bill at 4 ends the run immediately**, before the action grants its benefit. Repay a point for 3 Credit at the Lender, Dispensary or Assistant’s desk respectively.
+Each of the first five passes pays 3 Credit. Passing Harvest ends the game without a payout. At 2 or 3, Debt cuts each payout by 1, Load risks 1 Condition on a working part at each test entry and Offload hides each qualifying turn’s new roll and aim until commitment. **Any bill at 4 ends the run immediately**, before the action grants its benefit. Repay a point for 3 Credit at the Lender, Dispensary or Assistant’s desk respectively.
 
 ### Harvest
 
