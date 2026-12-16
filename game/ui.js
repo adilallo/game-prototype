@@ -107,15 +107,23 @@
   const canShow = () => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && typeof app.querySelector === 'function' && typeof document.createElement === 'function' && Boolean(document.body) && typeof document.body.animate === 'function';
   function dispatch(a) {
     if (after) return;
-    const before = state.phase === 'act' && !state.over && canShow() ? JSON.parse(JSON.stringify(state)) : null;
+    let before = a.type === 'end-turn' && canShow() ? E.clone(state) : null;
     state = E.apply(state, a);
-    // With nothing left to decide this turn, it ends without asking.
-    const left = E.legalActions(state);
-    if (state.phase === 'act' && left.length === 1 && left[0].type === 'end-turn') {
-      // What the use itself did is still to be shown once the turn has ended.
-      const did = state.fx || [];
-      state = E.apply(state, left[0]);
-      state.fx = did.concat(state.fx || []);
+    // With no working part in view and only a plain Hold, nothing can take
+    // a price or a check. Still run each turn, checking for choices anew.
+    while (state.phase === 'act' && !state.over) {
+      const left = E.legalActions(state);
+      if (left.length !== 1) break;
+      const forced = left[0];
+      if (forced.type === 'hold' && !state.parts.some(p => p.shown && E.working(p))) {
+        L.observe(state);
+      } else if (forced.type === 'end-turn') {
+        // Animate against the committed body, including any new Harvest aim.
+        if (!before && canShow()) before = E.clone(state);
+      } else break;
+      const did = state.fx;
+      state = E.apply(state, forced);
+      state.fx = did.concat(state.fx);
     }
     picking = null;
     sync();
@@ -181,22 +189,27 @@
   function aimInfo(uid, guardSpent = false) {
     const t = state.test;
     const target = E.byUid(state, uid);
-    let guard = t.guard && !guardSpent ? E.byUid(state, t.guard.uid) : null;
-    if (guard && (!guard.shown || !E.working(guard))) guard = null;
-    if (t.stops.length) return {text: `${t.stops[0]} will stop the check.`, uid: null};
-    if (guard && t.guard.kind === 'guard') return {text: `${E.def(guard).name} will stop the check.`, uid: null};
+    const guard = guardSpent ? null : E.activeGuard(state), stop = E.turnStop(state);
+    if (stop) {
+      const aim = t.variant === 'harvest' && target ? ` aimed at ${E.def(target).name}` : '';
+      return {text: `${stop} will stop the check${aim}.`, uid: null};
+    }
     if (!target || !target.shown || !E.working(target)) return {text: 'The check has nowhere to land.', uid: null};
     const passed = guard && guard !== target, lands = passed ? guard : target;
     // The aim is shown as ever. aimed: where it points when it cannot land there.
     if (boonKind(lands) === 'unseen') return {text: passed ? `${E.def(guard).name} will take the check, and it cannot land there.` : `The check is aimed at ${E.def(target).name}. It cannot land there.`, uid: null, aimed: lands.uid};
     if (passed) return {text: `${E.def(guard).name} will take the check.`, uid: guard.uid};
+    if (t.variant === 'harvest') {
+      const label = t.redirected ? 'Redirected to' : t.harvestTie === undefined ? 'Saved check aimed at' : 'Currently targeting';
+      return {text: `${label} ${E.def(target).name}`, uid: target.uid};
+    }
     return {text: `Check aimed at ${E.def(target).name}`, uid: target.uid};
   }
   function aims() {
     const t = state.test, targets = E.checkAims(t);
     if (targets.length < 2) return [aimInfo(t.aim)];
     const first = aimInfo(t.aim);
-    const guard = t.guard && E.byUid(state,t.guard.uid);
+    const guard = E.activeGuard(state);
     // When the first hit will break the Membrane, show the second on its original part.
     const protectedFirst = state.parts.some(p => p.shown && E.working(p) && E.def(p).trigger?.type === 'restore' &&
       p.fired < (boonKind(p) === 'twice' ? 2 : 1));
@@ -319,7 +332,12 @@
     return `<div class="showline">spoken: ${list(w.spoken)} (a boon is offered at ${R.speaksToOffer}) · offered and waiting: ${T.filter(t => w.ready[t]).join(', ') || 'none'} · held: ${T.filter(t => w.held[t]).join(', ') || 'none'} · boons: ${Object.keys(w.boons).map(f => `${f} ${w.boons[f]}`).join(', ') || 'none'} · signs met: ${w.met.join(', ') || 'none'} · story parts told: ${w.story} · news waiting: ${w.mail.length} · thread: ${w.inbox.length} lines</div>`;
   }
   function changeLines(p) {
-    return (p.changes || []).filter(id => D.CHANGES[id]).map(id => `<div class="change ${id}"><b>${esc(D.CHANGES[id].name)}.</b> ${esc(D.CHANGES[id].text)}</div>`).join('');
+    return (p.changes || []).filter(id => D.CHANGES[id]).map(id => {
+      const change = D.CHANGES[id];
+      const text = id === 'certified' && state.test?.variant === 'harvest'
+        ? `Worth ${change.gain} more. Wins ties for the highest value.` : change.text;
+      return `<div class="change ${id}"><b>${esc(change.name)}.</b> ${esc(text)}</div>`;
+    }).join('');
   }
   const levelTag = lv => (lv ? ` <span class="lv">Level ${lv + 1}</span>` : '');
   const NO_ROOM = 'You have no room for another part.';
@@ -383,8 +401,9 @@
     let html = '<section class="zone hand"><h3>Doses</h3><div class="row">';
     state.doses.forEach((id, i) => {
       const d = D.DOSES[id], key = 'dose:' + i;
+      const covered = id === 'insulation' && !state.over && state.phase === 'act' && E.turnStop(state);
       html += `<div class="card small dose"><div class="card-top"><span class="role">Dose</span>${costTag({load: 1}, true)}</div><div class="name">${esc(d.name)}</div><div class="text">${esc(d.text)}</div>` +
-        `<div class="card-actions">${current[key] ? button(key) : ''}</div></div>`;
+        `<div class="card-actions">${current[key] ? button(key) : covered ? 'Already protected this turn' : ''}</div></div>`;
     });
     return html + '</div></section>';
   }
@@ -476,8 +495,10 @@
     if (state.phase === 'setup') return html + `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
     html += turnStrip() + lastBox();
     if (state.phase === 'act') {
+      const notes = t.receipt?.lines.slice(1).map(esc).join(' ') || '';
       html += `<div class="turnbox"><div class="eyebrow">Turn ${t.turn} of ${t.turns}</div>` +
-        `<div class="prices">${turnMarket(t)}</div><div class="checks">${turnChecks(t)}</div></div>`;
+        `<div class="prices">${turnMarket(t)}</div>` + (notes ? `<div class="cue">${notes}</div>` : '') +
+        `<div class="checks">${turnChecks(t)}</div></div>`;
       html += `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
     } else if (state.phase === 'result') {
       html += resultLines(t.result) + (trial ? retry() : `<div class="flow">${buttons(a => a.at === 'flow')}</div>`);
@@ -664,22 +685,26 @@
         token.className = 'rolltoken field ' + (n > 0 ? 'up' : n < 0 ? 'down' : 'flat');
       }
     }
-    foresee(b);
+    const card = picking && e.target.closest?.('[data-pick]');
+    const choice = card && pickFrom().find(a => String(pickOf(a)) === card.dataset.pick);
+    foresee(b, choice);
   }
   // The score a button leads to, drawn on the bar while you point at it. Never while the roll and the aim are hidden.
-  function foresee(b) {
+  function foresee(b, choice) {
     const g = app.querySelector('.gauge');
     if (!g) return;
     const pre = g.querySelector('.g-pre'), next = g.querySelector('.g-next');
     pre.style.width = '0'; next.textContent = ''; g.classList.remove('to-ok', 'to-miss');
-    const a = b && current[b.dataset.key] && showing() ? current[b.dataset.key][Number(b.dataset.n || 0)] : null;
-    if (!a || a.pick || !['work', 'act', 'hold', 'dose'].includes(a.type)) return;
+    if (!showing()) return;
+    const a = choice || (b && current[b.dataset.key]?.[Number(b.dataset.n || 0)]);
+    if (!a || (a.pick && (!choice || (a.heal?.length > 1 && picked === null))) ||
+        !['work', 'act', 'hold', 'dose', 'end-turn'].includes(a.type)) return;
     let to;
     try {
       const turn = state.test.turn;
-      let sim = E.apply(JSON.parse(JSON.stringify(state)), a);
-      const left = E.legalActions(sim);
-      if (!sim.over && sim.phase === 'act' && left.length === 1 && left[0].type === 'end-turn') sim = E.apply(sim, left[0]);
+      const sim = E.apply(E.clone(state), a);
+      // After commitment forecast the check assuming no optional responses.
+      if (!sim.over && sim.phase === 'act' && sim.test.played) E.apply(sim, {type: 'end-turn'});
       const t = sim.test;
       to = t.result ? t.result.quote : t.quotes[turn] !== undefined ? t.quotes[turn] : E.quote(sim);
     } catch (err) { return; }
