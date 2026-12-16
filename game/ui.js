@@ -131,7 +131,7 @@
       E.apply(state, a);
       write(WAY, state.way);
       write(SAVE, state);
-      return render();
+      return render(false, a.type === 'read');
     }
     let before = a.type === 'end-turn' && canShow() ? E.clone(state) : null;
     state = E.apply(state, a);
@@ -273,7 +273,9 @@
   // ---------- pieces of the page
   function header() {
     if (trial) return `<header class="top"><div><span class="brand">GAME PROTOTYPE</span> <span class="sub">Practice · same body</span></div><a href="log.html?practice=1&amp;deal=${state.seed}" target="_blank" rel="noopener">Practice log ↗</a><a href="./">Back to game</a></header>`;
-    const link = !state.turning && state.phase !== 'sign' ? '<a class="jump-channel" href="#channel">Body channel</a>' : '';
+    const pending = state.way.channel.pending;
+    const link = !state.turning && state.phase !== 'sign' ?
+      `<a class="jump-channel" href="#channel">${symbol('chat')}Messages${pending && !pending.read ? '<i class="dot" aria-label="Unread"></i>' : ''}</a>` : '';
     return `<header class="top"><div><span class="brand">GAME PROTOTYPE</span> <span class="sub">run ${state.run}</span></div>${link}` +
       `<div><button class="btn quiet" data-ui="panel">What you know${readKnown().fresh ? '<i class="dot"></i>' : ''}</button>` +
       `<button class="btn quiet" data-ui="new">New run</button><button class="btn quiet${dev ? ' active' : ''}" data-ui="dev" aria-pressed="${dev}">Dev</button></div></header>`;
@@ -578,6 +580,8 @@
   // Separate symbols for the two senders and four tracks. Family signs
   // stay on the cards and assignment controls.
   const symbols = {
+    chat:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2ZM8 10h.2m3.8 0h.2m3.8 0h.2',
+    send:'M3 3l18 9-18 9 4-9-4-9ZM7 12h14',
     system:'M2 12h5l2-7 5 14 2-7h6',
     signal:'M2 15h4l2-9 3 13 2-9 2 4h2l2-9 1 10h2',
     mask:'M3 5q9 4 18 0v7q-1 7-6 5l-3-3-3 3q-5 2-6-5ZM7 10l2 1m6 0 2-1',
@@ -601,51 +605,72 @@
     }).join('');
     return `<div class="tracks" role="group" aria-label="Boon progress">${tracks}</div>`;
   }
-  function exchange(p) {
-    let html = `<div class="incoming"><b>${symbol('signal')}${wording('sender')}</b>
-      <small>${esc(p.sent)} · ${esc(p.source.text)}</small>`;
-    if (!p.open) return html + buttons(a => ['read','later'].includes(a.type)) + '</div>';
+  function replies(p) {
+    if (!p.open) return `<div class="message-actions">${buttons(a => ['read','later'].includes(a.type))}</div>`;
     const final = p.plan.length === p.replies.length + 1;
-    const prefix = p.steps.map(step => esc(step.selected.text)).join(' → ');
-    html += `<p>${p.intro ? '<strong>' + esc(p.intro) + '</strong> · ' : ''}${esc(p.prompt.text)}</p>`;
-    if (prefix) html += `<p class="sent">You · ${prefix}</p>`;
-    html += `<small>Reply ${p.replies.length+1} of ${p.plan.length} · ${final ? 'Final choice' : 'Continue'}</small>`;
+    let html = `<div class="composer"><div class="reply-head"><b>Reply ${p.replies.length+1} of ${p.plan.length}${final ? ' · Final choice' : ''}</b>
+      ${buttons(a => a.type === 'later')}</div>`;
     for (const m of p.menu) {
       const a = Object.values(current).find(g => g[0].type === 'reply' && g[0].id === m.id)?.[0];
-      if (!a) continue; // During the check animation the road is locked.
+      if (!a) continue; // During a check animation the road is locked.
       const t = m.id === 'link' ? 'link' : E.TRACK_IDS[Number(String(m.id).split(':').pop())];
-      const hint = t === 'link' ? 'Next opening' : !final ? '→' :
+      const hint = t === 'link' ? 'Next opening' : !final ? '' :
         /\.[AB][12]$/.test(m.line.id) ? 'Earn boon' : 'Advance';
-      html += `<button class="btn" data-key="${esc(a.key)}">${symbol(t)}${esc(a.label)}<span>${hint}</span></button>`;
+      html += `<button class="btn" data-key="${esc(a.key)}">${symbol(t)}${esc(a.label)}<span>${hint}</span>${symbol('send')}</button>`;
     }
-    html += `<small>Only the final reply advances a track.${p.menu.some(m=>m.link) ? ' A connection changes the next opening instead.' : ''}</small>`;
-    return html + buttons(a => a.type === 'later') + '</div>';
+    return html + `<small>Only the final reply advances a track.${p.menu.some(m=>m.link) ? ' A connection changes the next opening instead.' : ''}</small></div>`;
   }
-  function channelHistory(c) {
-    const rows = [];
-    // One opened question followed by its replies. Assistant notices can
-    // fall anywhere in between, even in a different body.
-    const outcomes = new Map();
-    let index = 0;
-    for (const h of c.talk.history) {
-      index += 1 + h.steps.length;
-      const track = E.TRACK_IDS[h.next];
-      outcomes.set(index - 1, h.link ? symbol('link') + 'Connected · next opening' :
-        symbol(track) + wording(track+'.topic') + (h.offer === null ? ' advanced' : ' · Boon earned'));
+  function messages(c, won) {
+    const rows = [], p = c.pending;
+    let lastBody, lastSpeaker;
+    function bubble(speaker, body, text, {source, outcome, active} = {}) {
+      if (body !== lastBody) {
+        rows.push(`<div class="body-divider">${esc(body)}</div>`);
+        lastBody = body;
+        lastSpeaker = null;
+      }
+      const label = speaker === 'you' ? 'You' : symbol(speaker) + (speaker === 'system' ? 'System assistant' : wording('sender'));
+      const grouped = speaker === lastSpeaker && !source;
+      rows.push(`<div class="message ${speaker}${grouped ? ' grouped' : ''}"${active ? ' id="question"' : ''}>
+        ${grouped ? '' : '<b>'+label+'</b>'}
+        <div class="bubble">${source ? '<small>'+esc(source)+'</small>' : ''}${esc(text)}</div>
+        ${outcome ? '<strong>'+outcome+'</strong>' : ''}</div>`);
+      lastSpeaker = speaker;
     }
-    function row(who, when, text, css = '', outcome = '') {
-      const mark = css === 'routine' ? symbol('system') : who === 'You' ? '' : symbol('signal');
-      rows.push(`<li class="${who === 'You' ? 'outgoing' : css}"><b>${mark}${who}</b> · ${esc(when)}<p>${esc(text)}</p>${outcome ? '<strong>'+outcome+'</strong>' : ''}</li>`);
-    }
-    for (const m of state.way.inbox) row(m.you ? 'You' : wording('sender'), 'Run ' + m.run, m.text);
+    for (const m of state.way.inbox) bubble(m.you ? 'you' : 'signal', 'Run ' + m.run, m.text);
+
+    // Assistant positions refer to the transcript of opened questions and
+    // replies. Insert them in place, including during a delayed exchange.
+    const attempt = 'Body ' + c.body + (c.attempt > 1 ? ' · attempt ' + c.attempt : '');
+    let exchange = 0, reply = 0;
     for (let i = 0; i <= c.transcript.length; i++) {
-      for (const m of c.assistant) if (m.id !== 'escape' && m.position === i) row('System assistant', 'This attempt', m.text, 'routine');
+      for (const m of c.assistant) {
+        if (m.position === i && m.id !== 'escape' && !m.id?.startsWith('wake.')) bubble('system', attempt, m.text);
+      }
       const m = c.transcript[i];
       if (!m) break;
-      const when = m.sent && m.sent !== m.body ? m.sent + ' · opened in ' + m.body : m.body;
-      row(m.you ? 'You' : wording('sender'), when, (m.intro ? m.intro + ' · ' : '') + m.line.text, '', outcomes.get(i));
+      const h = c.talk.history[exchange];
+      if (!m.you) {
+        const source = [m.sent !== m.body ? 'Sent in '+m.sent : '', (h || p)?.source?.text].filter(Boolean).join(' · ');
+        bubble('signal', m.body, (m.intro ? m.intro + ' · ' : '') + m.line.text, {source, active:!h});
+        continue;
+      }
+      let outcome;
+      if (h && ++reply === h.steps.length) {
+        const track = E.TRACK_IDS[h.next];
+        outcome = h.link ? symbol('link') + 'Connected · next opening' :
+          symbol(track) + wording(track+'.topic') + (h.offer === null ? ' advanced' : ' · Boon earned');
+        exchange++;
+        reply = 0;
+      }
+      bubble('you', m.body, m.line.text, {outcome});
     }
-    return `<details class="history"><summary>Channel history</summary><ol>${rows.join('')}</ol></details>`;
+    if (p && !p.read && !won) {
+      bubble('signal', attempt, p.source.text, {source:p.sent !== attempt ? 'Sent in '+p.sent : ''});
+    }
+    if (won && p) rows.push(`<p class="message-note">You escaped with an ${p.read ? 'unfinished' : 'unread'} message from ${esc(p.sent)}.</p>`);
+    if (!rows.length) return '<p class="message-note">No messages yet</p>';
+    return `<div id="thread" role="log" aria-label="Messages" tabindex="0">${rows.join('')}</div>`;
   }
   function awards(c) {
     let html = '';
@@ -665,22 +690,13 @@
   function bodyChannel() {
     if (trial || state.practice || (!state.over && state.turning)) return '';
     const c = state.way.channel, p = c.pending, won = state.over?.win;
-    const help = state.over ? 'fall' : state.step === 5 || c.notice?.id === 'advice.harvest' ? 'harvest' : state.test && !state.test.result ? 'test' : 'places';
-    const interrupt = p && !won && (p.open || (p.fresh && (state.over || state.phase === 'result')));
-    let html = '<h3>Body channel</h3>';
-    if (c.notice && !won) html += `<div class="routine"><b>${symbol('system')}System assistant</b><p>${esc(c.notice.text)}</p></div>`;
-    if (c.receipt && !won) html += `<p class="sent">You · ${esc(c.receipt.text)}</p>`;
-    if (p && !won) {
-      if (p.warning && p.fresh) html += `<p class="interruption">${wording('interrupted')}</p>`;
-      html += exchange(p);
-    }
-    html += progress(c);
-    if (won && p) html += `<p>You escaped with an ${p.read ? 'unfinished' : 'unread'} message from ${esc(p.sent)}.</p>`;
-    if (!won) {
-      html += awards(c);
-      if (!interrupt) html += `<details><summary>Ask the assistant</summary><p>${wording('help.'+help)}</p></details>`;
-    }
-    return `<section class="channel" id="channel">${html}${channelHistory(c)}</section>`;
+    const status = p && !won && !p.open ? (p.read ? 'Reply pending' : '1 unread') : '';
+    return `<section class="channel" id="channel" aria-label="Body channel">
+      <div class="channel-title">${symbol('chat')}Messages
+        ${status ? '<span>'+status+'</span>' : ''}
+        <button class="latest" data-ui="latest" hidden>Latest ↓</button></div>
+      ${messages(c, won)}${p && !won ? replies(p) : ''}
+      ${progress(c)}${won ? '' : awards(c)}</section>`;
   }
   function stopStage() {
     const st = state.stop, th = st.thing;
@@ -745,7 +761,9 @@
     if (!k.seen.again && state.parts.some(p => p.played)) groups.test.push(D.KNOW.again);
     if (!k.seen.carry && state.parts.some(p => !p.shown)) groups.body.push(D.KNOW.carry);
     const TITLES = {stops: 'Stops', changes: 'Changes to a part', bodies: 'Your old bodies', test: 'In a test', body: 'Your body', bills: 'Bills'};
+    const help = state.over ? 'fall' : state.step === 5 || state.way.channel.notice?.id === 'advice.harvest' ? 'harvest' : inTest() ? 'test' : 'places';
     let html = `<h2>What you know</h2>
+      <p class="guidance">${wording('help.'+help)}</p>
       <ul><li>Each of the ${E.STEPS} steps has a stop and a test. Every second test has a special rule.</li>
       <li>Use a part or Hold. The market settles once per turn. Usually the first part you use gets the roll. Hold puts the roll on the first target, if any.</li>
       <li>An ordinary check costs 1 Condition. At 0 the part breaks. Working parts in view count toward your target.</li>
@@ -785,7 +803,8 @@
     if (lines.length) main.insertAdjacentHTML('beforeend', `<svg class="bonds" width="${box.width}" height="${main.scrollHeight}" aria-hidden="true">${lines.join('')}</svg>`);
   }
   // moved: straight after a move, so what it did may be animated once. A reload or a sheet opening animates nothing.
-  function render(moved) {
+  function render(moved, resumeReply = false) {
+    const previous = app.querySelector?.('#thread'), reading = previous?.scrollTop;
     fresh = Boolean(moved);
     current = {};
     if (!after) for (const a of E.legalActions(state)) (current[a.key] = current[a.key] || []).push(a);
@@ -810,6 +829,26 @@
     else if (signing) app.innerHTML = header() + (dev ? devBar() : '') + (SHOW ? showLine() : '') + nameRow(fx('look').length > 0 && Boolean(state.name.own)) + `<div class="cols solo"><main><section class="stage sign${fx('accept').length ? ' arrive' : ''}">${stage}</section>${pickBar}${body()}</main></div>` + sheet;
     else app.innerHTML = header() + (dev ? devBar() : '') + path() + (away ? '' : status()) + nameRow() + (SHOW ? showLine() : '') +
       `<div class="cols road${inTest() ? ' playing' : ''}"><div class="scene">${state.phase === 'result' ? '' : guidance()}<section class="stage${away ? ' voice' : ''}">${stage}</section>${state.phase === 'result' ? guidance() : ''}</div><aside>${bodyChannel()}${log()}</aside><main>${pickBar}${body()}${hand()}</main></div>` + sheet;
+    const thread = app.querySelector?.('#thread');
+    if (thread) {
+      // Keep the reader's place on unrelated game moves. New messages
+      // and sent replies follow the conversation to the bottom.
+      thread.scrollTop = previous && previous.innerHTML === thread.innerHTML ? reading : thread.scrollHeight;
+      // A saved question may be several notices above a resumed draft.
+      if ((resumeReply || !previous) && !state.over?.win && state.way.channel.pending?.open) {
+        const question = thread.querySelector('#question');
+        if (question && question.offsetTop < thread.scrollTop + 20) {
+          const divider = question.previousElementSibling;
+          thread.scrollTop = (divider?.classList.contains('body-divider') ? divider : question).offsetTop - 20;
+        }
+      }
+      const latest = app.querySelector('.latest');
+      thread.onscroll = () => {
+        thread.classList.toggle('earlier', thread.scrollTop > 4);
+        latest.hidden = thread.scrollHeight - thread.clientHeight - thread.scrollTop < 48;
+      };
+      thread.onscroll();
+    }
     const box = document.getElementById('log');
     if (box) box.scrollTop = box.scrollHeight;
     const road = app.querySelector?.('.path'), here = road?.querySelector('.here');
@@ -964,6 +1003,11 @@
     if (ui) {
       const cmd = ui.dataset.ui;
       if (cmd === 'close' && e.target.closest('.sheet') && !e.target.closest('button')) return;
+      if (cmd === 'latest') {
+        const thread = app.querySelector?.('#thread');
+        thread.scrollTop = thread.scrollHeight;
+        return;
+      }
       if (cmd === 'jump') {
         if (!state.over) { state = E.giveUp(state); sync(); }
         if (state.way.channel.pending) return render();

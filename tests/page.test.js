@@ -421,7 +421,9 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   click({key:'begin'});
   const frozen = state();
   A.equal(frozen.over.kind,'fall');
-  A.ok(has(/Channel interrupted/));
+  A.ok(has(/role="log" aria-label="Messages"/));
+  A.ok(has(/1 unread/));
+  A.equal(app.innerHTML.match(/Channel interrupted/g).length,1);
   A.ok(!has(/Choose a track/));
   const choose = (type,id) => press(E.legalActions(state()).find(a=>a.type===type && a.id===id));
   choose('read','');
@@ -432,7 +434,10 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   A.ok(has(/Reply 2 of 3/));
   A.ok(has(/Missed: 0 against 13/));
   choose('later','');
-  A.ok(has(/Ask the assistant/));
+  A.ok(has(/Reply pending/));
+  A.ok(has(/Resume reply/));
+  A.ok(!has(/Ask the assistant|Channel history/));
+  A.equal(app.innerHTML.match(/Choose a track/g).length,1);
   choose('read','');
   choose('reply',0);
   A.ok(has(/Reply 3 of 3 · Final choice/));
@@ -442,6 +447,9 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   A.ok(has(/Boon progress/));
   A.ok(has(/1 of 2 exchanges/));
   A.ok(has(/Ghost advanced/));
+  A.ok(!has(/1 unread|Reply pending/));
+  A.equal(app.innerHTML.match(/class="message you/g).length,3);
+  A.equal(app.innerHTML.match(/Choose a track/g).length,1);
   A.ok(!has(/Glitch advanced|Mask advanced/));
   A.equal(L.read().length,1);
   A.deepEqual(state().bodies,frozen.bodies);
@@ -512,7 +520,7 @@ test('a stale tab cannot overwrite a newer reply or silently apply an old button
   click({key:replies[0].key});
   A.equal(store['plebtown-pt050-run'],newer);
   A.ok(has(/Reply 2 of 3/));
-  A.ok(has(/You · Glitch/));
+  A.ok(has(/class="message you"[\s\S]*?<div class="bubble">Glitch<\/div>/));
 });
 test('older wins retain the saved result but hide the obsolete reward and permission line',()=>{
   const A=require('node:assert/strict');
@@ -531,4 +539,45 @@ test('older wins retain the saved result but hide the obsolete reward and permis
   load('?show=1');
   A.ok(has(/Conversation trace/));
   A.deepEqual(state(),s);
+});
+
+test('the conversation starts quietly, including when resuming a saved wake notice',()=>{
+  const A=require('node:assert/strict');
+  const s=E.newRun(7);
+  A.deepEqual(s.way.channel.assistant,[]);
+  const old={id:'wake.3',text:'Three places open.',position:0};
+  s.way.channel.notice=old;
+  s.way.channel.assistant=[old];
+  store={'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  A.ok(has(/No messages yet/));
+  A.ok(!has(/Three places open|Ask the assistant|System assistant/));
+  click({ui:'panel'});
+  A.ok(has(/Pass tests 2 and 4/));
+  A.deepEqual(state(),s);
+});
+test('message order follows opening and reply bodies with no duplicated question or receipt',()=>{
+  const A=require('node:assert/strict');
+  const first=E.newRun(7,{layout:24});
+  first.step=1;
+  E.giveUp(first);
+  const second=E.newRun(7,{way:first.way,runs:1});
+  const pick=(s,type,id)=>E.apply(s,E.legalActions(s).find(a=>a.type===type && a.id===id));
+  pick(second,'read','');
+  pick(second,'reply',2);
+  second.step=1;
+  E.giveUp(second);
+  pick(second,'reply',0);
+  store={'plebtown-pt050-run':JSON.stringify(second)};
+  load('');
+  A.match(strip(app.innerHTML),/Body 2[\s\S]*Sent in Body 1[\s\S]*Choose a track[\s\S]*Glitch[\s\S]*Body closed[\s\S]*Mask/);
+  const third=E.newRun(7,{way:second.way,runs:2});
+  store={'plebtown-pt050-run':JSON.stringify(third)};
+  load('');
+  press(E.legalActions(third).find(a=>a.type==='reply' && a.id===1));
+  reload(false);
+  A.match(strip(app.innerHTML),/Body 2[\s\S]*Glitch[\s\S]*Mask[\s\S]*Body 3[\s\S]*Ghost · Start/);
+  A.doesNotMatch(app.innerHTML,/Body closed/);
+  A.equal(app.innerHTML.match(/Ghost · Start/g).length,1);
+  A.equal(app.innerHTML.match(/Choose a track/g).length,1);
 });

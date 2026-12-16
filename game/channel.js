@@ -71,10 +71,7 @@
       w.inbox.push({run:s.run,text:data.TALK.news.harvest,you:false});
       w.mail=w.mail.filter(x=>x!=='harvest');
     }
-    if(!s.over && !s.step && !s.test){
-      notice(c,'wake.'+c.eligible);
-      guidance(c,'intro');
-    }
+    if(!s.over && !s.step && !s.test)guidance(c,'intro');
   }
   const qualification=passed=>passed>=4?5:passed>=2?4:3;
   function migrate(s){
@@ -188,7 +185,7 @@
     const token=[c.talk.history.length,p.replies.length].join(':');
     const action=(type,label,id='')=>({type,label,id,at:'channel',key:[type,token,id].join(':')});
     const out=p.open?p.menu.map(m=>action('reply',m.line.text,m.id)):
-      [action('read',p.read?'Resume exchange':'Read message')];
+      [action('read',p.read?'Resume reply':'Read message')];
     if(p.open || p.fresh)out.push(action('later',p.open?'Reply later':'Later'));
     return out;
   }

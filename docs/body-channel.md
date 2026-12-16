@@ -5,13 +5,13 @@ Run `npm start` from this checkout. Open [the game](http://127.0.0.1:8079/) in a
 ## Try it
 
 1. Play until a missed test or fatal bill. You can also pass test 1 and choose **New run** to stop there. Stopping before the first completed test retries without a new message.
-2. Read the first message after the result. For a longer exchange, choose one reply. Choose **Later** or **Reply later**, start a new run, then reopen the message. Reload at the plain address. Check the original question and choices in **Body channel**.
-3. Finish a reply on a loss screen. You can leave a boon unassigned, earn another and choose either later. Check **Channel history** after waking. The assistant starts fresh. Earlier opened questions and replies remain.
+2. Read the first message after the result. For a longer exchange, choose one reply. Choose **Later** or **Reply later**, start a new run, then reopen the message. Reload at the plain address. Choose **Resume reply** in **Messages** to return to the original question and choices.
+3. Finish a reply on a loss screen. You can leave a boon unassigned, earn another and choose either later. Scroll up in **Messages** after waking. Earlier opened questions and replies remain, divided by body. **Latest** brings you back to the newest message.
 4. Pass test 2 or 4 and compare the open places with the next body's limit. On a future body, pass that test again for the extra place and a heap. Leave a message waiting through an opening. It keeps its place with no backlog.
 5. Check **Dev → Conversation trace** and the [big test log](http://127.0.0.1:8079/log.html). Opening Dev alone leaves the run unassisted. Practice has no channel.
 6. After escape, **Review run** opens the log. Expand **What happened** before starting a new game. Only the current save holds the full event list. The big test summaries persist across games.
 
-The assistant uses a blue pulse. The incoming signal and track icons are purple. Your replies sit on the right. Each filled dot represents the final reply of one exchange on that track. The first boon takes two, then each remaining track needs three, keeping any earlier progress. A connection changes the next opening and fills no dot. History marks the outcome on the final reply.
+The thread starts quiet. Open **What you know** for a tip about the current stage. The assistant uses a blue pulse. The incoming signal and track icons are purple. Your replies sit on the right. Each filled dot represents the final reply of one exchange on that track. The first boon takes two, then each remaining track needs three, keeping any earlier progress. A connection changes the next opening and fills no dot. The outcome appears below the final reply.
 
 ## For the writing session
 
