@@ -50,9 +50,9 @@ function look(showOn) {
   screens += 1;
   const html = app.innerHTML, text = html.replace(/<[^>]*>/g, ' ');
   if (/undefined|NaN|\[object/.test(text)) throw Error(`the page prints a blank value: ${text.match(/.{0,60}(undefined|NaN|\[object).{0,40}/)[0]}`);
-  // A win: one blank screen. A line, a button, and nothing else.
+  // A win keeps its receipt and read-only channel. Only a new game is actionable.
   if (s0().over && s0().over.win) {
-    if (!/^<div class="winscreen"><p>[^<]*<\/p><button class="btn primary" data-ui="newgame">[^<]*<\/button><\/div>$/.test(html)) throw Error('the win screen is not blank');
+    if (!has(/class="winscreen"/) || !has(/Assessment complete/) || !has(/data-ui="newgame"/) || has(/data-key=|\$\{/)) throw Error('invalid escape screen');
     return;
   }
   if (showOn) { if (!/class="showline"/.test(html)) throw Error('?show=1 is on and its line is missing'); return; }
@@ -155,7 +155,7 @@ function look(showOn) {
     const m2 = html.replace(/<div class="devbar">[\s\S]*?<\/div>/, '').match(/<button[^>]*>\s*(yes|no)\b[^<]*/i) || html.match(/offer-box|the offer/i);
     if (m2) throw Error(`a System screen asks for an answer: ${m2[0]}`);
   }
-  if (!s.over && ['setup', 'act', 'result'].includes(s.phase) && /data-ui="inbox"/.test(html)) throw Error('the thread can be opened inside a test');
+  if (!s.practice && !s.turning && !s.sign && !has(/id="channel"/)) throw Error('missing Body channel');
   if (!D.RULES.inbox && /data-ui="inbox"/.test(html)) throw Error('the thread shows with the inbox off');
 }
 // Loading the page again with what the browser holds must bring back the same run and the same hidden record.
@@ -407,4 +407,65 @@ test('Valve pays once for Insulation and the protected turn cannot use a second 
   click({key:'hold'});
   assert.equal(state().test.turn, 2);
   assert.equal(E.legalActions(state()).find(a => a.type === 'dose').cost, '+1 Load');
+});
+
+test('the optional channel keeps the result, resumes a draft, and leaves a single record', () => {
+  const A = require('node:assert/strict');
+  const L = require('../game/testlog');
+  const s = E.newRun(7,{layout:24});
+  s.step = 1;
+  E.apply(s,{type:'leave'});
+  for(const p of s.parts)p.cond=0;
+  store = {[L.SAVE]:JSON.stringify(s)};
+  load('');
+  click({key:'begin'});
+  const frozen = state();
+  A.equal(frozen.over.kind,'fall');
+  A.ok(has(/Channel interrupted/));
+  A.ok(!has(/What do you remember/));
+  const choose = (type,id) => press(E.legalActions(state()).find(a=>a.type===type && a.id===id));
+  choose('read','');
+  choose('reply',2);
+  reload(false);
+  A.ok(has(/Reply 2 of 3/));
+  A.ok(has(/Missed: 0 against 13/));
+  choose('later','');
+  A.ok(has(/Ask the assistant/));
+  choose('read','');
+  choose('reply',0);
+  choose('reply',1);
+  reload(false);
+  A.equal(L.read().length,1);
+  A.deepEqual(state().bodies,frozen.bodies);
+  A.deepEqual(state().test,frozen.test);
+  A.equal(state().rng,frozen.rng);
+  click({ui:'new'});
+  A.equal(state().run,2);
+  A.ok(has(/Unrecognized communication/));
+  A.ok(!has(/Channel interrupted/));
+  A.ok(!has(/A turning/));
+  A.ok(!has(/First time/));
+  A.ok(!has(/Entity/));
+});
+
+test('escape keeps the final receipt and closes an unread channel', () => {
+  const A = require('node:assert/strict');
+  const s=E.newRun(7);
+  s.step=1;
+  E.giveUp(s);
+  const next=E.newRun(7,{runs:1,way:s.way});
+  next.step=5;
+  E.apply(next,{type:'leave'});
+  E.apply(next,{type:'begin'});
+  for(const p of next.parts)p.bonus=50;
+  next.test.turn=4;
+  E.apply(next,{type:'hold'});
+  E.apply(next,{type:'end-turn'});
+  A.ok(next.over.win);
+  store={'plebtown-pt050-run':JSON.stringify(next)};
+  load('');
+  look(false);
+  A.ok(has(/Passed: .* against 25/));
+  A.ok(has(/unread message from Body 1/));
+  A.ok(!has(/Read message/));
 });

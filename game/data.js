@@ -1,5 +1,5 @@
 /* Game Prototype · rules and content
-   Everything meant to be pulled around lives in this file: numbers, cards, places, signs, boons, the name, lines, the talk.
+   Numbers, cards, places, signs, boons, the name and legacy talk. See lines.js for Body channel copy.
    The engine (engine.js) reads it and the screen (ui.js) draws it. Change a number here and reload.
    Texts below are built from the numbers beside them, so a changed number changes its sentence too. */
 (function (root) {
@@ -24,7 +24,6 @@
     startParts: 3,            // one producer, one defender, one support; at least two of them can be used on a turn
     targets: [12, 13, 17, 19, 23, 25], // one test per step. Andy: they stay as they are, whatever the body can grow to.
     slots: [3, 4, 5],         // parts you can show in steps 1–2, 3–4 and 5–6, up to this body's ceiling. A part beyond that is carried: no value, no use.
-    ceilingByBody: [3, 3, 4, 4, 5], // PLACEHOLDER for when: the most places a body can grow to, by body number. The last holds from then on. null = always 5
     carryMax: 2,              // parts you can carry on top of that
     swap: true,               // between tests a carried part can take a shown part's place
     heapAtStart: true,        // the first stop of every run is a heap
@@ -58,7 +57,7 @@
     dieNothing: 2,            // a look-again roll up to this finds nothing, and above it a place. Changes are no longer on the die.
     bodiesMax: 12,            // bodies kept on the road; the oldest goes first
 
-    // ---- signs, the talk, boons, the name. The numbers are provisional.
+    // ---- signs, boons and the name. Turning thresholds only finish legacy saves.
     familySigns: true,        // a sign for its family on every card. Andy's.
     speaksToOffer: 3,         // times you speak a way before the voice offers its boon
     offerFloorTalks: 4,       // by this many talks with no boon ever offered, the voice offers the way you have spoken most. Once. 0 = off
@@ -76,7 +75,7 @@
     glitchGlandDestroys: 1,   // parts a Testament Gland destroys when it does things twice. Held by Andy for the parts re-check
     glitchMembraneWearsBoth: true, // a Reciprocal Membrane that does things twice takes the wear of both checks it covers. Held
     bindHealRestores: true,   // a bound pair both at 0, then one healed: both count again. false = the bond is spent once both are at 0
-    inbox: true,              // the thread of what was said can be opened from the top bar. false = it is neither kept nor shown
+    inbox: true,              // keep lines when finishing a legacy turning
     certifiedKept: false,     // Andy, December 9: certifying at a stop lasts that body only. true = for good, as in pt045
 
 
@@ -198,7 +197,7 @@
     certified:  {name: 'Certified',  verb: 'Certify',  text: `Worth ${C.certified} more this run. Ordinary checks aim at certified parts first.`, gain: C.certified},
   };
 
-  // The four boons, one a way. A boon is accepted in the talk and goes on a family, by the sign you then pick, for good.
+  // The four boons in dialogue order. Assign each to a family sign permanently.
   // Every part that wears that sign has it, in every body. kind is what engine.js acts on. Each sentence is a placeholder.
   const B = {times: 2};
   const BOONS = {
@@ -230,7 +229,7 @@
   // Its boon is in BOONS.
   const TRACKS = {mask: {}, ghost: {}, glitch: {}, occult: {}};
 
-  // PLACEHOLDERS: each line says what it is for and nothing more. Andy writes all of it.
+  // Legacy turnings only. Preserve the lines and order to finish saved exchanges.
   // It is one conversation with one voice, only at a turning. The voice is never named and the System never notices it.
   // Your four replies are the four ways, always in the same order, with no label. A way is how you speak, not a subject.
   const TALK = {

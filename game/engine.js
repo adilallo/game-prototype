@@ -1,18 +1,13 @@
 /* Game Prototype · rules engine.
    No screen code: a plain state object goes in, the same kind of object comes out.
    legalActions(state) lists every move open right now; apply(state, action) makes one.
-   A step is: an old body (if one of yours lies here), a stop, a test. Before the first small test of every body after the
-   first there is a turning: one conversation with the other voice, in which your four replies are the four ways.
-   Speaking one way often enough brings the offer of its boon. It is accepted, and the sign screen puts it on one family, for good.
-   A passed Harvest ends the game. Fallen bodies can still be read.
-   The System never waits for an answer: no action in a test is a yes or a no.
-   s.way carries from body to body, out of sight: what was spoken, what is on offer, the boons, the count of how
-   each part was used. The screen must never print it, except s.way.inbox (the thread), the boons, and the count
-   behind the Dev button.
+   A step is an old body, a stop and a test. Optional exchanges live in
+   s.way.channel. Only settled results can send a message or grant capacity.
    s.fx is what the last move did that the screen may animate. It changes no rule. */
 (function (root) {
   'use strict';
   const D = (typeof module !== 'undefined' && module.exports) ? require('./data.js') : root.PLEB_DATA;
+  const C = typeof module !== 'undefined' ? require('./channel.js') : root.PLEB_CHANNEL;
   const R = D.RULES, PARTS = D.PARTS, FAMILIES = D.FAMILIES, DOSES = D.DOSES, STOPS = D.STOPS,
     CHANGES = D.CHANGES, OPENS = D.OPENS, TRACKS = D.TRACKS, TALK = D.TALK, BOONS = D.BOONS, MASKNAME = D.MASKNAME;
   const TRACK_IDS = Object.keys(TRACKS);
@@ -61,11 +56,10 @@
   // carried, and can only take its sign-mate's place. A sign with no boon has no limit. leaving: a part about to go out of view.
   const signFull = (s, fam, leaving) => R.onePerBoon && Boolean(s.way.boons[fam]) &&
     s.parts.some(p => p.shown && p !== leaving && PARTS[p.id].family === fam);
-  // How far this body can grow. It rises over the playthrough, by body number. Nothing on the page explains it.
-  const MAX_SLOTS = R.slots[R.slots.length - 1];
-  const ceiling = s => (R.ceilingByBody ? R.ceilingByBody[Math.min(s.run, R.ceilingByBody.length) - 1] : MAX_SLOTS);
+  // The ceiling freezes at waking. Previewing a later step must use that same limit.
+  const ceiling = s => s.way.channel.eligible;
   const slotsAt = (s, step) => Math.min(R.slots[Math.min(Math.floor(step / 2), R.slots.length - 1)], ceiling(s));
-  const slotsOf = s => slotsAt(s, s.step);
+  const slotsOf = s => slotsAt(s, s.step + Number(Boolean(s.test?.result?.pass)));
   // Which parts exist yet: six of the 18 arrive later in the playthrough.
   const arrived = (s, id) => !PARTS[id].late || !R.thirdPartsFromBody || s.run >= R.thirdPartsFromBody;
   // The count behind the Dev button: how each kind of part fared over the whole playthrough.
@@ -115,6 +109,7 @@
     refreshName(s);
     if (kind === 'fall') leaveBody(s, why);
     post(s, kind);
+    C.event(s, kind);
   }
   function checkEnd(s) {
     if (s.over) return;
@@ -288,7 +283,7 @@
     for (const k of ['spoken', 'side']) x[k] = Object.assign(zero(), x[k]);
     return x;
   }
-  function post(s, cause) { s.way.mail.push(cause); }
+  function post(s, cause) { if (!s.way.mail.includes(cause)) s.way.mail.push(cause); }
   const meet = (s, fam) => { if (!s.way.met.includes(fam)) s.way.met.push(fam); };
   // For testing: a record that starts part-way along, e.g. {spoken: {mask: 2}, boons: {ghost: 'Exit'}}. A family may be given by its place in the list of signs.
   function wayWith(way, given) {
@@ -306,28 +301,14 @@
     return w;
   }
 
-  // ---------- a turning: one conversation with the other voice. News, then this body's part of the story, then your reply:
-  // four of them, one for each way, in the same order every time, with no label. The voice goes on along that way's side.
-  // Where it stands: before the first small test of every body after the first. s.silent: this is the first body, which has none.
-  const turningAt = (s, step) => step === 0 && !s.silent;
+  // A saved turning (or explicit Dev offer) can finish. No new turnings on the road.
+  const turningAt = (s, step) => !s.over && step === s.step && Boolean(s.turning);
   // Everything said at a turning goes on the screen and into the thread. Nothing of the System's is ever passed here.
   function voice(s, text, you) {
     s.turning.lines.push({text, you: Boolean(you)});
     if (R.inbox) s.way.inbox.push({text, you: Boolean(you), run: s.run});
   }
   const opening = g => (g.part === null ? TALK.standing : TALK.story[g.part]);
-  function startTurning(s) {
-    const w = s.way;
-    s.stop = null;
-    const g = s.turning = {stage: 'reply', lines: [], way: null, part: null, side: null};
-    s.phase = 'turning';
-    say(s, `${TALK.place}.`, 'move');
-    const news = w.mail.map(c => TALK.news[c]);
-    w.mail = [];
-    news.filter((x, i) => x && news.indexOf(x) === i).forEach(x => voice(s, x));
-    if (w.story < TALK.story.length) { g.part = w.story; w.story += 1; }
-    voice(s, opening(g).voice);
-  }
   const talks = w => TRACK_IDS.reduce((n, t) => n + w.spoken[t], 0);
   const everOffered = w => TRACK_IDS.some(t => w.ready[t] || w.held[t]);
   // The way spoken most. On a tie, the one spoken latest among those tied.
@@ -384,6 +365,7 @@
     const back = s.turning.back;
     s.way.held[t] = true;
     s.way.ready[t] = false;
+    C.importAwards(s);
     s.turning = null;
     s.fx.push({kind: 'accept'});
     startSign(s, t);
@@ -393,13 +375,12 @@
   // body goes on from where it stood, with no second talk.
   function goOn(s, back) {
     if (!back) return startTest(s);
-    s.silent = true;
     s.phase = back;
   }
   // For testing only: the voice offers a way's boon at the first stop of a body, without the talk. i: the way's place in the list.
   function offerNow(s, i) {
     const t = TRACK_IDS[i];
-    if (!t || s.over || !['stop', 'body'].includes(s.phase) || s.step !== 0 || s.test || s.way.held[t]) return false;
+    if (!t || s.over || s.way.channel.pending || !['stop', 'body'].includes(s.phase) || s.step !== 0 || s.test || s.way.held[t]) return false;
     s.turning = {stage: 'yes', lines: [], way: t, part: null, side: null, back: s.phase};
     s.phase = 'turning';
     voice(s, s.way.ready[t] ? TALK.offer[t].again : TALK.offer[t].voice);
@@ -409,7 +390,7 @@
 
   // ---------- the sign screen: it opens the moment a boon is accepted. One sign is picked, and the boon is on its family for good.
   function signsOpen(s) {
-    const free = FAMILY_IDS.filter(f => !s.way.boons[f]), met = free.filter(f => s.way.met.includes(f));
+    const free = FAMILY_IDS.filter(f => !s.way.boons[f] && !s.way.channel?.assignments[f]), met = free.filter(f => s.way.met.includes(f));
     // If every sign you have met already carries a boon, the rest are shown.
     return R.signsOffered === 'met' && met.length ? met : free;
   }
@@ -426,26 +407,29 @@
     if (g.picked) return [{type: 'sign-go', key: 'sign-go', at: 'flow', label: 'Go on'}];
     return g.signs.map(f => ({type: 'sign-pick', i: FAMILY_IDS.indexOf(f), key: 'sign:' + FAMILY_IDS.indexOf(f), at: 'sign', label: ''}));
   }
+  function equip(s, f, track) {
+    for (const p of s.parts) if (def(p).family === f) {
+      p.boon = track;
+      // P: a part certified earlier in this body loses that the moment no check can land on it.
+      if (!certifiable(p)) p.changes = p.changes.filter(c => c !== 'certified');
+    }
+    // The sign now has one place in the body: of its parts in view, the first stays and the rest are carried.
+    if (R.onePerBoon) s.parts.filter(p => p.shown && def(p).family === f).slice(1).forEach(p => { p.shown = false; see(s, 'carry'); say(s, `You carry ${def(p).name}.`, 'info'); });
+    // With every carried place taken, a carried part that can come out takes the place left open.
+    while (s.parts.length - shownCount(s) > R.carryMax) {
+      const c = s.parts.find(p => !p.shown && !signFull(s, def(p).family));
+      if (!c) break;
+      c.shown = true;
+      say(s, `You bring out ${def(c).name}.`, 'info');
+    }
+  }
   function applySign(s, a) {
     const g = s.sign;
     if (a.type === 'sign-pick') {
       const f = FAMILY_IDS[a.i];
       s.way.boons[f] = g.track;
       g.picked = f;
-      for (const p of s.parts) if (def(p).family === f) {
-        p.boon = g.track;
-        // P: a part certified earlier in this body loses that the moment no check can land on it.
-        if (!certifiable(p)) p.changes = p.changes.filter(c => c !== 'certified');
-      }
-      // The sign now has one place in the body: of its parts in view, the first stays and the rest are carried.
-      if (R.onePerBoon) s.parts.filter(p => p.shown && def(p).family === f).slice(1).forEach(p => { p.shown = false; see(s, 'carry'); say(s, `You carry ${def(p).name}.`, 'info'); });
-      // With every carried place taken, a carried part that can come out takes the place left open.
-      while (s.parts.length - shownCount(s) > R.carryMax) {
-        const c = s.parts.find(p => !p.shown && !signFull(s, def(p).family));
-        if (!c) break;
-        c.shown = true;
-        say(s, `You bring out ${def(c).name}.`, 'info');
-      }
+      equip(s, f, g.track);
       s.fx.push({kind: 'look', i: a.i});
       say(s, BOONS[g.track].text, 'change');
       return;
@@ -469,7 +453,8 @@
       step: 0, phase: 'stop', meet: null, stop: null, route: null, test: null, name: null, maskName: null, labels: [],
       turning: null, sign: null, fx: [],
       evidence: {}, bodies: clone(o.bodies || []), kept: clone(o.kept || {}), way: newWay(o.way), metRun: [], seen: [], log: [], over: null};
-    s.silent = !s.all && s.way.ended < 1;
+    C.wake(s, o.layout ?? seed, Boolean(o.legacyWay && !s.way.channel));
+    activateAwards(s);
     // A record written while certified was for good may still hold it. With the switch off it is dropped here.
     if (!R.certifiedKept) for (const id of Object.keys(s.kept)) s.kept[id].changes = s.kept[id].changes.filter(c => c !== 'certified');
     const ids = Object.keys(PARTS).filter(id => arrived(s, id)), of = role => ids.filter(id => PARTS[id].role === role);
@@ -491,14 +476,15 @@
       if (PARTS[id].withDose && s.doses.length < R.doseMax) s.doses.push(pick(s, standardDoses()));
     }
     say(s, `Run ${s.run}. You come to with ${s.parts.length} parts and ${s.credit} Credit.`, 'depth');
-    if (owed(s)) startSign(s, owed(s), true); else enterStep(s);
+    enterStep(s);
     refreshName(s);
     return s;
   }
   // Preserve an old final test already on the table, including its hidden draws.
   // Anything still ahead on the road uses the new finale.
   function resume(s) {
-    delete s.way.key;
+    s.way = newWay(s.way);
+    C.migrate(s);
     if (s.meet) delete s.meet.pieces;
     if (!s.over && !(s.step === STEPS - 1 && s.test)) {
       s.schedule[2] = 'harvest';
@@ -511,9 +497,11 @@
   // A practice boon attaches to one sign without changing the deal or real progress.
   function practice(seed, id, rng, boon, partIndex = 0) {
     const s = newRun(seed);
+    s.practice = true;
     if (id === 'harvest') {
       s.step = STEPS - 1;
-      s.run = R.ceilingByBody.length;
+      s.run = 5;
+      s.way.channel.eligible = 5;
       const pool = shuffle(s, Object.keys(PARTS).filter(k => !s.parts.some(p => p.id === k)));
       while (s.parts.length < slotsOf(s) && pool.length) addPart(s, pool.pop());
       if (TRACK_IDS.includes(boon) && s.parts[partIndex]) {
@@ -555,6 +543,7 @@
   function reachStop(s) {
     s.meet = null;
     makeStop(s);
+    if (s.step && heapAt(s, s.step)) C.guidance(s.way.channel, 'heap');
   }
   const bodyHere = s => (s.meet ? s.bodies.find(b => b.id === s.meet.id) || null : null);
   function meetActions(s) {
@@ -733,7 +722,7 @@
 
   function leaveStop(s) {
     s.stop = null;
-    if (turningAt(s, s.step)) return startTurning(s);
+    s.way.channel.notice = s.way.channel.tip = s.way.channel.receipt = null;
     startTest(s);
   }
 
@@ -754,11 +743,11 @@
     return rows.length ? {head: rows[0].fam, lead: (rows[1] || rows[0]).fam} : {head: null, lead: null};
   }
   const kindFamily = (s, kind) => Object.keys(s.way.boons).find(f => BOONS[s.way.boons[f]].kind === kind) || null;
-  function refreshName(s) {
+  function refreshName(s, stream = s) {
     const r = readSigns(s), own = kindFamily(s, 'worth');
     const worn = Boolean(own && s.parts.some(p => isShown(p) && def(p).family === own));
     // A name of your own: one piece from each row, dealt the first moment a part of that family is in view, kept for the body.
-    if (worn && !s.maskName) s.maskName = MASKNAME.slice(0, Math.max(1, R.maskNameSlots)).map(row => pick(s, row));
+    if (worn && !s.maskName) s.maskName = MASKNAME.slice(0, Math.max(1, R.maskNameSlots)).map(row => pick(stream, row));
     // A word is a list of pieces, so the two words of a bound pair can be run together as one.
     const live = s.parts.filter(p => isShown(p) && working(p)), words = [], done = [];
     const piece = p => ({id: p.id, gap: R.nameMarks && boonKind(p) === 'unseen', twice: R.nameMarks && boonKind(p) === 'twice'});
@@ -1243,13 +1232,14 @@
         if (met) { s.credit += R.askBonus; line(`You did what it asked. +${R.askBonus} Credit.`, 'label'); }
         s.labels.push({step: s.step, title: t.name.title, met});
       }
-      if (!last && (pass || !R.missEnds) && slotsAt(s, s.step + 1) > slotsOf(s)) { see(s, 'grow'); line(`From here your body can show ${slotsAt(s, s.step + 1)} parts.`, 'info'); }
+      if (!last && (pass || !R.missEnds) && slotsAt(s, s.step + 1) > slotsAt(s, s.step)) { see(s, 'grow'); line(`From here your body can show ${slotsAt(s, s.step + 1)} parts.`, 'info'); }
     }
     s.phase = 'result';
     if (last && pass) end(s, 'win', 'You are out.');
     else if (!pass && R.missEnds) end(s, 'fall', t.variant === 'harvest' ? 'The System takes this body.' : 'You missed the target.');
     else if (last) end(s, 'fall', 'Liquidated at the last test.');
     checkEnd(s);
+    if (pass && !s.over) C.event(s, 'pass');
   }
   // A thing a part does once a test, before you act. P: for a part that does things twice the repeat is a second go in
   // the same test, when you choose, as the table in the Glitch paper has it.
@@ -1407,6 +1397,7 @@
       case 'continue': {
         if (s.over) break;
         s.step += 1;
+        activateAwards(s);
         enterStep(s);
         break;
       }
@@ -1415,7 +1406,34 @@
   }
 
   // ---------- the doors the screen uses
+  // Signing during setup, a drawn test, its receipt or a fall reserves the
+  // sign now. Apply it only as we enter a new step or deal a new body.
+  function activateAwards(s) {
+    const c = s.way.channel;
+    for (const [f, track] of Object.entries(c.assignments)) {
+      s.way.boons[f] = track;
+      equip(s, f, track);
+    }
+    c.assignments = {};
+  }
+  function channelActions(s) {
+    const c = s.way.channel;
+    if (!c || s.practice || s.over?.win || (!s.over && ['turning','sign'].includes(s.phase))) return [];
+    const out = C.actions(c);
+    const assigned = Object.values(s.way.boons).concat(Object.values(c.assignments));
+    for (const [track, t] of TRACK_IDS.entries()) {
+      if (!s.way.held[t] || assigned.includes(t)) continue;
+      for (const f of signsOpen(s)) {
+        const i = FAMILY_IDS.indexOf(f);
+        out.push({type:'assign', at:'channel', track, i, key:'assign:' + track + ':' + i});
+      }
+    }
+    return out;
+  }
   function legalActions(s) {
+    return roadActions(s).concat(channelActions(s));
+  }
+  function roadActions(s) {
     if (s.over) return [];
     switch (s.phase) {
       case 'body': return meetActions(s);
@@ -1429,6 +1447,21 @@
     return [];
   }
   function apply(s, a) {
+    // Bind each click to its original exchange and menu. Never fall through
+    // to a road action, settlement, RNG, or a second result on stale input.
+    if (a.at === 'channel' || ['assign','read','later','reply'].includes(a.type)) {
+      const action = channelActions(s).find(x => x.key === a.key && x.type === a.type);
+      if (!action) return s;
+      if (action.type !== 'assign') C.apply(s.way, action);
+      else {
+        s.way.channel.assignments[FAMILY_IDS[action.i]] = TRACK_IDS[action.track];
+        if (!s.over && !s.test) {
+          activateAwards(s);
+          refreshName(s, {rng:s.seed ^ 0x4d41534b});
+        }
+      }
+      return s;
+    }
     if (s.over) return s;
     s.fx = [];
     if (a.type === 'bind') applyBind(s, a);
@@ -1456,10 +1489,14 @@
   function giveUp(s) {
     if (s.over) return s;
     if (s.step > 0 || (s.test && s.test.result)) end(s, 'fall', 'You stopped here.');
-    else s.over = {kind: 'fall', win: false, why: 'You stopped before the first test.', step: s.step, nobody: true};
+    else {
+      s.over = {kind: 'fall', win: false, why: 'You stopped before the first test.', step: s.step, nobody: true};
+      C.importAwards(s);
+      C.event(s, 'retry');
+    }
     return s;
   }
-  const ENGINE = {newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText, coveringValve, routeNotice,
+  const ENGINE = {line:C.line, newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText, coveringValve, routeNotice,
     sees, activeGuard, turnStop, checkAims, fieldRoll, rollNow, isShown, inPlay: isShown, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
     newWay, wayWith, turningAt, offerNow, nameOf, nameTag, nameText, floorHeld, certifiable, targetOf, signsOpen, TRACK_IDS, FAMILY_IDS};
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;

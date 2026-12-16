@@ -1,15 +1,11 @@
 /* Game Prototype · six big tests · the screen. Draws the state and turns clicks into engine actions.
-   state.way (what was spoken, which boons are on offer) is never drawn, except by the one test line behind ?show=1,
-   the thread of what was said (state.way.inbox), the boons (each lays its look over the cards of its family, and its
-   sentence is said once), and the count of parts behind the Dev button.
-   No way is named, counted, coloured or marked anywhere on the page, and no family is named: not in text, not in a class
-   or a data attribute. A family is only ever its sign. A look's class says only which of the four it is, by number. */
+   The optional Body channel shares a save with the road. Practice has neither messages nor awards. */
 (function () {
   'use strict';
   const D = window.PLEB_DATA, E = window.PLEB_ENGINE, L = window.PLEB_LOG, R = D.RULES;
   const SAVE = L.SAVE, KNOWN = L.PREFIX + 'known', BODIES = L.PREFIX + 'bodies', KEPT = L.PREFIX + 'kept', WAY = L.PREFIX + 'way';
   const params = new URLSearchParams(location.search);
-  // For testing. ?all=1: looking again from the first stop, a turning in the first body, old bodies open on the first visit.
+  // For testing. ?all=1: looking again from the first stop, old bodies open on the first visit.
   // ?show=1: one line with the hidden record. ?spoken=mask:2,ghost:3: start with those ways spoken that often.
   // ?boons=mask:Yield,occult:3: start with those boons held, each on a family given by name or by its place among the signs.
   // A quick try opens in its own tab. No reading, resetting or writing run data there.
@@ -76,16 +72,16 @@
   function start(seed, given) {
     const k = readKnown(), way = read(WAY, null);
     state = E.newRun(seed === undefined ? Math.floor(Math.random() * 1e9) : seed,
-      {bodies: read(BODIES, []), kept: read(KEPT, {}), way: given ? E.wayWith(way, given) : way, runs: k.runs, met: k.met, all: ALL});
+      {bodies: read(BODIES, []), kept: read(KEPT, {}), way: given ? E.wayWith(way, given) : way, legacyWay: Boolean(way), runs: k.runs, met: k.met, all: ALL});
     if (seed !== undefined || given || ALL) state.devFrom = 0;
     picking = null;
     sync();
     render();
   }
-  // The Dev bar: a new body in which the voice offers one boon at once, without the talk. A sign still owed comes first.
+  // The Dev shortcut can open a legacy offer when no exchange is waiting.
   function jump(i) {
     const k = readKnown();
-    state = E.newRun(Math.floor(Math.random() * 1e9), {bodies: read(BODIES, []), kept: read(KEPT, {}), way: read(WAY, null), runs: k.runs, met: k.met, all: ALL});
+    state = E.newRun(Math.floor(Math.random() * 1e9), {bodies: read(BODIES, []), kept: read(KEPT, {}), way: read(WAY, null), legacyWay: true, runs: k.runs, met: k.met, all: ALL});
     state.devFrom = 0;
     E.offerNow(state, i);
     picking = null;
@@ -95,25 +91,32 @@
   // A button for each boon not yet held, told apart by its sentence. Nothing here names a way.
   // Then the shortcuts for testing, and the count of how each part has fared over the whole playthrough.
   function devBar() {
-    const offers = E.TRACK_IDS.map((t, i) => (state.way.held[t] ? '' : `<button class="btn small" data-ui="jump" data-i="${i}">${esc(D.BOONS[t].text)}</button>`)).join('') || 'all four are held.';
+    const offers = state.way.channel.pending ? 'Finish the waiting exchange first.' : E.TRACK_IDS.map((t, i) => (state.way.held[t] ? '' : `<button class="btn small" data-ui="jump" data-i="${i}">${esc(D.BOONS[t].text)}</button>`)).join('') || 'all four are held.';
     const live = !state.over, c = state.way.count;
     const cuts = BILLS.map(b => `<button class="btn small" data-ui="dev-bill" data-b="${b}"${live && state.bills[b] < R.billActsAt ? '' : ' disabled'}>${E.BILL_NAMES[b]} to ${R.billActsAt}</button>`).join('') +
       `<button class="btn small" data-ui="dev-credit"${live ? '' : ' disabled'}>Credit +5</button><button class="btn small" data-ui="dev-count">Clear the count</button>`;
     const rows = Object.keys(D.PARTS).map(id => { const x = c[id] || {}; return `<tr><td>${esc(D.PARTS[id].name)}</td>${['offered', 'taken', 'shown', 'used', 'broke'].map(k => `<td>${x[k] || 0}</td>`).join('')}</tr>`; }).join('');
     return `<div class="devbar"><div>Offer at once: ${offers}</div><div>${cuts}</div>` +
       `<a href="?try=stress" target="_blank" rel="noopener">Try the six big tests ↗</a> · <a href="?try=harvest" target="_blank" rel="noopener">Try Harvest ↗</a> · <a href="log.html" target="_blank" rel="noopener">Big test log ↗</a>` +
-      `<details class="counts"><summary>Parts so far</summary><table><tr><th></th><th>Offered</th><th>Taken</th><th>Shown at a test</th><th>Used</th><th>Broke</th></tr>${rows}</table></details></div>`;
+      `${trace()}<details class="counts"><summary>Parts so far</summary><table><tr><th></th><th>Offered</th><th>Taken</th><th>Shown at a test</th><th>Used</th><th>Broke</th></tr>${rows}</table></details></div>`;
   }
   let after = null;
   const canShow = () => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && typeof app.querySelector === 'function' && typeof document.createElement === 'function' && Boolean(document.body) && typeof document.body.animate === 'function';
   function dispatch(a) {
     if (after) return;
+    if (a.at === 'channel') {
+      if (a.type === 'assign' && !confirm('Assign this boon to this sign permanently?')) return;
+      E.apply(state, a);
+      write(WAY, state.way);
+      write(SAVE, state);
+      return render();
+    }
     let before = a.type === 'end-turn' && canShow() ? E.clone(state) : null;
     state = E.apply(state, a);
     // With no working part in view and only a plain Hold, nothing can take
     // a price or a check. Still run each turn, checking for choices anew.
     while (state.phase === 'act' && !state.over) {
-      const left = E.legalActions(state);
+      const left = E.legalActions(state).filter(a => a.at !== 'channel');
       if (left.length !== 1) break;
       const forced = left[0];
       if (forced.type === 'hold' && !state.parts.some(p => p.shown && E.working(p))) {
@@ -183,8 +186,6 @@
   // What the last move did that the page may animate, and only straight after the move.
   let fresh = false;
   const fx = kind => (fresh ? (state.fx || []).filter(x => x.kind === kind) : []);
-  // The thread can be opened at any time except inside a test, and only once something has been said.
-  const inboxOpen = () => R.inbox && state.way.inbox.length > 0 && !(!state.over && ['setup', 'act', 'result'].includes(state.phase));
 
   // ---------- this turn: what the player is shown before acting
   function aimInfo(uid, guardSpent = false) {
@@ -250,8 +251,9 @@
   // ---------- pieces of the page
   function header() {
     if (trial) return `<header class="top"><div><span class="brand">GAME PROTOTYPE</span> <span class="sub">Practice · same body</span></div><a href="log.html?practice=1&amp;deal=${state.seed}" target="_blank" rel="noopener">Practice log ↗</a><a href="./">Back to game</a></header>`;
-    return `<header class="top"><div><span class="brand">GAME PROTOTYPE</span> <span class="sub">run ${state.run}</span></div>` +
-      `<div>${inboxOpen() ? `<button class="btn quiet" data-ui="inbox">${esc(D.TALK.inbox)}</button>` : ''}<button class="btn quiet" data-ui="panel">What you know${readKnown().fresh ? '<i class="dot"></i>' : ''}</button>` +
+    const link = !state.turning && state.phase !== 'sign' ? '<a class="jump-channel" href="#channel">Body channel</a>' : '';
+    return `<header class="top"><div><span class="brand">GAME PROTOTYPE</span> <span class="sub">run ${state.run}</span></div>${link}` +
+      `<div><button class="btn quiet" data-ui="panel">What you know${readKnown().fresh ? '<i class="dot"></i>' : ''}</button>` +
       `<button class="btn quiet" data-ui="new">New run</button><button class="btn quiet${dev ? ' active' : ''}" data-ui="dev" aria-pressed="${dev}">Dev</button></div></header>`;
   }
   // Small versions of the check diamonds and market discs. No new sign on a part.
@@ -273,7 +275,7 @@
     return `<div class="outlook"><span class="eyebrow">Depth ${d + 1} · Step ${step}</span>` +
       `<strong>${emblem(id)}${spec.name} · ${E.targetOf(step - 1)}</strong><span class="cue">${spec.cue}</span></div>`;
   }
-  // The strip shows a turning from waking, wherever one stands.
+  // Only an active legacy conversation gets a node on the road.
   function path() {
     if (trial) return '<nav class="trials">' + Object.entries(D.TESTS).map(([id, spec]) =>
       `<a href="?try=${id}&amp;deal=${state.seed}" ${trial === id ? 'aria-current="page"' : ''}>${emblem(id)}${spec.name}</a>`).join('') + `<a href="?try=${trial}">New body ↻</a></nav>`;
@@ -313,6 +315,10 @@
     }
     const alive = state.parts.filter(E.working).length;
     html += `<div class="stat"><span class="k">Body</span><span class="n">${alive} of ${state.parts.length} working</span></div>`;
+    if (!trial) {
+      const c = state.way.channel;
+      html += `<div class="stat"><span class="k">Places</span><span class="n">${E.slotsOf(state)} open · limit ${c.eligible} · next body up to ${c.unlocked}</span></div>`;
+    }
     return html + '</div>';
   }
   // The System's name for this body: on every screen from waking, also where its strip is not. Nothing says why a word is in it.
@@ -328,10 +334,16 @@
   function nameRow(dealt) {
     return `<div class="namebox${dealt ? ' dealt' : ''}"><span class="k">The System calls you</span><span class="nm">${renderTag(E.nameTag(state))}</span></div>`;
   }
-  // ?show=1 only: the hidden record, for testing. This is the one place a way or a family is named on the page.
+  // Development only. The player channel never shows scores or layout controls.
   function showLine() {
-    const w = state.way, T = E.TRACK_IDS, list = o => T.map(t => `${t} ${o[t]}`).join(', ');
-    return `<div class="showline">spoken: ${list(w.spoken)} (a boon is offered at ${R.speaksToOffer}) · offered and waiting: ${T.filter(t => w.ready[t]).join(', ') || 'none'} · held: ${T.filter(t => w.held[t]).join(', ') || 'none'} · boons: ${Object.keys(w.boons).map(f => `${f} ${w.boons[f]}`).join(', ') || 'none'} · signs met: ${w.met.join(', ') || 'none'} · story parts told: ${w.story} · news waiting: ${w.mail.length} · thread: ${w.inbox.length} lines</div>`;
+    const c = state.way.channel;
+    return `<div class="showline">Layout ${c.layout} · ${c.talk.history.length} exchanges · ${c.talk.held.length} boons</div>`;
+  }
+  function trace() {
+    if (!dev && !SHOW) return '';
+    const c = state.way.channel;
+    const record = {layout:c.layout, exchanges:c.talk.history, pending:c.pending, signs:{...state.way.boons,...c.assignments}};
+    return `<details class="trace"><summary>Conversation trace</summary><pre>${esc(JSON.stringify(record, null, 2))}</pre></details>`;
   }
   function changeLines(p) {
     return (p.changes || []).filter(id => D.CHANGES[id]).map(id => {
@@ -525,7 +537,7 @@
   // no pay, no bills. The voice is never named, and nothing says which way a reply belongs to or what it leads to.
   function turningStage() {
     const g = state.turning, replies = buttons(a => a.at === 'talk');
-    return `<div class="eyebrow">${esc(D.TALK.place)}</div>` + said(g.lines) + (replies ? `<div class="replies">${replies}</div>` : '') +
+    return `<div class="eyebrow">${wording('sender')}</div>` + said(g.lines) + (replies ? `<div class="replies">${replies}</div>` : '') +
       `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
   }
   // The sign screen. Nothing on it but the signs, and no word until one is picked: then that boon's sentence, once.
@@ -536,11 +548,65 @@
     return (R.boonToldAtPick ? `<p class="prompt">${esc(D.BOONS[g.track].text)}</p>` : '') +
       `<div class="signs">${g.signs.map(f => `<button class="btn sign-btn" data-key="sign:${E.FAMILY_IDS.indexOf(f)}" data-n="0">${glyph(f, 64)}</button>`).join('')}</div>`;
   }
-  // The thread: every message and the reply given, in order, across bodies. Read only.
-  function inboxSheet() {
-    const runs = [];
-    for (const l of state.way.inbox) { if (!runs.length || runs[runs.length - 1].run !== l.run) runs.push({run: l.run, lines: []}); runs[runs.length - 1].lines.push(l); }
-    return `<h2>${esc(D.TALK.inbox)}</h2>` + runs.map(r => `<div class="eyebrow">Run ${r.run}</div>${said(r.lines)}`).join('');
+  const wording = id => esc(E.line(id).text);
+  function guidance() {
+    const tip = state.way.channel.tip;
+    return trial || !tip ? '' : `<div class="guidance"><button class="btn small" data-ui="dismiss" aria-label="Dismiss guidance">×</button><b>First time</b> ${esc(tip.text)}</div>`;
+  }
+  function channelHistory(c) {
+    const rows = [];
+    function row(who, when, text, css = '') {
+      rows.push(`<li class="${css}"><b>${who}</b> · ${esc(when)}<p>${esc(text)}</p></li>`);
+    }
+    for (const m of state.way.inbox) row(m.you ? 'You' : wording('sender'), 'Run ' + m.run, m.text);
+    for (let i = 0; i <= c.transcript.length; i++) {
+      for (const m of c.assistant) if (m.position === i) row('System assistant', 'This attempt', m.text, 'routine');
+      const m = c.transcript[i];
+      if (!m) break;
+      const when = m.sent && m.sent !== m.body ? m.sent + ' · opened in ' + m.body : m.body;
+      row(m.you ? 'You' : wording('sender'), when, (m.intro ? m.intro + ' · ' : '') + m.line.text);
+    }
+    return `<details class="history"><summary>Channel history</summary><ol>${rows.join('')}</ol></details>`;
+  }
+  function awards(c) {
+    let html = '';
+    for (const [track, t] of E.TRACK_IDS.entries()) {
+      const choices = Object.values(current).map(g => g[0]).filter(a => a.type === 'assign' && a.track === track);
+      if (!choices.length) continue;
+      html += `<details class="award"><summary>Assign boon · ${esc(D.BOONS[t].text)}</summary>
+        <p>Choose a permanent sign for future tests. Only one matching part can be in view.</p>
+        ${choices.map(a => {
+          const f = E.FAMILY_IDS[a.i], parts = state.parts.filter(p => E.def(p).family === f).map(p => E.def(p).name);
+          return `<button class="btn" data-key="${a.key}" aria-label="Assign to ${esc(D.SIGNS[f].shape)}">${glyph(f, 22)} ${esc(parts.join(', ') || D.SIGNS[f].shape)}</button>`;
+        }).join('')}</details>`;
+    }
+    for (const [f,t] of Object.entries(c.assignments)) html += `<p>${glyph(f)} From the next test · ${esc(D.BOONS[t].text)}</p>`;
+    return html;
+  }
+  function bodyChannel() {
+    if (trial || state.practice || (!state.over && state.turning)) return '';
+    const c = state.way.channel, p = c.pending, won = state.over?.win;
+    const help = state.over ? 'fall' : state.step === 5 || c.notice?.id === 'advice.harvest' ? 'harvest' : state.test && !state.test.result ? 'test' : 'places';
+    const interrupt = p && !won && (p.fresh || p.open);
+    let html = '<h3>Body channel</h3>';
+    if (c.notice) html += `<div class="routine"><b>System assistant</b><p>${esc(c.notice.text)}</p></div>`;
+    if (c.receipt && !won) html += `<p class="sent">You · ${esc(c.receipt.text)}</p>`;
+    if (p && !won) {
+      if (p.warning && p.fresh) html += `<p class="interruption">${wording('interrupted')}</p>`;
+      html += `<div class="incoming"><b>${wording('sender')}</b><small>${esc(p.sent)} · ${esc(p.source.text)}</small>`;
+      if (p.open) {
+        html += `<p>${p.intro ? '<strong>' + esc(p.intro) + '</strong> · ' : ''}${esc(p.prompt.text)}</p>`;
+        for (const step of p.steps) html += `<p class="sent">You · ${esc(step.selected.text)}</p>`;
+        html += `<small>Reply ${p.replies.length+1} of ${p.plan.length}</small>`;
+      }
+      html += buttons(a => a.at === 'channel' && a.type !== 'assign') + '</div>';
+    }
+    if (won && p) html += `<p>You escaped with an ${p.read ? 'unfinished' : 'unread'} message from ${esc(p.sent)}.</p>`;
+    if (!won) {
+      html += awards(c);
+      if (!interrupt) html += `<details><summary>Ask the assistant</summary><p>${wording('help.'+help)}</p></details>`;
+    }
+    return `<section class="channel" id="channel">${html}${channelHistory(c)}</section>`;
   }
   function stopStage() {
     const st = state.stop, th = st.thing;
@@ -576,7 +642,9 @@
     return html + (own ? `<div class="flow">${own}</div>` : '') +
       `<div class="flow">${broke ? `<button class="btn" disabled>Look again <span class="cost">${R.lookPrice} Credit</span></button>` : ''}${buttons(a => a.at === 'flow')}</div>`;
   }
-  const winStage = () => '<div class="winscreen"><p>You are out.</p><button class="btn primary" data-ui="newgame">New game</button></div>';
+  const winStage = () => `<div class="winscreen"><p>You are out.</p>
+    ${state.test?.result ? resultLines(state.test.result) : ''}
+    ${bodyChannel()}<button class="btn primary" data-ui="newgame">New game</button></div>`;
   function endStage() {
     const o = state.over, result = state.test && state.test.result ? resultLines(state.test.result) : '';
     if (trial) return `<h2>${esc(o.why)}</h2>${result}${retry()}`;
@@ -660,14 +728,13 @@
     const pickBar = picking ? `<div class="pickbar">${picked !== null ? 'Choose the second part.' : PICK[current[picking][0].type] || 'Choose a part.'} <button class="btn quiet" data-ui="cancel">Cancel</button></div>` : '';
     // At a turning the System's strip is not drawn: no Credit, no bills. Its name for you stays.
     const away = !state.over && state.phase === 'turning';
-    if (panel === 'inbox' && !inboxOpen()) panel = false;
-    const sheet = panel ? `<div class="overlay" data-ui="close"><div class="sheet">${panel === 'inbox' ? inboxSheet() : knowSheet()}<p><button class="btn primary" data-ui="close">Close</button></p></div></div>` : '';
+    const sheet = panel ? `<div class="overlay" data-ui="close"><div class="sheet">${knowSheet()}<p><button class="btn primary" data-ui="close">Close</button></p></div></div>` : '';
     // The sign screen is a screen of its own: the signs and your body, and nothing of the road, the System or the log.
     // It comes in after a yes with a short animation.
     if (!trial && state.over && state.over.win) app.innerHTML = winStage();
     else if (signing) app.innerHTML = header() + (dev ? devBar() : '') + (SHOW ? showLine() : '') + nameRow(fx('look').length > 0 && Boolean(state.name.own)) + `<div class="cols solo"><main><section class="stage sign${fx('accept').length ? ' arrive' : ''}">${stage}</section>${pickBar}${body()}</main></div>` + sheet;
     else app.innerHTML = header() + (dev ? devBar() : '') + path() + (away ? '' : status()) + nameRow() + (SHOW ? showLine() : '') +
-      `<div class="cols"><main><section class="stage${away ? ' voice' : ''}">${stage}</section>${pickBar}${body()}${hand()}</main><aside>${log()}</aside></div>` + sheet;
+      `<div class="cols road${inTest() ? ' playing' : ''}"><div class="scene">${state.phase === 'result' ? '' : guidance()}<section class="stage${away ? ' voice' : ''}">${stage}</section>${state.phase === 'result' ? guidance() : ''}</div><aside>${bodyChannel()}${log()}</aside><main>${pickBar}${body()}${hand()}</main></div>` + sheet;
     const box = document.getElementById('log');
     if (box) box.scrollTop = box.scrollHeight;
     const road = app.querySelector?.('.path'), here = road?.querySelector('.here');
@@ -809,6 +876,7 @@
       const g = current[key.dataset.key];
       if (g[0].pick && key.dataset.n === undefined) { picking = picking === key.dataset.key ? null : key.dataset.key; picked = null; return render(); }
       const a = g[Number(key.dataset.n || 0)];
+      if (a.at === 'channel' && e.detail > 1) return;
       if (a.fatal && !confirm(FATAL)) return;
       return dispatch(a);
     }
@@ -823,13 +891,15 @@
       if (cmd === 'close' && e.target.closest('.sheet') && !e.target.closest('button')) return;
       if (cmd === 'jump') {
         if (!state.over) { state = E.giveUp(state); sync(); }
+        if (state.way.channel.pending) return render();
         return jump(Number(ui.dataset.i));
       }
       if (cmd === 'new') {
         if (!state.over) {
-          if (!confirm('Stop this run here and start another?')) return;
+          if (!confirm(state.step || state.test?.result ? 'Stop this run and leave a body here?' : 'Stop this run here and start another?')) return;
           state = E.giveUp(state);
           sync();
+          if (!state.over.nobody) return render();
         }
         return start();
       }
@@ -845,7 +915,11 @@
         return start();
       }
       if (cmd === 'panel') { panel = 'know'; const k = readKnown(); k.fresh = 0; write(KNOWN, k); }
-      if (cmd === 'inbox') panel = 'inbox';
+      if (cmd === 'dismiss') {
+        state.way.channel.tip = null;
+        write(WAY, state.way);
+        write(SAVE, state);
+      }
       if (cmd === 'close') panel = false;
       if (cmd === 'cancel') { picking = null; picked = null; }
       if (cmd === 'dev') { dev = !dev; try { localStorage.setItem(DEVKEY, dev ? 'on' : 'off'); } catch (e) { /* blocked storage: the setting lasts until reload */ } }
@@ -868,6 +942,14 @@
     state = E.practice(seed, trial, Math.floor(Math.random() * 5e8), E.TRACK_IDS[gift - 1], onPart);
     render();
   } else if (seeded || GIVEN) start(seeded ? Number(asked) : undefined, GIVEN);
-  else if (saved && saved.version === 50) { state = E.resume(saved); L.record(state); render(); }
-  else start();
+  else if (saved && saved.version === 50) {
+    const legacy = !saved.way?.channel;
+    state = E.resume(saved);
+    if (legacy) {
+      write(WAY, state.way);
+      write(SAVE, state);
+    }
+    L.record(state);
+    render();
+  } else start();
 })();

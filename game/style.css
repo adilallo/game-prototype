@@ -331,3 +331,46 @@ a.btn { display:inline-block; text-decoration:none; }
   .turn { min-width:0; padding:4px; }
   .turn .k { font-size:9px; letter-spacing:0; }
 }
+
+/* Results stay in the scene while the channel changes independently. */
+.road { grid-template-rows:auto 1fr; row-gap:0; }
+.road aside { grid-column:2; grid-row:1 / 3; }
+.road main { grid-column:1; }
+.road > * { min-width:0; }
+.guidance { margin:0 0 12px; border-left:3px solid var(--defender); background:#e7eef4; padding:10px 12px; }
+.guidance b { color:#244b72; margin-right:6px; }
+.guidance .btn { float:right; margin:-4px -5px 0 6px; }
+.channel { font-size:14px; overflow-wrap:anywhere; }
+.channel h3 { color:var(--ink); }
+.channel details, .channel + .logfold { border-top:1px solid var(--line); padding:9px 0; }
+.channel + .logfold { padding-bottom:0; }
+.channel summary, .trace summary { cursor:pointer; font-weight:600; }
+.channel .routine { color:#244b72; }
+.incoming { background:#f1ebfa; color:#462569; margin:8px 0; border-left:3px solid var(--accent); padding:10px; }
+.incoming small { display:block; margin:3px 0 7px; }
+.incoming .btn { border-color:#cfbfdf; min-height:36px; text-align:left; }
+.incoming [data-key^="read"] { color:white; background:var(--accent); }
+.incoming [data-key^="reply"] { width:100%; }
+.incoming [data-key^="later"] { background:transparent; }
+.incoming .btn:hover { border-color:var(--accent); }
+.interruption { color:var(--warn); font-weight:600; }
+.sent { font-style:italic; }
+.history ol { list-style:none; padding:0; margin:10px 0 0; overflow:auto; max-height:40vh; }
+.history li { color:#533470; font-size:12px; margin-bottom:12px; }
+.history p { margin:2px 0; font-size:14px; }
+.award summary { color:var(--good); }
+.award .btn { min-height:42px; }
+.award .sign { vertical-align:middle; }
+.trace pre { max-height:42vh; white-space:pre-wrap; overflow:auto; overflow-wrap:anywhere; }
+.winscreen .channel { max-width:350px; padding:12px; }
+@media (max-width:900px) {
+  .road { grid-template-columns:minmax(0,1fr); grid-template-rows:auto; }
+  .road aside { grid-column:1; grid-row:auto; margin-bottom:12px; }
+  .channel summary { padding:3px 0; }
+  .incoming .btn { min-height:44px; }
+}
+.jump-channel { display:none; }
+@media (max-width:900px) {
+  .jump-channel { display:inline; font-size:12px; padding:4px 0; }
+  .road.playing aside { order:1; margin-top:12px; }
+}

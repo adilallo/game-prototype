@@ -32,12 +32,12 @@ The ordinary targets remain 12, 17, 23 and the big targets 13, 19, 25. The first
 
 ### Building the body
 
-Wake with 3 Credit, zero bills and one producer, defender and support. A part’s role governs the deal. Its sign belongs to one of six families. Two kinds from each family are available at first. The third of each arrives on body 3. Every body starts with three places. Bodies 1 and 2 stay at three, bodies 3 and 4 can reach four, and body 5 onward can reach five. The fourth place opens after test 2 and the fifth after test 4 when unlocked.
+Wake with 3 Credit, zero bills and one producer, defender and support. A part’s role governs the deal. Its sign belongs to one of six families. Two kinds from each family are available at first. The third of each arrives on body 3. Every body starts with three places. Passing test 2 qualifies future bodies for four and passing test 4 qualifies them for five. Each body keeps its waking limit and must pass those tests again to open the places.
 
 - A free heap at waking and after each increase in places offers a choice of parts. Heaps are the only source of new parts. A carried part contributes no value or abilities. Carry up to two, swap between tests or fill a vacancy before acting on a later turn. A broken part still occupies a place.
 - From step 2, Look again costs 1 Credit and replaces the place. Up to two looks per stop are allowed. A 1 or 2 on the die finds nothing. The Certifier adds 2 value for this body. Ghost cannot be certified.
 - The Assistant routes to a service for 1 Offload. A working Transit Joint in view routes for free and can also choose the desk. A guaranteed heap precedes a promised service. No route starts at step 6. The booking stays in place until arrival. You cannot book another destination while waiting.
-- The System gives one changing name from waking. It asks nothing and pays nothing. The first body is silent. On later bodies a turning follows the first stop. A third matching opening reply can earn a boon. If none has been offered by conversation four, the most spoken track gets the offer, with the latest breaking ties. Choose a sign you have met that has no boon. Only one part of that sign can be shown at a time. The dialogue canvas separately explores earned capacity.
+- The System gives one changing name from waking. It asks nothing and pays nothing. Open the [Body channel](body-channel.md) for assistant help and optional messages. The first message arrives at a fall. Leave a reply unfinished across bodies or ignore every message and escape. Assign each earned boon to an unused sign you have met. If none is available, choose any unused sign. Only one matching part can be shown at a time.
 
 ### Turns and bills
 

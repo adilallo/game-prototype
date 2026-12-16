@@ -7,7 +7,7 @@ const D = require('../game/data.js');
 
 function body(ids, step = 0, boons = {}) {
   const s = E.newRun(7, {runs: 4, way: E.wayWith(null, {boons})});
-  s.silent = true;
+  s.way.channel.eligible = s.way.channel.unlocked = 5;
   s.step = step;
   s.doses = [];
   s.parts = ids.map((id, i) => {

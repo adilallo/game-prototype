@@ -13,7 +13,7 @@ function go(s, type, fields = {}) {
 function setup(boons = {}, step = 1) {
   const s = E.newRun(7, {runs: 4});
   s.step = step;
-  s.way = E.wayWith(null, {boons});
+  s.way = E.wayWith(s.way, {boons});
   s.parts = ['eye', 'governor', 'furnace'].map((id, i) => ({
     ...s.parts[i], id, uid: i+1, max: D.PARTS[id].cond, cond: D.PARTS[id].cond,
     boon: s.way.boons[D.PARTS[id].family] || null
@@ -118,5 +118,6 @@ test('early stops leave nothing and the thirteenth fall retires only the oldest 
 test('only legacy mail reports a passed test followed by collection', () => {
   const s = E.newRun(7, {way:E.newWay({ended:1, mail:['harvest']})});
   go(s, 'leave');
-  assert.equal(s.turning.lines[0].text, D.TALK.news.harvest);
+  assert.equal(s.turning, null);
+  assert.equal(s.way.inbox[0].text, D.TALK.news.harvest);
 });

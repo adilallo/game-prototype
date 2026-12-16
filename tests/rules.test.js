@@ -269,8 +269,9 @@ test('parts, bills, boons, progression and the key', () => {
     const fam = 'Mandate', kin = Object.keys(D.PARTS).filter(id => D.PARTS[id].family === fam), other = Object.keys(D.PARTS).filter(id => D.PARTS[id].family !== fam);
     const way = () => E.wayWith(null, {boons: {mask: fam}});
     s = rig([kin[0], other[0], other[1], kin[1]], {way: way(), runs: 4});
+    s.way.channel.eligible = s.way.channel.unlocked = 4;
     s.step = 2;
-    if (E.slotsOf(s) < 4) fail('the fifth body cannot show 4 parts at step 3');
+    if (E.slotsOf(s) < 4) fail('a qualified body cannot show 4 parts at step 3');
     if (acts(s, 'show').length) fail('a second part of a boon’s sign can be brought out beside the first');
     const swaps = acts(s, 'swap', a => a.uid === part(s, kin[1]).uid);
     if (swaps.length !== 1 || swaps[0].target !== part(s, kin[0]).uid) fail('a second part of a boon’s sign can take a place that is not its sign-mate’s');
@@ -285,11 +286,13 @@ test('parts, bills, boons, progression and the key', () => {
       if (x.parts.filter(p => D.PARTS[p.id].family === fam).length > 1) fail('waking deals two parts of a boon’s sign');
     }
   }
-  // The ceiling, by body number.
-  if (R.ceilingByBody) R.ceilingByBody.concat(R.ceilingByBody[R.ceilingByBody.length - 1]).forEach((cap, i) => {
+  // The same qualification applies to every body number.
+  for (const i of [0, 1, 2, 3, 4, 5]) for (const cap of [3, 4, 5]) {
     const x = E.newRun(9, {runs: i});
+    assert.equal(E.ceiling(x), 3);
+    x.way.channel.eligible = x.way.channel.unlocked = cap;
     for (let step = 0; step < STEPS; step++) if (E.slotsAt(x, step) !== Math.min(cap, R.slots[Math.min(Math.floor(step / 2), R.slots.length - 1)])) fail(`body ${i + 1} shows the wrong number of parts at step ${step + 1}`);
-  });
+  }
   // Waking, the first heap and the Dispensary, over many seeds.
   for (let seed = 1; seed <= 300; seed++) for (const runs of [0, 1, 2, 5]) {
     const x = E.newRun(seed, {runs});

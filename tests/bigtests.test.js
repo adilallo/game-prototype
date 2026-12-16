@@ -14,6 +14,7 @@ const hold = s => go(s, 'hold'), end = s => go(s, 'end-turn');
 const dose = (s, id) => go(s, 'dose', a => s.doses[a.i] === id);
 function setup(id, parts = ['furnace', 'governor', 'tender'], step = 1, seed = 7) {
   const s = E.newRun(seed, {runs: 4});
+  s.way.channel.eligible = s.way.channel.unlocked = 5;
   s.step = step;
   if (id && step < 5) {
     const d = Math.floor(step / 2);
@@ -282,7 +283,7 @@ test('four checks to escape, with no boon requirement, and no payout for taken p
     A.equal(s.test.result.quote,win?25:24);
     A.equal(s.over.kind,win?'win':'fall');
     A.equal(s.bodies.length,win?0:1);
-    A.equal(E.legalActions(s).length,0);
+    A.deepEqual(E.legalActions(s).map(a=>a.type),win?[]:['read','later']);
     A.ok(!('key' in s.way));
   }
   const empty=harvest(['eye']);
