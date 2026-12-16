@@ -111,7 +111,9 @@ function look(showOn) {
     if (!strip(boxes[0]).includes(s.name.own.join(' '))) throw Error('a name of your own is dealt and the box does not show it');
     if (/class="(gap|nw)"/.test(boxes[0])) throw Error('a mark shows on a name of your own');
     named += 1;
-  } else for (const word of s.name.words) for (const x of word) if (!boxes[0].includes(D.PARTS[x.id].word.replace(/&/g, '&amp;'))) throw Error('a word is missing from the name box');
+  } else for (const word of s.name.words) for (const x of word) {
+    if (x.gap ? !boxes[0].includes('class="gap"') : !boxes[0].includes(D.PARTS[x.id].word.replace(/&/g, '&amp;'))) throw Error('a word or gap is missing from the name box');
+  }
   // A boon's look: on every card of its family, wherever a card shows, and on no other card.
   const lookFor = fam => (s.way.boons[fam] ? TRACKS.indexOf(s.way.boons[fam]) : -1);
   for (const m3 of html.matchAll(/<div class="(card[^"]*)" data-(part|card)="([^"]+)"/g)) {
@@ -318,4 +320,75 @@ test('only empty forced turns advance automatically, scoring and logging each re
   A.equal(state().test.turn,1);
   A.ok(has(/nowhere to land/));
   A.ok(!has(/rolltoken [a-z]+ rest/));
+});
+
+test('the final name and the saved tag render alike across a new body and reload', () => {
+  const assert = require('node:assert/strict');
+  const s = E.newRun(7);
+  s.parts[0].boon = 'ghost';
+  s.parts[1].boon = 'glitch';
+  s.parts[2].boon = 'occult';
+  s.parts[1].bind = s.parts[2].uid;
+  s.parts[2].bind = s.parts[1].uid;
+  s.bills.debt = 3;
+  E.apply(s, {type:'leave'});
+  E.apply(s, {type:'begin'});
+  E.apply(s, E.legalActions(s).find(a => a.type === 'work'));
+  store = {'plebtown-pt050-run': JSON.stringify(s)};
+  load('');
+  const finalName = app.innerHTML.match(/<span class="nm">(.*?)<\/span><\/div>/)[1];
+  assert.ok(finalName.includes('class="gap"'));
+  assert.ok(!finalName.includes(D.PARTS.eye.word));
+  assert.ok(finalName.includes(D.PARTS.governor.word + ' ' + D.PARTS.governor.word + D.PARTS.testament.word));
+  const next = E.newRun(6, {bodies:s.bodies, runs:1});
+  store = {'plebtown-pt050-run': JSON.stringify(next)};
+  load('');
+  assert.ok(stageOf(app.innerHTML).includes('<b>' + finalName + '</b>'));
+  const html = app.innerHTML;
+  load('');
+  assert.equal(app.innerHTML, html);
+  click({key:'walk'});
+  load('');
+  assert.equal(state().phase, 'stop');
+  assert.equal(state().bodies[0].read, true);
+  assert.ok(!has(/class="oldbody"/));
+});
+
+test('legacy and incomplete tags stay as recorded, and all tag content is escaped', () => {
+  const assert = require('node:assert/strict');
+  for (const [fields, expected] of [
+    [{}, 'It has no tag.'],
+    [{name:'<old>&', why:'<cause>', run:'<run>'}, '&lt;old&gt;&amp;'],
+    [{tag:'<plain>'}, '&lt;plain&gt;'],
+    [{name:'Old', tag:{words:17}}, '<b>Old</b>'],
+    [{tag:{title:'<title>',words:[['<word>']],standing:'<risk>'}}, '&lt;word&gt;']
+  ]) {
+    const s = E.newRun(7, {bodies:[{id:'old',step:0,...fields}]});
+    store = {'plebtown-pt050-run': JSON.stringify(s)};
+    load('');
+    const stage = stageOf(app.innerHTML);
+    assert.ok(stage.includes(expected));
+    assert.doesNotMatch(stage, /undefined|<old>|<run>|<cause>|<title>|<word>|<risk>/);
+    click({key:'walk'});
+    assert.deepEqual(state().bodies, s.bodies);
+  }
+});
+
+test('help reveals reserve, repeat and bill details as encountered', () => {
+  const assert = require('node:assert/strict');
+  const s = E.newRun(7);
+  store = {'plebtown-pt050-run': JSON.stringify(s)};
+  load('');
+  click({ui:'panel'});
+  assert.ok(has(/Hold puts the roll/));
+  assert.ok(has(/Any bill at 4/));
+  assert.ok(has(/Escape leaves none/));
+  assert.ok(!has(/Carried parts give|Each extra use|Each turn you start/));
+  store['plebtown-pt050-known'] = JSON.stringify({seen:{carry:true,again:true,'bill:offload':true,ask:true,level:true}});
+  load('');
+  click({ui:'panel'});
+  assert.ok(has(/Carried parts give/));
+  assert.ok(has(/Each extra use/));
+  assert.ok(has(/Each turn you start/));
+  assert.ok(!has(/The ask|Parts grow/));
 });

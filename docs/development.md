@@ -14,13 +14,26 @@ Run `npm test` with Node 22 and default rules. Clear any local `PLEB_RULES` over
 - [Rules](../tests/rules.test.js) covers parts, bills, openings and encounters with fallen bodies.
 - [Big tests](../tests/bigtests.test.js) covers scheduling, damage, prices, part effects, Harvest removal, bound parts, escape and save compatibility.
 - [Page](../tests/page.test.js) draws fixed states, clicks actions and reloads across six tests, three Depths and both visibility states.
+- [Body records](../tests/records.test.js) covers final names, bills, lost parts, legacy news, retention and reading once. The page tests also compare the rendered tag with the final name and exercise incomplete records.
 - [Log](../tests/testlog.test.js) checks practice isolation, storage failures, duplicate entries and cross-tab updates.
 
 For interface work, also check the game and log in a browser at phone and desktop widths. Use an isolated profile for test progress. Keep version 50 storage keys stable across title changes. A seeded link starts a run, so use the plain address to resume.
 
+## Saves and fallen bodies
+
+At a fall, `end` refreshes the System’s name after the loss or bill change. `leaveBody` stores the displayed title, word groups and standing in `tag` alongside a plain `name` fallback. A null piece is a gap. The persona replaces the entire headline and word list. The displayed language is fixed at death. The reader uses no part lookup, new persona draw or gameplay randomness to render a tag. The existing encounter draw still selects among unread bodies.
+
+Keep version 50 and the original storage keys. Plain and incomplete records use the available text. Never infer a missing distortion from the new body. The encounter marks one record read on arrival. The latest twelve records remain, including those read. Escape adds none. Practice never writes bodies to the main save. A legacy completed return or queued `harvest` message can still say that a body passed and was taken. A new Harvest pass wins and a miss generates a fall.
+
+## Rule references
+
+Run `npm run test:design` for the [decision tree](../design/decisions/tree.json) and independent dialogue checks. The viewer shares [tree validation](../design/decisions/tree.js) with the tests. Earlier entries inherit the nearest ancestor’s `today` reference unless they specify one. Preserve historical IDs, sources, dates and quotations when adding current rules.
+
+The [playtest guide](playtesting.md#pending-integration) lists the approved targeting and Cortex changes. Recheck carried abilities, routes across growth heaps, a fatal bill, final tags, already drawn turns and old outcomes in the combined build before updating pending labels. Use separate browser storage and ports for each active checkout.
+
 ## Import record
 
-The local archive contains the original `prototype/pt050-six-big-tests/`. The December 14 matched comparison identified these SHA-256 hashes at import.
+The local archive contains the original `prototype/pt050-six-big-tests/`. The historical December 14 matched comparison identified these SHA-256 hashes at import. It predates the Harvest. Later edits in this repository change the hashes.
 
 | File | SHA-256 |
 | --- | --- |

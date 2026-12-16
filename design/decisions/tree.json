@@ -1,12 +1,156 @@
 {
   "title": "Game Prototype · decision tree",
-  "reading": "How this reads: the tree is the player's decisions through a playthrough. Each box is a moment or a choice, with what it costs and gives, now and for good.",
-  "updated": "2026-12-12, after Andy's decisions of December 10 to 12",
-  "note": "Only what Andy answered is on this tree, plus picks he has not answered, shown as proposed. The papers are in design-audits/. Where it stands after December 12: every part shows a sign for its family. Each body opens with the talk: one conversation whose four replies are the four tracks. Speak a track far enough and the voice offers its boon; you accept it and place it on a family by its sign. There is no challenge. Mask: worth more, and a mask name. Ghost: no check lands on it. Glitch: it happens twice. Occult: a part binds to another. In a body a boon sits on one shown part. A body wakes at 3 parts and can grow to 5 as the story goes on. Old bodies give no parts; with a boon each gives one key piece. A full key of 5 and a pass of the last test is a win, and the game ends. Parts come only from heaps. Boxes labelled Trial or Lean are agreed for play in the pt049 sketch and are not final. Still open: what a piece and the key are called, the win screen, when the body grows, and a story tree of its own.",
+  "reading": "Open a box for details. December 12 entries record the decisions and prototypes of their time.",
+  "updated": "2026-12-14",
+  "note": "Two different big tests from six, then a four-turn Harvest. Finish with 25 or more to escape. Harvest targeting and Cortex +2 await integration.",
+  "history": {
+    "updated": "2026-12-12, after Andy's decisions of December 10 to 12",
+    "reading": "How this reads: the tree is the player's decisions through a playthrough. Each box is a moment or a choice, with what it costs and gives, now and for good.",
+    "note": "Only what Andy answered is on this tree, plus picks he has not answered, shown as proposed. The papers are in design-audits/. Where it stands after December 12: every part shows a sign for its family. Each body opens with the talk: one conversation whose four replies are the four tracks. Speak a track far enough and the voice offers its boon; you accept it and place it on a family by its sign. There is no challenge. Mask: worth more, and a mask name. Ghost: no check lands on it. Glitch: it happens twice. Occult: a part binds to another. In a body a boon sits on one shown part. A body wakes at 3 parts and can grow to 5 as the story goes on. Old bodies give no parts; with a boon each gives one key piece. A full key of 5 and a pass of the last test is a win, and the game ends. Parts come only from heaps. Boxes labelled Trial or Lean are agreed for play in the pt049 sketch and are not final. Still open: what a piece and the key are called, the win screen, when the body grows, and a story tree of its own."
+  },
   "nodes": [
     {
-      "id": "playthrough",
+      "id": "rules",
       "parent": null,
+      "label": "Current game",
+      "line": "Each run takes one body through three Depths. Each Depth has an ordinary test and a big test. The targets are fixed at 12, 13, 17, 19, 23 and 25. A miss ends the run. There is no minimum number of bodies to play.",
+      "status": "current",
+      "source": "game/data.js · RULES, game/engine.js · newRun, finishTest"
+    },
+    {
+      "id": "opening",
+      "parent": "rules",
+      "label": "Wake and grow",
+      "line": "Wake with 3 Credit, no bills and one producer, defender and support. Roles govern the deal. Signs identify six families with three kinds each. The deal and heaps start with twelve kinds. Six more enter on body 3. Every body starts with three places. The ceilings are 3, 3, 4, 4, then 5. Unlocked places open after tests 2 and 4.",
+      "status": "current",
+      "source": "game/engine.js · newRun, arrived, ceiling, slotsAt"
+    },
+    {
+      "id": "road",
+      "parent": "rules",
+      "label": "Stops and reserves",
+      "line": "Take one free part at a heap when you wake or gain a place. Only heaps supply new parts. Carry up to two in reserve. Swap between tests or fill a vacancy before acting on a later turn. Broken parts still occupy places. Transit Joint and Vault work only while shown and working.",
+      "status": "current",
+      "source": "game/data.js · STOPS, game/engine.js · makeStop, stopActions, arrangeActions, actActions"
+    },
+    {
+      "id": "services",
+      "parent": "road",
+      "label": "Look again or route",
+      "line": "From step 2, Look again costs 1 Credit, replaces the place and can find nothing. Up to two looks per stop. The Assistant charges 1 Offload for a route to the next service. A working Transit Joint in view routes for free and can also choose the desk. No new route at step 6. A guaranteed heap comes first. Blocking replacement of a pending route awaits integration.",
+      "status": "current",
+      "source": "game/engine.js · makeStop, canRoute, canLook, applyStop, docs/handoffs/01-parts-and-road.md"
+    },
+    {
+      "id": "certification",
+      "parent": "road",
+      "label": "Certification",
+      "line": "The Certifier adds 2 value for this body. Ghost cannot be certified. Checks normally aim at working parts in view, certified first. The pending Harvest trial gives higher eligible value priority over certification.",
+      "status": "current",
+      "source": "game/data.js · CHANGES, game/engine.js · certify, certifiable, drawAim"
+    },
+    {
+      "id": "tests",
+      "parent": "rules",
+      "label": "Tests and targets",
+      "line": "Steps 1, 3 and 5 use ordinary checks for 1 Condition. Steps 2 and 4 draw distinct tests from Stress Test, Multiple Checks, Accumulating Pressure, Open Market, Unfavourable Market and Falling Market. The road reveals each at the start of its Depth. The first five tests last three turns each. Score after the last check.",
+      "status": "current",
+      "source": "game/data.js · BIG, RULES, game/engine.js · enterStep, resolve, finishTest"
+    },
+    {
+      "id": "market",
+      "parent": "tests",
+      "label": "Use a part or Hold",
+      "line": "The market settles once per turn on the first part used. Hold takes the roll on the primary aim if available. Open Market settles each working shown part’s own roll instead. Extra actions and repeats give no extra settlement. Each deliberate reuse in a test costs 1 extra Condition and must leave at least 1.",
+      "status": "current",
+      "source": "game/engine.js · land, doHold, useCost"
+    },
+    {
+      "id": "costs",
+      "parent": "tests",
+      "label": "Parts and prices",
+      "line": "Eye, Payroll and Furnace each give +3 for 1 Debt, 1 Credit or 1 Condition respectively. An armed, working Valve can refuse a bill or Credit payment for 1 wear per refusal. It cannot pay Condition. Payroll at zero Credit awaits the Valve fix. Gland inheritance lasts this body. Cortex currently offers five prices.",
+      "status": "current",
+      "source": "game/data.js · PARTS, game/engine.js · pay, refuse, useCost, actActions"
+    },
+    {
+      "id": "meters",
+      "parent": "rules",
+      "label": "Bills and payouts",
+      "line": "Each pass pays 3 Credit. At 2 or 3, Debt cuts each payout by 1, Load risks 1 Condition at each test entry and Offload hides fresh rolls and aims every qualifying turn until the first action or Hold. At 4 any bill ends the run. Each costs 3 Credit per point to reduce at its own stop.",
+      "status": "current",
+      "source": "game/data.js · RULES, STOPS, game/engine.js · startTurn, applyTest, checkEnd, finishTest"
+    },
+    {
+      "id": "identity",
+      "parent": "rules",
+      "label": "The System’s name",
+      "line": "One changing name from waking. The headline reflects the families in view and their activity. Each working part shown contributes a word. A risk line reflects the highest bill. The name refreshes between tests and at death. No demand, extra payment or separate naming test.",
+      "status": "current",
+      "source": "game/engine.js · readSigns, refreshName, riskLine, end"
+    },
+    {
+      "id": "tags",
+      "parent": "identity",
+      "label": "Read a fallen body",
+      "line": "At its step read a prior fall once. Keep the latest twelve. New tags preserve the final persona or headline, gaps, repeated and joined words, and risk after losses. Legacy tags keep only what was recorded. The encounter gives no parts, menu of rewards or key pieces.",
+      "status": "current",
+      "source": "game/engine.js · leaveBody, enterStep, nameTag, game/ui.js · bodyStage",
+      "lasts": "The record and its read state stay on the road until displaced or reset."
+    },
+    {
+      "id": "conversation",
+      "parent": "rules",
+      "label": "Talk and boons",
+      "line": "Body 1 is silent. On later bodies a turning follows the first stop. Only the opening reply advances a track. The third matching reply can earn a boon. If none has been offered by conversation four, the most spoken track wins, with ties going to the most recent. Accept and pick an available sign you have met. No challenge.",
+      "status": "current",
+      "source": "game/engine.js · turningAt, applyTurning, mostSpoken, signsOpen",
+      "lasts": "The thread, reply progress and assigned boons carry into later runs."
+    },
+    {
+      "id": "gifts",
+      "parent": "conversation",
+      "label": "One part per boon sign",
+      "line": "Show at most one part of each boon-bearing sign. Mask doubles printed worth and replaces the name with a persona. Ghost leaves a gap and checks cannot land on it. Glitch repeats a word and the part’s own benefit for one activation cost. Transit has no extra route. Occult joins working words and binds a pair. A broken partner still scores while both are shown and the other works.",
+      "status": "current",
+      "source": "game/data.js · BOONS, game/engine.js · printed, signFull, counts, refreshName, again"
+    },
+    {
+      "id": "escape",
+      "parent": "rules",
+      "label": "Harvest and escape",
+      "line": "At step 6, survive four turns with at least 25 after the last check. An unblocked hit takes a part or reduces a bound one to 0 Condition. Escape needs no key, boon, particular run or five-place body and leaves no corpse. A miss or fatal bill leaves one. Stopping voluntarily leaves one only after finishing the first test. Old completed outcomes stand.",
+      "status": "current",
+      "source": "game/engine.js · resolveHit, finishTest, giveUp, resume"
+    },
+    {
+      "id": "target-trial",
+      "parent": "escape",
+      "label": "Harvest targeting",
+      "line": "Pending integration. Replace the ordinary certified-first draw with the highest eligible value after actions, market and responses. Skip Ghost, reserves and broken parts. A lower certified part cannot divert it. Keep Shunt, deliberate Ghost interception and protection. Hold settles once on the prior aim. Provisional ties prefer certification, then stable seeded selection.",
+      "status": "pending",
+      "source": "docs/handoffs/02-tests-and-harvest.md · approved trial"
+    },
+    {
+      "id": "cortex-trial",
+      "parent": "costs",
+      "label": "Cortex sets +2",
+      "line": "Pending integration. One +2 action retains +1 value, +1 Offload and reuse strain. No second payout or rewritten receipt. Keep the standing Falling Market price effect and honor old pending repeats.",
+      "status": "pending",
+      "source": "docs/handoffs/01-parts-and-road.md, docs/handoffs/02-tests-and-harvest.md"
+    },
+    {
+      "id": "comparisons",
+      "parent": "rules",
+      "label": "Open comparisons",
+      "line": "Deal variation, carried passives, Transit routing versus a protected look, Offload duration and the wider role of old bodies remain open. Dialogue timing, abandonment and earned capacity belong to separate narrative work. The dialogue canvas explores alternatives.",
+      "status": "review",
+      "source": "docs/handoffs/README.md · Decisions for review"
+    },
+    {
+      "id": "playthrough",
+      "today": "rules",
+      "parent": "rules",
       "label": "A playthrough",
       "line": "8 to 12 runs on one road, for now. It was 4 to 10; a ladder is about six runs at best. Most runs end early. You move through many bodies and keep what you learned.",
       "status": "decided",
@@ -15,6 +159,7 @@
     },
     {
       "id": "wake",
+      "today": "opening",
       "parent": "playthrough",
       "label": "Wake in a new body",
       "line": "Three random parts, one of each role. 3 Credit. Every bill at 0. Nothing to choose yet.",
@@ -23,6 +168,7 @@
     },
     {
       "id": "wake-nine",
+      "today": "opening",
       "parent": "wake",
       "label": "Nine kinds of part to start",
       "line": "Fewer parts to learn at first. A kind you find joins your later runs. Today all 18 are in from run 1. Under trial since December 12: two parts of each sign from the first body, twelve kinds, and the third of each sign later, under \"Trial: the parts are reworked\".",
@@ -33,6 +179,7 @@
     },
     {
       "id": "family-sign",
+      "today": "opening",
       "parent": "wake",
       "label": "Every part shows its family's sign",
       "line": "Decided December 9. Every part card shows one sign for its family. Six signs in all, three kinds of part to a family. No word for a sign, no legend, no explanation. The System never mentions it: its name, its ask and a body's tag never show a sign and never point at one. Until now the player never saw a family, though the System reads the families in your body to name you. What a sign means to the System is the player's to find. From the System session's paper, not confirmed by him: the sign would sit on the card's coloured top edge, which repeats the role word today, or as a small mark beside that word. Two things in the build would then look wrong: a body with nothing on the System's list is named by the first family in a table, and an unlisted part still counts toward the name. Costs the papers name: one more thing on each of 18 cards from the first body, and bodies may lean to one family on purpose. Not built.",
@@ -50,6 +197,7 @@
     },
     {
       "id": "name-one-body",
+      "today": "identity",
       "parent": "wake",
       "label": "One name a body; it asks nothing",
       "line": "Decided December 10, built in pt048. The System has one name for you in each body, there from waking and always on the page. It grows a word for each working part you show and changes as the body changes; the words get absurd as parts are added. It does nothing for the player: no ask, no pay, no value. Tests 2, 4 and 6 are no longer namings. He writes the 18 part words. Mask's boon puts a mask name in its place.",
@@ -59,6 +207,7 @@
     },
     {
       "id": "wake-three",
+      "today": "opening",
       "parent": "wake",
       "label": "Wakes at 3, grows to 5 by the story",
       "line": "Decided December 11; to be built in pt049. Every body wakes showing 3 parts. How far it can grow in a run rises over the playthrough, up to 5, with the story and not with a boon. Early bodies cannot win, and you grow into it. Nothing on the page explains it.",
@@ -78,6 +227,7 @@
     },
     {
       "id": "run",
+      "today": "rules",
       "parent": "playthrough",
       "label": "A run",
       "line": "One body, six steps. The target rises every step.",
@@ -87,6 +237,7 @@
     },
     {
       "id": "step",
+      "today": "rules",
       "parent": "run",
       "label": "A step",
       "line": "An old body, if one of yours fell here. Then a stop. Then a test.",
@@ -96,6 +247,7 @@
     },
     {
       "id": "body",
+      "today": "tags",
       "parent": "step",
       "label": "An old body",
       "line": "One of your own, on the road. Decided: all of them stay where they fell, and the story has a general shape. Decided December 11: a body holds nothing by itself and gives no parts. Before a boon you only read it. With a boon it gives one key piece, in the boxes under this one. Whose words a body carries is still open.",
@@ -424,6 +576,7 @@
     },
     {
       "id": "stop",
+      "today": "road",
       "parent": "step",
       "label": "A stop",
       "line": "One thing is here. Use it or not. Then look again, or move on.",
@@ -441,6 +594,7 @@
     },
     {
       "id": "heap-only",
+      "today": "road",
       "parent": "stop",
       "label": "Parts come only from heaps",
       "line": "Decided December 11; to be built in pt049. The scrap heap is the only source of parts. It is a fixed landmark and shows 2 parts. There is one at the start of every run, and one each time the body gains a place. The Parts counter goes, and old bodies give no parts. A heap never shows a part that could not be shown or carried under the rule of one shown part a boon.",
@@ -474,6 +628,7 @@
     },
     {
       "id": "stop-look",
+      "today": "services",
       "parent": "stop",
       "label": "Look again",
       "kind": "choice",
@@ -483,6 +638,7 @@
     },
     {
       "id": "stop-scene",
+      "today": "certification",
       "parent": "stop-look",
       "label": "A scene changes one part",
       "line": "Certified, Forged, Unlisted, Miscounted or Bound. Each is one benefit and one catch, written on the part. In pt044 and pt045 each stays on that kind of part in every run. Since December 9 Certified lasts that body only, in the box under this one.",
@@ -491,6 +647,7 @@
     },
     {
       "id": "change-ends",
+      "today": "certification",
       "parent": "stop-scene",
       "label": "A change ends with its run",
       "line": "To try. Built today as staying on that kind of part in every run. Something else is to be what lasts. December 9: for Certified this is now built in pt046, in the box beside this one. December 9: a change won at a challenge stays for good, on a family you choose.",
@@ -499,6 +656,7 @@
     },
     {
       "id": "certify-one-body",
+      "today": "certification",
       "parent": "stop-scene",
       "label": "Certifying lasts that body only",
       "line": "Built in pt046. Decided on December 9, after three runs of it: certifying at a stop is not a change for good. It lasts that body only. What lasts between bodies is earned only through a track. In pt044 and pt045 a certified part still stays certified in every run. December 11: he loosened \"only through a track\": lasting changes may also come from outside the tracks, under \"Lasting changes outside the tracks\". Certifying still lasts that body only.",
@@ -508,6 +666,7 @@
     },
     {
       "id": "stop-assistant",
+      "today": "services",
       "parent": "stop",
       "label": "Have the Assistant bring a place",
       "kind": "choice",
@@ -544,6 +703,7 @@
     },
     {
       "id": "test",
+      "today": "tests",
       "parent": "step",
       "label": "A test",
       "line": "Three turns against one target. Pass: 4 Credit. Miss: the run ends.",
@@ -552,6 +712,7 @@
     },
     {
       "id": "test-turn",
+      "today": "market",
       "parent": "test",
       "label": "Each turn: one move",
       "line": "You see the market roll and which part the check is aimed at. You make one move. Then the check costs that part 1 Condition.",
@@ -560,6 +721,7 @@
     },
     {
       "id": "turn-use",
+      "today": "costs",
       "parent": "test-turn",
       "label": "Use a part",
       "kind": "choice",
@@ -585,6 +747,7 @@
     },
     {
       "id": "second-use",
+      "today": "market",
       "parent": "turn-use",
       "label": "A second use costs 1 Condition",
       "line": "Decided December 11. A second use of any part in one test costs it 1 Condition. Every part, no exceptions.",
@@ -593,6 +756,7 @@
     },
     {
       "id": "valve-refuses",
+      "today": "costs",
       "parent": "turn-use",
       "label": "The Valve refuses the first payment",
       "line": "Decided December 12. Refusal Valve: the first time each test you would pay Credit or take on a bill, you do not. Each refusal costs the Valve 1 Condition.",
@@ -601,6 +765,7 @@
     },
     {
       "id": "parts-trial",
+      "today": "costs",
       "parent": "turn-use",
       "label": "Trial: the parts are reworked",
       "line": "Agreed to try in pt049, each change behind its own switch; not final. Payroll Spool: +3 for 1 Credit. Metabolic Reserve: stops this turn's check and heals 2 Condition, for 1 Load. Reciprocal Relay costs 1 Offload, not Load. Reciprocal Lung: once a test, pay 1 Load, then +1 each time you use another part. Severance Clutch: a turn you hold is kept, so you use two parts on a later turn. Burden Shunt: choose where this turn's check lands. Transit Joint: choose your next stop, free. Pharmacopeia Vault: the first dose you take each test is not used up, and it comes with a dose of your choice. Payroll Spool and Severance Clutch trade signs, so every sign has one part that raises the number, one that keeps harm off and one that helps. Worth becomes a dial of 3, 4 or 5, and Condition 2, 3 or 4. The other parts keep their jobs. His goal: every part equally useful, at least in combination; the build counts how each of the 18 is used. Bill prices on more parts are not in this build.",
@@ -609,6 +774,7 @@
     },
     {
       "id": "third-parts-later",
+      "today": "opening",
       "parent": "parts-trial",
       "label": "Trial: third parts arrive later",
       "line": "Agreed to try in pt049; not final. From the first body the deal and the heaps hold two parts of each sign, twelve kinds. The third of each sign arrives from body 3, the body where the ceiling first rises: Severance Clutch, Burden Shunt, Reciprocal Relay, Transit Joint, Pharmacopeia Vault and Metabolic Reserve. It replaces the split of nine kinds first and nine later.",
@@ -617,6 +783,7 @@
     },
     {
       "id": "turn-hold",
+      "today": "market",
       "parent": "test-turn",
       "label": "Hold",
       "kind": "choice",
@@ -635,6 +802,7 @@
     },
     {
       "id": "turn-dose",
+      "today": "meters",
       "parent": "test-turn",
       "label": "Take a dose",
       "kind": "choice",
@@ -671,6 +839,7 @@
     },
     {
       "id": "market-roll",
+      "today": "market",
       "parent": "test-turn",
       "label": "Trial: roll lands on the part used",
       "line": "Agreed to try in pt049, behind one switch; not final. He wants to judge it over several runs. The market roll is shown before you act, and whatever part you then use, the roll is added to what that use gives. It lands once a turn, on the first part you use; a part you do not use is not touched. So every body feels the roll. Leveraged Eye keeps \"the roll counts double\", Compliance Cortex chooses the roll, and Tender Engine rolls again once a test.",
@@ -725,6 +894,7 @@
     },
     {
       "id": "test-big",
+      "today": "tests",
       "parent": "test",
       "label": "A big test: the System names you",
       "line": "Tests 2, 4 and 6. It gives you a name and asks one thing. Pass and do it: +3 Credit. Ignoring it is free today. Since December 10, built in pt048: these tests are no longer namings. The System's name is there from waking and asks nothing, under \"One name a body; it asks nothing\".",
@@ -733,6 +903,7 @@
     },
     {
       "id": "system-blind",
+      "today": "identity",
       "parent": "test-big",
       "label": "It does not know you are one self",
       "line": "The bodies are vessels. The player is the through line.",
@@ -745,6 +916,7 @@
     },
     {
       "id": "ask-file",
+      "today": "identity",
       "parent": "test-big",
       "label": "It keeps a file under each name",
       "line": "Old bodies that carry the name you were just given light up, and the ask pays 1 more for each. Pass your own way and those tags go blank.",
@@ -753,6 +925,7 @@
     },
     {
       "id": "name-no-point",
+      "today": "identity",
       "parent": "test-big",
       "label": "The name never points at a part",
       "line": "The System session's pick, not answered by him. When the System prints your name at a big test, nothing on any card moves. The other way: the parts that gave the name light up for a moment. With signs on the cards, which family gave the name is the player's to find over several bodies.",
@@ -761,6 +934,7 @@
     },
     {
       "id": "test-whole",
+      "today": "tests",
       "parent": "test",
       "label": "Today's test stays whole",
       "line": "The count and the inspection stay tied together as one test. No split into a Count and an Inspection, and the Declaration is not chosen. A track's rung must work on today's test, or on a new kind of challenge added beside it.",
@@ -770,6 +944,7 @@
     },
     {
       "id": "test-same",
+      "today": "tests",
       "parent": "test",
       "label": "Not always the same test",
       "line": "His concern with the ladder was that it opens new ways of playing a test that stays the same, which may be too repetitive. The answer to try: a track takes you round a small test, to a different kind of challenge.",
@@ -904,6 +1079,7 @@
     },
     {
       "id": "end",
+      "today": "escape",
       "parent": "run",
       "label": "The run ends",
       "line": "Three ways today. The body stays on the road at the step where it fell.",
@@ -912,6 +1088,7 @@
     },
     {
       "id": "targets-lever",
+      "today": "rules",
       "parent": "run",
       "label": "Targets: a lever for later",
       "line": "Andy, December 9: not now. If runs get too easy after a couple of bodies, the targets can be raised. He would not worry about it at this stage, since difficulty is judged over a whole playthrough and not one run. Nobody is asked to tune them now, and an option is not turned down only because it makes one body easier.",
@@ -921,6 +1098,7 @@
     },
     {
       "id": "difficulty-whole-run",
+      "today": "rules",
       "parent": "run",
       "label": "Difficulty is the whole run",
       "line": "Decided December 11, as a correction. How hard the game is belongs to the entire run, not only the last test.",
@@ -930,6 +1108,7 @@
     },
     {
       "id": "targets-fixed",
+      "today": "rules",
       "parent": "run",
       "label": "Targets stay at today's six",
       "line": "Decided December 11 (his lean, kept in the December 12 handoff). The six targets stay as they are: 12, 13, 17, 19, 23, 25, set for a five-part body. They are not scaled to the body. By hand, unmeasured: a body that stops at 3 falls at test 4 or 5, at 4 it can scrape the last test, and at 5 it is today's game.",
@@ -955,6 +1134,7 @@
     },
     {
       "id": "end-bill",
+      "today": "meters",
       "parent": "end",
       "label": "A bill reaches 5",
       "line": "Debt, Offload or Load. Rare today: a missed test nearly always comes first. December 11, for pt049: the scale is shortened to 0 to 4, with the holder acting at 2, under \"Your bills\".",
@@ -990,6 +1170,7 @@
     },
     {
       "id": "keep",
+      "today": "rules",
       "parent": "playthrough",
       "label": "What you keep",
       "line": "Something has to carry from body to body and help in every run. What it is, and how it is earned, is the open heart of the design.",
@@ -1008,6 +1189,7 @@
     },
     {
       "id": "keep-bodies",
+      "today": "tags",
       "parent": "keep",
       "label": "Your bodies on the road",
       "line": "Each run that ends leaves one, with the name the System gave it.",
@@ -1055,6 +1237,7 @@
     },
     {
       "id": "tracks",
+      "today": "conversation",
       "parent": "keep",
       "label": "A track unfolds over many runs",
       "line": "Not the same choice and the same +2 at every big test, then a dead end. Each track is a progression with story, different choices and different results along the way. Since late December 8: one way out, with the tracks as choices you make.",
@@ -1109,6 +1292,7 @@
     },
     {
       "id": "gu-old-body",
+      "today": "tags",
       "parent": "ground-up",
       "label": "Old bodies open with a changed family",
       "line": "Andy, December 10 and 11: he reworked all four tracks from the idea up, one session a track, under \"What each track's boon does\". What it said: Part of the ground-up skeleton, not chosen by him. An old body shows a way's option once you hold a kind of part earned on that way. His rule stays, that a choice at an old body comes with a developed track; this says what developed means once there are no levels. With a family as the unit since December 9, the family paper has it as: once that track sits on a family. Not answered.",
@@ -1217,6 +1401,7 @@
     },
     {
       "id": "turning",
+      "today": "conversation",
       "parent": "tracks-clearer",
       "label": "One place on the road: a turning",
       "line": "Built in pt046, which Andy played on December 9. His yes was to try it. Everything a track does happens at one point on the path, a turning. The example he was asked with: one extra point on the path strip, between the first stop and the first small test, from the second body on. It replaces the second door at a stop, the challenge button beside a test, the waking change and the message mark at stops. A turning never closes a stop. The details in the boxes under this one are the tracks session's proposal, not each confirmed. His December 9 direction on dialogue is under this one too. Decided December 9: it stands there in every body from the second, whether or not you hold a family, in a box under this one.",
@@ -1477,6 +1662,7 @@
     },
     {
       "id": "official-default",
+      "today": "escape",
       "parent": "tracks",
       "label": "Official is the default, not a track",
       "line": "What the game is when you follow no track: Certified, the System's own offer, Report it. No rungs, always open. Passing test 6 on it only brings you round again, as a clean restart. Since December 9 the System's offer is cut from every test, so it is no longer one of the default's pieces. Certifying is still there, and since December 9 it lasts that body only.",
@@ -1689,6 +1875,7 @@
     },
     {
       "id": "challenge-unlock",
+      "today": "conversation",
       "parent": "boon-accept",
       "label": "Talk first: a boon is earned",
       "line": "Decided December 9, late, as a correction. A track's lasting benefit is harder to earn than one short challenge. You work with that track through the talk, over time, until you reach the point where its challenge can be taken. That is where leaning comes in, and it lives in the dialogue. You cannot get it right away for each track. This restores his lean of December 8: choices toward a track fill a count you cannot see, and at a threshold that track's challenge is offered, with a cost. That morning he had chosen a challenge on the first pick; told that winning a track was then one short challenge at about a coin toss, he reversed it. How far a track must be worked, how that shows, and whether the talk gives anything meanwhile are open, in the boxes beside and under this one. The same evening he said the talk is one conversation: speaking as a track is how you work with it, under \"One talk: four replies, four tracks\". Since December 10 and 11 there is no challenge at the end of it: when you have worked a track far enough, the voice offers its boon and you accept. The rest stands.",
@@ -1707,6 +1894,7 @@
     },
     {
       "id": "lean-three",
+      "today": "conversation",
       "parent": "challenge-unlock",
       "label": "Third time one way: the offer",
       "line": "Built in pt047 and pt048, kept for pt049: the third time you speak one way, the voice offers that way's boon. After his first play of pt048 a floor was added: no offer before the fourth talk. Both numbers are the build's placeholders. Before that this was three leans bringing a challenge, the document's placeholder.",
@@ -1787,6 +1975,7 @@
     },
     {
       "id": "earned-for-good",
+      "today": "gifts",
       "parent": "rung-every-body",
       "label": "A won change stays on a family",
       "line": "Decided December 9, not yet played. Win a track's challenge and its change stays for good, with no catch, on a family of parts: every part of that family carries it, in every body, wherever it turns up. You choose the family by its sign, on a screen of its own, not by a part in your body. He called it a special moment. Bodies are drawn as now, so what you get is what you get. This replaces what he picked earlier the same day, that the kind of part you put the change on keeps it. His reason: choosing from the parts in your body at that moment is a narrow choice. The build has six families of three kinds each. Level numbers and gifts for each level stay gone, and pt046 stays as built. Decided the same day: the sign is chosen on winning, and that is the reward, with no wait. And the win is final: the change is yours even if that body then falls. Decided the same day too: a family carries one change, with no stacking. And each track gives its own lasting benefit, the same on whichever family you pick: four in all. December 9, late: each track's benefit is earned once, so four in a playthrough, on four of the six families, and a track is worked through the talk before its challenge can be taken. Not answered: which signs are offered and what each of the four benefits is. The tracks paper's build arithmetic, unmeasured: one changed family is about 14 at waking against a target of 12 and about 25 at test 6 against 25; four are 35 to 39 at test 6. One changed family is in a new body's first three parts 32% to 69% of the time, by family. Since December 10 and 11 the change is called a boon, and it is accepted through the talk, not won at a challenge. December 11: in one body a boon sits on one shown part at a time, in a box under this one.",
@@ -1848,6 +2037,7 @@
     },
     {
       "id": "boon-one-part",
+      "today": "gifts",
       "parent": "earned-for-good",
       "label": "One shown part for each boon",
       "line": "Decided December 11; to be built in pt049. In one body, at most one shown working part of a sign that carries a boon. A second part of that sign may be carried and traded in between tests, and may only take its sign-mate's place. A sign with no boon has no limit, so nothing is limited until the first boon. A different boon's sign is fine: three boons, three boon parts. The waking deal shows at most one part of a boon's sign. So each boon is one part's worth, and no body can be made of boon parts. Doubts named for play: whether one Ghost part is worth a boon, and whether a boon on a sign whose parts work as a set costs too much.",
@@ -1881,6 +2071,7 @@
     },
     {
       "id": "benefit-what",
+      "today": "gifts",
       "parent": "earned-for-good",
       "label": "What each track's boon does",
       "line": "Answered December 10 and 11, one session a track, and built in pt048. Each track gives one plain benefit to the family you place it on, and lays its own look over that family's cards. Mask acts on worth, Ghost on checks, Glitch on what a part does, Occult on breaking. His frame: each has its own benefit and its own thing you can plainly see, not a copy of another's. He likes where all four landed and expects to adjust them in play. Each boon gives its own advantage; there is no shared bonus. This began as his question of December 9: is the benefit different for each track, and might it vary by family?",
@@ -1967,6 +2158,7 @@
     },
     {
       "id": "name-marks",
+      "today": "identity",
       "parent": "benefit-what",
       "label": "Do all four tracks mark the name?",
       "line": "His question of December 11, since all four change the System's view of the body. The review chat's answer is in pt048 behind a switch, so he can judge it by sight: a gap for a Ghost part's word, a Glitch part's word printed twice, a bound pair's words run together. Display only. Not answered by him.",
@@ -2304,6 +2496,7 @@
     },
     {
       "id": "default-restart",
+      "today": "escape",
       "parent": "official-default",
       "label": "Pass test 6 on the default: restart",
       "line": "The System harvests you. You wake in a new body with a clean slate. What your tracks have opened stays.",
@@ -2360,6 +2553,7 @@
     },
     {
       "id": "keep-earned",
+      "today": "conversation",
       "parent": "keep",
       "label": "How a level is earned",
       "line": "Through a track or a specific choice. Never just by using a part, and not at a body. The by-use trial is built and switched off. Said again on December 9, after pt046: changes for good come only through the development of the tracks. Loosened on December 11: lasting changes may also come from outside the tracks, under \"Lasting changes outside the tracks\".",
@@ -2369,6 +2563,7 @@
     },
     {
       "id": "earn-not-body",
+      "today": "tags",
       "parent": "keep-earned",
       "label": "A stat is not earned at a body",
       "line": "If a body is only a message, the lasting gain has to come from somewhere else.",
@@ -2387,6 +2582,7 @@
     },
     {
       "id": "earn-errand",
+      "today": "tags",
       "parent": "keep-earned",
       "label": "Do an errand set at an old body",
       "line": "Andy, December 7: a stat is not earned at a body. This had a marked body set one errand, shown as one mark on one part and done at the next big test.",
@@ -2422,6 +2618,7 @@
     },
     {
       "id": "keep-bills",
+      "today": "meters",
       "parent": "keep",
       "label": "Your bills",
       "line": "None of the three follows you. A body that falls with a bill at 3 or more is claimed by the holder of that bill. Before this he had ruled out one bill following alone: all three or none.",
@@ -2481,6 +2678,7 @@
     },
     {
       "id": "desk-next-stop",
+      "today": "services",
       "parent": "bills-scale",
       "label": "The desk: choose your next stop",
       "line": "Decided for now, December 12. The Assistant's desk offers \"choose your next stop\" for +1 Offload. It cannot choose the desk again. It gives Offload a place that adds to it, as the Lender does for Debt and the Dispensary for Load. Two other candidates were set aside: seeing the next test's rolls and aims, and a heap that shows one more.",
@@ -2498,6 +2696,7 @@
     },
     {
       "id": "keep-credit",
+      "today": "meters",
       "parent": "keep",
       "label": "Credit stays behind",
       "line": "Credit is this body's money. None carries over. Every body wakes with 3.",
@@ -2542,6 +2741,7 @@
     },
     {
       "id": "finish",
+      "today": "escape",
       "parent": "playthrough",
       "label": "The playthrough ends",
       "line": "One ending for now. The playable has none yet. December 11 and 12: a win ends the game. pt049 is to have a blank win screen.",
@@ -2582,6 +2782,7 @@
     },
     {
       "id": "ways-out",
+      "today": "escape",
       "parent": "finish",
       "label": "The tracks are the way out",
       "line": "Mask, Ghost, Glitch and Occult lead out of the endless cycle of runs. First said as: completing one is the way out. Since late December 8 it is one progression out: no track has to be completed, and the way out is a pass of test 6 with enough levels in all. By his cave idea it leads to one ending, which fits \"One ending for now\" (December 6). December 9, late: tuned up by him. The tracks and their boons stand, but they are not the way out by themselves: something else has to happen, in the box under this one. December 11 and 12: the tracks lead out through the key. A boon lets you take a piece from each old body, and a full key with a pass of the last test is the win.",
@@ -2591,6 +2792,7 @@
     },
     {
       "id": "win-key",
+      "today": "escape",
       "parent": "ways-out",
       "label": "Win: pass the last test, full key",
       "line": "Decided December 11 and 12; to be built in pt049. Pass the last test with a full key and you win, and the game ends. A win needs three things in one body: it has grown to five parts, the key is full, and it gets through all six tests. No win before about body 6 is intended. This takes the place of \"something else is the way out\", parked beside this box.",

@@ -2,11 +2,11 @@
 
 December 14, 2026 · Evidence through pt050
 
-**The clearest finding for the current game is at the first big test.** On the same opening bodies, the bot passed the three market tests about 13 percentage points more often than the three check tests. By Depth 3 the difference was small. We still lack a whole-playthrough win rate for this version.
+**The December 14 matched study predates the Harvest.** On the same opening bodies, the bot passed the three market tests about 13 percentage points more often than the three check tests at Depth 1. The difference was small by Depth 3. The study measured individual tests. It gives no estimate of the chance of finishing a playthrough.
 
-## The current game
+## Historical pt050 rules
 
-December's redesign changed what a win means. A run now follows one body across three Depths. Each Depth has an ordinary test and a big test. A body can pass the last test with a short key and leave another body on the road. Winning takes a full five-piece key and that final pass. Conversations, boons and the bodies you leave behind can matter across runs.
+In the study build, one body faced three distinct big tests drawn from six. A final pass with a short key left a body on the road. Escape required all five pieces and a final pass. That ending has been retired. The playable now draws two distinct big tests and ends in a four-turn Harvest. Surviving with 25 or more is enough. See the [current guide](playtesting.md#rules-in-this-checkout).
 
 | Build | What changed |
 | --- | --- |
@@ -17,7 +17,7 @@ December's redesign changed what a win means. A run now follows one body across 
 
 ### December 14 matched comparison
 
-The archived study took 400 bodies per Depth at the last stop before a big test. Each faced all six tests with eight matched random starts. That gives 3,200 attempts per cell and 57,600 attempts overall. The unit of comparison is the body within its Depth. Later Depths contain survivors.
+The archived study took 400 bodies per Depth at the last stop before a big test. Each faced all six tests with eight matched random starts. That gives 3,200 attempts per cell and 57,600 attempts overall. The unit of comparison is the body within its Depth. Later Depths contain survivors. The Depth 3 column compares the same six earlier variants at target 25. None of those attempts faced the Harvest.
 
 | Big test | Depth 1 · target 13 | Depth 2 · target 19 | Depth 3 · target 25 |
 | --- | ---: | ---: | ---: |

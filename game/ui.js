@@ -34,8 +34,8 @@
   const BILLS = ['debt', 'offload', 'load'];
   const BILL_EFFECTS = {
     debt: `the Lender takes ${R.debtCut} Credit from every payout.`,
-    offload: 'you act before you see the roll and the aim.',
-    load: `a part loses ${R.loadWear} Condition as every test begins.`,
+    offload: 'each turn hides the new roll and aim until you use a part or Hold.',
+    load: `one part risks ${R.loadWear} Condition at the start of each test.`,
   };
 
   // ---------- saving
@@ -48,6 +48,7 @@
       const id = key.slice(4), spec = D.TESTS[id];
       if (spec) return {group: 'test', name: spec.name, text: spec.cue};
     }
+    if ((key === 'ask' && !R.nameAsks) || (key === 'level' && !R.grow)) return null;
     if (D.KNOW[key]) return D.KNOW[key];
     const at = key.indexOf(':'), kind = key.slice(0, at), id = key.slice(at + 1);
     if (kind === 'stop' && D.STOPS[id]) return {group: 'stops', name: D.STOPS[id].name, text: D.STOPS[id].text};
@@ -316,15 +317,16 @@
   }
   // The System's name for this body: on every screen from waking, also where its strip is not. Nothing says why a word is in it.
   // A word may be marked: left as a gap, printed twice, or run together with another. Marks change no rule.
+  function renderTag(tag) {
+    if (typeof tag?.title !== 'string' || typeof tag.standing !== 'string' || !Array.isArray(tag.words) ||
+        !tag.words.every(group => Array.isArray(group) && group.every(word => word === null || typeof word === 'string'))) return '';
+    const piece = word => word === null ? '<span class="gap" role="img" aria-label="blank"></span>' : esc(word);
+    const groups = tag.words.map(group => `<span class="nw">${group.map(piece).join('')}</span>`);
+    const main = [esc(tag.title), ...groups].filter(Boolean).join(' · ');
+    return (main ? main + '. ' : '') + esc(tag.standing);
+  }
   function nameRow(dealt) {
-    const n = state.name;
-    let main;
-    if (n.own) main = esc(n.own.join(' '));
-    else {
-      const piece = x => { const w = esc(D.PARTS[x.id].word); return x.gap ? `<span class="gap">${w}</span>` : x.twice ? `${w} ${w}` : w; };
-      main = [n.head ? esc(E.nameOf(n.head, n.lead)) : ''].concat(n.words.map(w => `<span class="nw">${w.map(piece).join('')}</span>`)).filter(Boolean).join(' · ');
-    }
-    return `<div class="namebox${dealt ? ' dealt' : ''}"><span class="k">The System calls you</span><span class="nm">${main}${main ? '. ' : ''}${esc(n.standing)}</span></div>`;
+    return `<div class="namebox${dealt ? ' dealt' : ''}"><span class="k">The System calls you</span><span class="nm">${renderTag(E.nameTag(state))}</span></div>`;
   }
   // ?show=1 only: the hidden record, for testing. This is the one place a way or a family is named on the page.
   function showLine() {
@@ -508,7 +510,13 @@
   function bodyStage() {
     const b = E.bodyHere(state);
     let html = `<div class="eyebrow">Step ${state.step + 1} · on the road</div><h2>One of your bodies</h2>`;
-    if (b) html += `<div class="oldbody"><p class="rule">It ended here on run ${b.run}. ${esc(b.why)}</p><p class="rule">${b.name ? `Its tag reads: <b>${esc(b.name)}</b>` : 'It has no tag.'}</p></div>`;
+    if (b) {
+      const plain = typeof b.name === 'string' ? b.name : typeof b.tag === 'string' ? b.tag : '';
+      const tag = renderTag(b.tag) || esc(plain);
+      const when = b.run == null ? '' : ` on run ${esc(b.run)}`;
+      const why = typeof b.why === 'string' ? ' ' + esc(b.why) : '';
+      html += `<div class="oldbody"><p class="rule">It ended here${when}.${why}</p><p class="rule">${tag ? `Its tag reads <b>${tag}</b>` : 'It has no tag.'}</p></div>`;
+    }
     return html + `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
   }
   // What was said: the other voice's lines and your replies. A note is something that happened in between, and is not said by either.
@@ -591,14 +599,17 @@
   function knowSheet() {
     const k = readKnown(), groups = {stops: [], changes: [], bodies: [], test: [], body: [], bills: []};
     for (const key of Object.keys(k.seen)) { const e = entryOf(key); if (e && groups[e.group]) groups[e.group].push(e); }
+    if (!k.seen.again && state.parts.some(p => p.played)) groups.test.push(D.KNOW.again);
+    if (!k.seen.carry && state.parts.some(p => !p.shown)) groups.body.push(D.KNOW.carry);
     const TITLES = {stops: 'Stops', changes: 'Changes to a part', bodies: 'Your old bodies', test: 'In a test', body: 'Your body', bills: 'Bills'};
     let html = `<h2>What you know</h2>
-      <ul><li>Your body is its parts. Each part is worth points.</li>
-      <li>A run is ${E.STEPS} steps. Each step is a stop, then a test.</li>
-      <li>Tests last ${R.turns} turns until the four-turn Harvest. Each turn, use one part or hold. An ordinary check costs one part 1 Condition. At 0 it breaks. Every second test has a special rule. Pass the Harvest to get out.</li>
-      <li>${R.missEnds ? `Reach the target: ${R.payout} Credit. Miss it and the run ends. Debt at ${R.billMax} ends it too.`
-        : `Reach the target: ${R.payout} Credit. Miss it: ${R.failDebt} Debt. Debt at ${R.billMax} ends the run. So does having fewer than ${R.minWorking} working parts.`}</li>
-      <li>When a run ends, your body stays on the road.</li></ul>`;
+      <ul><li>Each of the ${E.STEPS} steps has a stop and a test. Every second test has a special rule.</li>
+      <li>Use a part or Hold. The market settles once per turn. Usually the first part you use gets the roll. Hold puts the roll on the first target, if any.</li>
+      <li>An ordinary check costs 1 Condition. At 0 the part breaks. Working parts in view count toward your target.</li>
+      <li>Meet the target after the last check to earn ${R.payout} Credit before deductions. ${R.missEnds ? 'Miss and the run ends.' : `A miss costs ${R.failDebt} Debt.`}</li>
+      <li>Each bill takes effect at ${R.billActsAt}. Any bill at ${R.billMax} ends the run.</li>
+      <li>Tests last ${R.turns} turns until the four-turn Harvest. Finish it with ${E.targetOf(E.STEPS - 1)} or more to escape.</li>
+      <li>A loss leaves a body. Escape leaves none. Stopping by choice leaves one only after the first test.</li></ul>`;
     for (const g of Object.keys(groups)) {
       if (!groups[g].length) continue;
       html += `<h3>${TITLES[g]}</h3>` + groups[g].map(e => `<div class="note"><b>${esc(e.name)}.</b> ${esc(e.text)}</div>`).join('');
