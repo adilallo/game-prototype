@@ -117,7 +117,7 @@
     furnace:  {name: 'Subsistence Furnace', word: '[word for Subsistence Furnace]', family: 'Habitat',    role: 'producer', value: 4, cond: 4, market: 0,
                work: {gain: 3, cost: {cond: 1}}, text: '+3 value.'},
     cortex:   {name: 'Compliance Cortex', word: '[word for Compliance Cortex]',  family: 'Mandate',     role: 'support',  value: 4, cond: 2, market: 0,
-               act: {type: 'name', gain: 1, cost: {offload: 1}}, text: '+1 value, and you choose this turn’s market roll.'},
+               act: {type: 'name', gain: 1, cost: {offload: 1}}, text: '+1 value. Sets its market roll to +2 before it lands.'},
     governor: {name: 'Continuity Governor', word: '[word for Continuity Governor]', family: 'Mandate',    role: 'defender', value: 4, cond: 2, market: 0,
                act: {type: 'guard', gain: 1, cost: {}}, text: 'Stops this turn’s check. +1 value.'},
     membrane: {name: 'Reciprocal Membrane', word: '[word for Reciprocal Membrane]', family: 'Mutual',     role: 'defender', value: 3, cond: 4, market: 0,
@@ -144,7 +144,7 @@
     shunt:    {name: 'Burden Shunt', word: '[word for Burden Shunt]',       family: 'Mandate',     role: 'support',  value: 4, cond: 3, market: 0, late: true,
                free: {type: 'aim'}, text: 'Once each test, before you act: choose where this turn’s check lands.'},
     transit:  {name: 'Transit Joint', word: '[word for Transit Joint]',      family: 'Exit',        role: 'support',  value: 5, cond: 3, market: 0, late: true,
-               passive: {type: 'route'}, text: 'At a stop, you choose your next stop.'},
+               passive: {type: 'route'}, text: 'Choose a stop for free. Any guaranteed scrap heap comes first.'},
     // The gain lasts the run, not across runs: +3 a use would never stop growing.
     testament: {name: 'Testament Gland', word: '[word for Testament Gland]',   family: 'Inheritance', role: 'support',  value: 3, cond: 2, market: 0,
                act: {type: 'inherit', gain: 3, cost: {}}, text: 'Destroy another of your parts. This part gains 3 value until the run ends.'},
@@ -219,7 +219,7 @@
   const STOPS = {
     clinic:     {name: 'Clinic',        text: `Heal parts: ${S.clinic} Credit a point.`, price: S.clinic, weight: 3},
     lender:     {name: 'Lender',        text: `Borrow ${S.give} Credit for +1 Debt. Or pay Debt off: ${S.repay} Credit a point.`, give: S.give, pays: 'debt', repay: S.repay, weight: 2},
-    desk:       {name: 'Assistant’s desk', text: `${RULES.deskChoice ? 'Choose your next stop for +1 Offload. Or pay' : 'Pay'} Offload off: ${S.repay} Credit a point.`, pays: 'offload', repay: S.repay, weight: 2},
+    desk:       {name: 'Assistant’s desk', text: `${RULES.deskChoice ? 'Choose a stop for +1 Offload. Any guaranteed scrap heap comes first. Or pay' : 'Pay'} Offload off: ${S.repay} Credit a point.`, pays: 'offload', repay: S.repay, weight: 2},
     dispensary: {name: 'Dispensary',    text: `Choose one dose from three: ${S.dose} Credit. Or pay Load off: ${S.repay} Credit a point.`, price: S.dose, offers: 3, pays: 'load', repay: S.repay, weight: 2},
     // The only place a part comes from. It is never drawn by chance: it stands at fixed points of a run.
     heap:       {name: 'A scrap heap',  text: 'Take one part.', offers: 2, weight: 0},
