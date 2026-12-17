@@ -31,6 +31,7 @@ function menuFor(top) {
   return {info, options};
 }
 
+let previousBar;
 export function readout(app, view) {
   const top = app.querySelector('.top');
   if (!top) return;
@@ -42,28 +43,60 @@ export function readout(app, view) {
   for (const node of app.querySelectorAll('.outlook,.practice-menu,.traits,.logfold')) options.before(node);
   const stage = app.querySelector('.road .stage');
   if (!stage) return;
+  const credit = status?.querySelector('.credit');
+  if (credit) {
+    credit.title = 'Credit';
+    credit.insertAdjacentHTML('afterbegin', '<span class="symbol" aria-hidden="true"></span>');
+  }
   const heading = stage.querySelector('.test-head');
-  if (heading) {
-    const meter = heading.querySelector('.gauge');
+  const meter = stage.querySelector('.gauge') || status?.querySelector('.gauge');
+  if (meter) {
     const values = meter.querySelector('.g-nums');
     const target = meter.querySelector('.g-mark b');
     const label = document.createElement('span');
+    label.className = 'meter-label';
     label.textContent = 'Value';
     const goal = document.createElement('span');
     goal.className = 'goal';
-    goal.append('Target ', target);
+    goal.innerHTML = '<span class="meter-label">Target</span>';
+    goal.append(target);
     values.prepend(label);
     values.append(goal);
     values.setAttribute('aria-live', 'polite');
     values.setAttribute('aria-atomic', 'true');
-    (status || top).after(meter);
-    const turn = stage.querySelector('.turnbox');
-    if (turn) {
-      // The 3D counters carry the turn on the water. Keep the original
-      // nodes together for the dice animation and on-demand explanations.
-      heading.querySelector('.eyebrow').replaceWith(turn.querySelector('.eyebrow'));
-      info.querySelector('.bindings').before(heading, turn, stage.querySelector('.turns'));
+    meter.insertAdjacentHTML('afterbegin', '<span class="symbol" aria-hidden="true"></span>');
+    meter.style.setProperty('--threshold', meter.querySelector('.g-mark').style.left);
+    meter.style.setProperty('--unit', 100 / Number(meter.dataset.max) + '%');
+    meter.classList.toggle('passed', view.pass === true);
+    top.after(meter);
+    const fill = meter.querySelector('.g-fill');
+    if (
+      previousBar?.run === view.run &&
+      previousBar.step === view.step &&
+      previousBar.width !== fill.style.width &&
+      !matchMedia('(prefers-reduced-motion:reduce)').matches
+    ) {
+      fill.animate([{width: previousBar.width}, {width: fill.style.width}], {duration: 390, easing: 'ease-out'});
     }
+    previousBar = {run: view.run, step: view.step, width: fill.style.width};
+  }
+  if (heading) {
+    const result = stage.querySelector('.result');
+    const turn = stage.querySelector('.turnbox');
+    // Preserve the full receipt, including any Lender cut, behind the
+    // menu. Show only the amount actually paid beside the coin.
+    if (result) {
+      heading.querySelector('.eyebrow').remove();
+      if (credit && result.dataset.payout) {
+        const amount = document.createElement('span');
+        amount.className = 'earned';
+        amount.textContent = '+' + result.dataset.payout;
+        credit.append(amount);
+      }
+    }
+    if (turn) heading.querySelector('.eyebrow').replaceWith(turn.querySelector('.eyebrow'));
+    if (turn || result)
+      info.querySelector('.bindings').before(heading, turn || result, stage.querySelector('.turns'));
   }
   if (view.phase === 'stop') stage.querySelector(':scope > .eyebrow')?.remove();
   const step = document.createElement('span');

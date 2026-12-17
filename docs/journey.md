@@ -18,7 +18,9 @@ Hardware rendering runs the passage continuously. Reduced motion and detected so
 
 ## On the water
 
-Each stop leads to a test. After passing a test, **Continue to next stop** commits the existing Continue action at departure. The game can then show the destination it actually dealt. Reversing on that approach moves you back along the passage without undoing the decision. There are no extra encounters between stops.
+The shell next to the bar represents body Value. The crosshair and pin mark the target. The Lender’s coin shows spendable Credit. Debt, Load and Offload light up in segments. Select a bill to read its effects. A checkmark replaces the crosshair after a pass. The gain beside the coin is already included in the balance. Open the upper left menu for the receipt, any deduction and the scores by turn.
+
+Each stop leads to a test. After passing a test, **Continue** commits the existing Continue action at departure. The game can then show the destination it actually dealt. Reversing on that approach moves you back along the passage without undoing the decision. There are no extra encounters between stops.
 
 - Hold **W/S** or up/down to go forward or reverse. **A/D** or left/right steers across the channel. On touch, hold the water ahead to advance and drag left or right to steer. Hold below the body to reverse.
 - **Cruise** or Space starts and pauses travel. The curved arrow sails back to the start. On the way to a test, choose **Return** at the start to revisit the stop. Normal motion starts cruise automatically. With reduced motion, choose **Approach** or **Cruise** to start moving.
@@ -47,6 +49,7 @@ All paths below are relative to [game/journey](../game/journey/). [journey.html]
 | Parts and doses | `organs.js` | `organ(id)` returns an independently movable group centered at the origin and two units across its longest axis. Replace an assembly by public ID. Meshes share geometry and materials across mounts. |
 | 3D controls | `rig.js`, `spatial.js`, `spatial.css` | Place offers in the mirrored world and project their hit targets. Draw the other models through a second perspective camera after clearing depth. Transparent buttons set their positions. Keep the original availability, preview, costs, target selection and action handlers. |
 | Readout | `readout.js`, `readout.css` | Arrange the original gauge, rolls and menu controls. The HUD uses variable Space Grotesk from `vendor/space-grotesk/` with its [OFL license](../game/journey/vendor/space-grotesk/LICENSE). |
+| Meters | `rig.js`, `vessel.js`, `growths.js` | The gauge mounts `valueMark()` with the same casing as the vessel. The balance and payout use the Lender’s `creditCoin()`. Their positions follow the two symbol sockets in the readout. |
 | Rolls and checks | `counters.js`, `settlement.js` | Replace the disc and cut stone in `counter(check)`. The foreground pass uses the visible UI for previews and committed effects for landings. Match part UIDs even when a check is intercepted. |
 | Crossings | `route.js`, `voyage.js` | The route sets the distance between encounters. The voyage controller owns the controls and tab checkpoint. |
 | Passage | `landmarks.js` | Draw the arrival ring and lights along the water. |

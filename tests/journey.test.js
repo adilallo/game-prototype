@@ -430,3 +430,30 @@ test('a 3D check reaches its socket at the condition pulse and rebounds only whe
   assert.ok(point(700, true).y > end.y);
   assert.ok(point(700, true).z > end.z);
 });
+
+test('the journey uses the same scale on approach and reports only the actual payout on a pass', () => {
+  for (const debt of [0, 2]) {
+    const {game, render, realm} = presentation(true);
+    const s = game.newRun(7, {layout: 24});
+    s.bills.debt = debt;
+    const app = realm.document.getElementById('app');
+    const approach = render(s);
+    assert.match(
+      app.innerHTML,
+      new RegExp('data-q="' + approach.score + '" data-target="' + approach.target + '"')
+    );
+    game.apply(s, {type: 'leave'});
+    game.apply(s, {type: 'begin'});
+    s.test.turn = s.test.turns;
+    s.parts[0].bonus = 8;
+    const credit = s.credit;
+    game.apply(s, {type: 'hold'});
+    game.apply(s, {type: 'end-turn'});
+    const view = render(s);
+    assert.equal(view.pass, true);
+    assert.equal(s.credit - credit, debt ? 2 : 3);
+    assert.ok(app.innerHTML.includes('data-payout="' + (s.credit - credit) + '"'));
+    assert.ok(app.innerHTML.includes('data-q="' + s.test.result.quote + '"'));
+    assert.equal(app.innerHTML.includes('to Lender'), debt > 0);
+  }
+});

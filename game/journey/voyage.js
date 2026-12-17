@@ -139,8 +139,6 @@ export function voyage(hud, ui, redraw) {
     previous = view;
     // A stop is only drawn after the ordinary Continue or Walk action.
     // Don't inspect future draws to prepare the scenery.
-    const onward = app.querySelector('.beacon [data-key=continue]');
-    if (onward) onward.textContent = 'Continue to next stop';
     gate = app.querySelector('.beacon [data-key=leave]');
     if (!gate || hud.current.ending || document.body.classList.contains('offline')) {
       if (course) stop();

@@ -390,9 +390,11 @@
   function status() {
     const lim = E.billLimit(state);
     let html = `<div class="status"><div class="stat credit"><span class="k">Credit</span><span class="v">${state.credit}</span></div>`;
-    if (!state.test && !state.over) html +=
+    if (!state.test && !state.over) {
+      html += window.PLEB_JOURNEY ? gauge(E.quote(state), E.targetOf(state.step)) :
       `<div class="stat"><span class="k">Value</span><span class="v">${E.quote(state)}</span></div>
       <div class="stat"><span class="k">Target</span><span class="v">${E.targetOf(state.step)}</span></div>`;
+    }
     const meters = visibleBills();
     if (meters.length) html += '<div class="meters">';
     for (const b of meters) {
@@ -559,9 +561,13 @@
     const cut = amount == null ? 0 : R.payout - amount;
     const payout = amount == null ? '' : ` · +${amount} Credit${cut > 0 ? ' (−' + cut + ' to Lender)' : ''}`;
     const result = res.pass ? 'Passed' : 'Missed';
+    if (window.PLEB_JOURNEY && state.over) {
+      return gauge(res.quote, res.target) + `<h2 class="verdict">${result}</h2>`;
+    }
     const score = state.over ? ` · ${res.quote} / ${res.target}` : '';
     const tag = state.over && !res.pass ? 'h2' : 'div';
-    return `<${tag} class="result ${res.pass ? 'pass' : 'miss'}">${result}${esc(score + payout)}</${tag}>`;
+    const reward = window.PLEB_JOURNEY && amount != null ? ` data-payout="${Number(amount)}"` : '';
+    return `<${tag} class="result ${res.pass ? 'pass' : 'miss'}"${reward}>${result}${esc(score + payout)}</${tag}>`;
   }
   // The score against the target, as a bar with the target marked on it.
   const gaugeMax = (q, target) => Math.max(target * 1.3, q * 1.08);

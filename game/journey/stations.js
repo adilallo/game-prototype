@@ -12,7 +12,7 @@ const drum = new T.CylinderGeometry(1, 1, 1, 24),
   rim = new T.TorusGeometry(1, 0.078, 7, 40);
 // Collect repeated components into instanced batches. A station's geometry
 // is constructed once, independently of the deal and of UI redraws.
-function workshop() {
+export function workshop() {
   const root = new T.Group(),
     batches = new Map(),
     temp = new T.Object3D();

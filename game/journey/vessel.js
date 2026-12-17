@@ -145,6 +145,59 @@ const settings = {
     [0.5, 1.2]
   ])
 };
+function casing(wing, small = false) {
+  for (let i = 0; i < (small ? 2 : 5); i++) {
+    const u = i * 0.1;
+    // A split in the casing exposes the red kernel.
+    leaf(
+      wing,
+      [
+        [0.03, -1.22 + 0.12 * i, 0.04],
+        [0.22 + u, -0.55, 0.39 - u * 1.4],
+        [0.33 + u, 0.05, 0.48 - u * 1.6],
+        [0.25 + u, 0.55, 0.36 - u * 1.4],
+        [0.16 + u, 0.8, 0.15],
+        [0.25 + u * 1.6, 1.24 - u, -0.08]
+      ],
+      0.141 - i * 0.013,
+      i === 1 ? brass : chrome,
+      1.5,
+      6
+    );
+  }
+  for (let i = 0; i < (small ? 1 : 4); i++) {
+    const u = i * 0.074;
+    leaf(
+      wing,
+      [
+        [0.06, -1.25, 0.015],
+        [0.3 + u, -0.57, -0.41],
+        [0.62 + u, 0.18, -0.31],
+        [0.84 + u, 0.42, -0.13],
+        [0.98 + u, 0.85 + u, 0.05]
+      ],
+      0.103 - i * 0.019,
+      chrome,
+      1,
+      5
+    );
+  }
+}
+
+// Retain the split shell and the kernel at meter scale. No satellites or
+// decorative hairs, and no extra draws from the vessel's detail generator.
+export function valueMark() {
+  const heart = new T.Group();
+  jewel(heart, 0, 0.12, 0.05, 0.5, tissue, 1.4);
+  for (const side of [-1, 1]) {
+    const wing = new T.Group();
+    wing.scale.x = side;
+    casing(wing, true);
+    heart.add(wing);
+  }
+  return heart;
+}
+
 export function vessel(scene) {
   const axis = new T.Group(),
     heart = new T.Group(),
@@ -160,42 +213,7 @@ export function vessel(scene) {
     wing.scale.x = s;
     heart.add(wing);
     shells.push(wing);
-    for (let i = 0; i < 5; i++) {
-      const u = i * 0.1;
-      // A split in the casing exposes the red kernel.
-      leaf(
-        wing,
-        [
-          [0.03, -1.22 + 0.12 * i, 0.04],
-          [0.22 + u, -0.55, 0.39 - u * 1.4],
-          [0.33 + u, 0.05, 0.48 - u * 1.6],
-          [0.25 + u, 0.55, 0.36 - u * 1.4],
-          [0.16 + u, 0.8, 0.15],
-          [0.25 + u * 1.6, 1.24 - u, -0.08]
-        ],
-        0.141 - i * 0.013,
-        i === 1 ? brass : chrome,
-        1.5,
-        6
-      );
-    }
-    for (let i = 0; i < 4; i++) {
-      const u = i * 0.074;
-      leaf(
-        wing,
-        [
-          [0.06, -1.25, 0.015],
-          [0.3 + u, -0.57, -0.41],
-          [0.62 + u, 0.18, -0.31],
-          [0.84 + u, 0.42, -0.13],
-          [0.98 + u, 0.85 + u, 0.05]
-        ],
-        0.103 - i * 0.019,
-        chrome,
-        1,
-        5
-      );
-    }
+    casing(wing);
     for (let i = 0; i < 9; i++) {
       const u = i * 0.043;
       leaf(

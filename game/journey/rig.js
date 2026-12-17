@@ -1,6 +1,8 @@
 import * as T from './vendor/three.module.min.js';
 import {settlement} from './settlement.js';
-import {socket} from './stations.js';
+import {socket, workshop} from './stations.js';
+import {creditCoin} from './growths.js';
+import {valueMark} from './vessel.js';
 import {organ} from './organs.js';
 import {metal, surface} from './materials.js';
 
@@ -29,6 +31,71 @@ export function rig(scene, hud, ui, redraw, software) {
   const foreground = new T.Scene(),
     lens = new T.PerspectiveCamera(42, 1, 0.1, 30);
   const counters = settlement(foreground, lens, hud, redraw, software);
+  // These two models belong to the same perspective pass as the parts.
+  // Read their sockets only on layout changes, never on a preview frame.
+  const mint = workshop();
+  creditCoin(mint);
+  const coin = mint.finish(),
+    heart = valueMark();
+  const symbols = [
+    {selector: '.credit .symbol', model: coin, diameter: 1.55},
+    {selector: '.gauge .symbol', model: heart, diameter: 2.5}
+  ];
+  foreground.add(coin, heart);
+  // Only the live transition pays out. Loading a result or reopening its
+  // menu must not look like a second award.
+  const rewards = [];
+  let previous, payment;
+  function beginPayment() {
+    const view = hud.current;
+    const passed =
+      previous?.phase === 'act' &&
+      previous.step === view.step &&
+      previous.run === view.run &&
+      view.phase === 'result' &&
+      view.pass;
+    previous = view;
+    const count = passed
+      ? Math.min(
+          window.PLEB_DATA.RULES.payout,
+          Number(document.querySelector('.run-info .result')?.dataset.payout)
+        )
+      : 0;
+    payment = count > 0 ? {time: 0, count, destination: new T.Vector3()} : null;
+    for (const reward of rewards) reward.visible = false;
+  }
+  function pay(dt, axis, camera, still) {
+    if (!payment) return;
+    if (still || !coin.visible || hud.look) {
+      payment = null;
+      for (const reward of rewards) reward.visible = false;
+      return;
+    }
+    if (document.querySelector('dialog[open]')) return;
+    payment.time += dt;
+    at.copy(axis.position).project(camera);
+    at.z = payment.destination.copy(coin.position).project(lens).z;
+    at.unproject(lens);
+    for (let i = 0; i < payment.count; i++) {
+      const elapsed = payment.time - i * 0.13;
+      if (elapsed < 0) continue;
+      if (!rewards[i]) {
+        rewards[i] = coin.clone();
+        foreground.add(rewards[i]);
+      }
+      const reward = rewards[i];
+      const t = Math.min(1, elapsed / 0.84),
+        lift = Math.sin(t * Math.PI);
+      reward.visible = t < 1;
+      reward.position.lerpVectors(at, coin.position, t);
+      reward.position.x += lift * (innerWidth < 940 ? 0.33 : 0.58);
+      reward.position.y += lift * 0.29;
+      reward.position.z += lift * 0.8;
+      reward.rotation.set(-0.2, t * 2 * Math.PI, 0);
+      reward.scale.copy(coin.scale).multiplyScalar(Math.min(1, t * 7) * (1 + lift * 0.2));
+    }
+    if (payment.time > 0.84 + (payment.count - 1) * 0.13) payment = null;
+  }
   const objects = new T.Group();
   scene.add(objects);
   const band = new T.Group();
@@ -45,6 +112,11 @@ export function rig(scene, hud, ui, redraw, software) {
   const observer = new ResizeObserver(invalidate);
   function rebuild(slots) {
     observer.disconnect();
+    beginPayment();
+    for (const mark of symbols) {
+      mark.anchor = document.querySelector('#app ' + mark.selector);
+      if (mark.anchor) observer.observe(mark.anchor);
+    }
     band.clear();
     objects.clear();
     // A recovered part leaves its socket in the world and joins the HUD.
@@ -96,6 +168,18 @@ export function rig(scene, hud, ui, redraw, software) {
   function measure() {
     lens.aspect = innerWidth / innerHeight;
     lens.updateProjectionMatrix();
+    const pixel = (2 * 5 * Math.tan((lens.fov * Math.PI) / 360)) / innerHeight;
+    for (const {anchor, model, diameter} of symbols) {
+      const box = anchor?.getBoundingClientRect();
+      model.visible = !!box?.width;
+      if (!model.visible) continue;
+      model.scale.setScalar((pixel * box.width) / diameter);
+      model.position.set(
+        (box.left + box.width / 2 - innerWidth / 2) * pixel,
+        (innerHeight / 2 - box.top - box.height / 2) * pixel,
+        -5
+      );
+    }
     for (const item of items) {
       if (item.offer) continue;
       item.pitch = item.slot.hit.getBoundingClientRect().width;
@@ -167,7 +251,10 @@ export function rig(scene, hud, ui, redraw, software) {
   }
   function update(time, camera, dt, axis, building, gate, still) {
     if (dirty) measure();
+    coin.rotation.set(-0.2, 0.28 * Math.sin(time * 1.15) + 0.15, 0);
+    heart.rotation.y = 0.26 * Math.sin(time * 0.76) + 0.17;
     camera.updateMatrixWorld();
+    pay(dt, axis, camera, still);
     const compact = innerWidth < 940;
     for (const item of items) {
       const {slot, group, model, gimbal, collar, offer} = item;
@@ -232,7 +319,7 @@ export function rig(scene, hud, ui, redraw, software) {
     project(axis, camera, time, building);
   }
   function draw(renderer) {
-    if (hud.look || !band.children.length) return;
+    if (hud.look || (!band.children.length && !heart.visible && !coin.visible)) return;
     renderer.autoClear = false;
     renderer.clearDepth();
     renderer.render(foreground, lens);

@@ -83,6 +83,20 @@ export function dispensary(w) {
   finish();
 }
 
+// Same die for the Lender's offering and the spendable Credit counter.
+export function creditCoin(money, y = 0, z = 0) {
+  money.cyl(gold, 0, y, z - 0.09, 0.774, 0.23, Math.PI / 2);
+  money.ring(gold, 0, y, z + 0.03, 0.72);
+  money.ring(gold, 0, y, z + 0.02, 0.554);
+  for (let i = 0; i < 32; i++) {
+    const a = (i * circle) / 32;
+    money.ball(gold, Math.cos(a) * 0.628, y + Math.sin(a) * 0.628, z + 0.03, 0.031);
+  }
+  money.ball(clot, 0, y, z + 0.046, 0.48, 0.48, 0.09);
+  money.box(gold, 0, y, z + 0.14, 0.46, 0.46, 0.054, 0, 0, Math.PI / 4);
+  money.ball(seed, 0, y, z + 0.21, 0.124);
+}
+
 // Hands extend from the banks, still tethered to the coin by their tendons.
 export function lender(w) {
   const {cyl, ring} = w,
@@ -126,16 +140,7 @@ export function lender(w) {
   }
   finish();
   const money = w.moving(0, 2.96, 0.4);
-  money.cyl(gold, 0, 2.96, 0.31, 0.774, 0.23, Math.PI / 2);
-  money.ring(gold, 0, 2.96, 0.43, 0.72);
-  money.ring(gold, 0, 2.96, 0.42, 0.554);
-  for (let i = 0; i < 32; i++) {
-    const a = (i * circle) / 32;
-    money.ball(gold, Math.cos(a) * 0.628, 2.96 + Math.sin(a) * 0.628, 0.43, 0.031);
-  }
-  money.ball(clot, 0, 2.96, 0.446, 0.48, 0.48, 0.09);
-  money.box(gold, 0, 2.96, 0.54, 0.46, 0.46, 0.054, 0, 0, Math.PI / 4);
-  money.ball(seed, 0, 2.96, 0.61, 0.124);
+  creditCoin(money, 2.96, 0.4);
   money.finish();
   return ({time}) => {
     money.pivot.rotation.y = 0.31 * Math.sin(time * 1.15);
