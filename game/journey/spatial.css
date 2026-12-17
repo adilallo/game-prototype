@@ -34,6 +34,10 @@
     linear-gradient(180deg, #090410ad, transparent 26%, transparent 60%, #12081515 74%, #0b050f12 87%, #100816ba),
     linear-gradient(90deg, #120d20cb, transparent 32%, transparent 66%, #120d2070);
 }
+/* Keep the side shading behind the text and clear of the lower HUD. */
+.spatial:not(.offline):has(#app > .gauge) #glass {
+  mask-image: linear-gradient(black 53%, transparent 72%, transparent 87%, black);
+}
 .spatial #app .top,
 .spatial #app :is(.outlook, .status) {
   background: none;

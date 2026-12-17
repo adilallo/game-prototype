@@ -114,5 +114,6 @@ export function apparatus(scene) {
       blade.position.y = 2.33 - reach * 0.5;
       tip.position.y = 2.33 - reach;
     });
+    return frame;
   };
 }

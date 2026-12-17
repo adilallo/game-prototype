@@ -745,3 +745,18 @@ main .wake-top > span {
   outline: 2px dotted var(--ice);
   outline-offset: 3px;
 }
+
+/* Accessible annotations remain the source of the 3D faces. A lost
+   context restores the original counters along with the illustrated HUD. */
+.spatial:not(.offline) .rig .instrument > :is(.rolltoken, .checktoken) {
+  clip-path: inset(50%);
+}
+
+/* Don't mark the next target while the last check is still in flight. */
+.spatial #app.late:not(.rolled) .rig .targeted .socket::after {
+  border-color: #fff0c547;
+  box-shadow: none;
+}
+.spatial #app.late .turnbox[aria-busy] {
+  animation: late-in 0.15s var(--late, 0ms) both;
+}

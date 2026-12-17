@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import {settlement} from './settlement.js';
 import {socket} from './stations.js';
 import {organ} from './organs.js';
 import {metal, surface} from './materials.js';
@@ -24,9 +25,10 @@ function mount(slot) {
   return {group, model, gimbal, collar, offer, slot};
 }
 
-export function rig(scene, hud, ui, redraw) {
+export function rig(scene, hud, ui, redraw, software) {
   const foreground = new T.Scene(),
     lens = new T.PerspectiveCamera(42, 1, 0.1, 30);
+  const counters = settlement(foreground, lens, hud, redraw, software);
   const objects = new T.Group();
   scene.add(objects);
   const band = new T.Group();
@@ -77,6 +79,7 @@ export function rig(scene, hud, ui, redraw) {
       );
     treatment = patient ? {slot: patient, t: 0} : null;
     items = slots.map(mount);
+    counters.rebuild(items);
     if (source) {
       const received = items.find(
         ({slot}) =>
@@ -95,6 +98,7 @@ export function rig(scene, hud, ui, redraw) {
     lens.updateProjectionMatrix();
     for (const item of items) {
       if (item.offer) continue;
+      item.pitch = item.slot.hit.getBoundingClientRect().width;
       const box = item.slot.hit.querySelector('.socket').getBoundingClientRect();
       const x = (box.left + box.width * 0.5) / innerWidth - 0.5;
       const y = 0.5 - (box.top + box.height * 0.5) / innerHeight;
@@ -161,14 +165,14 @@ export function rig(scene, hud, ui, redraw) {
     path.getPoint(healing ? Math.min(1, treatment.t * 1.34) : 1 - ((time * 0.61) % 1), bead.position);
     wire.visible = bead.visible = true;
   }
-  function update(time, camera, dt, axis, building) {
+  function update(time, camera, dt, axis, building, gate, still) {
     if (dirty) measure();
     camera.updateMatrixWorld();
     const compact = innerWidth < 940;
     for (const item of items) {
       const {slot, group, model, gimbal, collar, offer} = item;
       const selected = slot === ui.selection;
-      const targeted = slot.element.classList.contains('targeted');
+      const targeted = !counters.spinning && slot.element.classList.contains('targeted');
       const pick = slot.element.hasAttribute('data-pick') || slot.element.classList.contains('eligible');
       const broken = slot.element.classList.contains('broken');
       item.focus = dt ? T.MathUtils.damp(item.focus || 0, Number(selected), 12, dt) : Number(selected);
@@ -224,6 +228,7 @@ export function rig(scene, hud, ui, redraw) {
       gimbal.material = pick || selected || slot === ui.glance ? lit : targeted ? target : gold;
       collar.material = selected || pick ? lit : gold;
     }
+    counters.update(time, camera, gate, still);
     project(axis, camera, time, building);
   }
   function draw(renderer) {

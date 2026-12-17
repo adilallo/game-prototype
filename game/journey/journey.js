@@ -38,7 +38,7 @@ function start() {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const controls = cameraControls(canvas, hud, schedule);
   const ui = spatialHUD(hud, schedule);
-  const mounts = rig(scene, hud, ui, schedule);
+  const mounts = rig(scene, hud, ui, schedule, software);
   const travel = voyage(hud, ui, schedule);
   const scenery = landmarks(scene);
   ui.connect(travel);
@@ -165,7 +165,7 @@ function start() {
     below.copy(camera);
     below.position.y *= -1;
     const axis = body(elapsed, view, open, hit, free, look ? null : ui.selection?.element.dataset.part);
-    test(view, z, elapsed, hit, mobileY, look);
+    const gate = test(view, z, elapsed, hit, mobileY, look);
     camera.updateMatrixWorld();
     const building = quay(view, camera, course, ui.controls, elapsed, mounts.repair(dt));
     axis.rotation.y = -yaw * 0.75 + drive.x * 0.29;
@@ -176,7 +176,7 @@ function start() {
       z + (docked ? 0.95 : 0) - drive.forward * 0.48
     );
     axis.scale.setScalar(magnify);
-    mounts.update(elapsed, camera, dt, axis, building);
+    mounts.update(elapsed, camera, dt, axis, building, gate, still);
     scenery(course, elapsed);
     uniforms.tm.value = elapsed;
     uniforms.pulse.value = hit;

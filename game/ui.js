@@ -1065,6 +1065,7 @@
     const choice = !b && card && pickFrom().find(a => String(pickOf(a)) === card.dataset.pick);
     const action = b && current[k]?.[Number(b.dataset.n || 0)];
     foresee(choice || (action?.pick ? null : action));
+    window.PLEB_VIEW?.refreshCounters?.();
   }
   if (window.PLEB_JOURNEY && window.PLEB_VIEW) window.PLEB_VIEW.preview = target => rollPoint({target});
   // Reuse the gauge preview while pointing at the same action. A redraw
@@ -1156,17 +1157,23 @@
     };
     for (const roll of rolls) {
       const n = roll.n;
+      if (window.PLEB_VIEW?.land?.({uid: roll.uid, label: signed(n)}, at)) continue;
       fly((n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n), 'rolltoken ' + (n > 0 ? 'up' : n < 0 ? 'down' : 'flat'), app.querySelector(`[data-part="${roll.uid}"]`), '.value', at);
     }
     if (rolls.length) at += 650;
     const lost = new Map();
     for (const [i, check] of checks.entries()) {
       const card = check.uid === null ? null : app.querySelector(`[data-part="${check.uid}"]`), start = at + i * 100;
-      if (state.test.variant === 'harvest') {
-        fly(emblem('harvest'), 'checktoken harvest', card, '.name', start, check.hit);
+      const harvest = state.test.variant === 'harvest';
+      const drawn = window.PLEB_VIEW?.land?.({
+        uid: check.uid, label: harvest ? 'harvest' : signed(-check.n), check: true,
+        hit: check.hit, removed: Boolean(check.removed)
+      }, start);
+      if (harvest) {
+        if (!drawn) fly(emblem('harvest'), 'checktoken harvest', card, '.name', start, check.hit);
         if (card && check.removed) card.animate([{opacity:1}, {opacity:0, transform:'translateY(-12px)'}],
           {duration:320, delay:start+460, fill:'forwards'});
-      } else fly(`−${check.n}<i class="heart on"></i>`, 'checktoken', card, '.hearts', start, check.hit);
+      } else if (!drawn) fly(`−${check.n}<i class="heart on"></i>`, 'checktoken', card, '.hearts', start, check.hit);
       if (!card || !check.hit || check.removed) continue;
       const hearts = [...card.querySelectorAll(after ? '.hearts .heart.on' : '.hearts .heart:not(.on)')];
       if (after) hearts.reverse();
@@ -1193,6 +1200,7 @@
     const actions = app.querySelectorAll('button[data-key]:enabled');
     for (const action of actions) action.disabled = true;
     from.setAttribute('aria-busy', 'true');
+    window.PLEB_VIEW?.refreshCounters?.();
     const ends = dice.map(el => ({el, html: el.innerHTML, cls: el.className, hit: el.classList.contains('checktoken')}));
     let frame = 0;
     const spin = () => {
@@ -1212,6 +1220,7 @@
         app.classList.add('rolled');
         if (window.PLEB_JOURNEY && window.PLEB_VIEW?.selectedAction?.()) rollPoint({target:app});
       } else setTimeout(spin, 60 + frame * 9);
+      window.PLEB_VIEW?.refreshCounters?.();
     };
     setTimeout(spin, wait);
   }

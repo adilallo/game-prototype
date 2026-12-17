@@ -385,3 +385,48 @@ test('the selected part keeps its projection across gaps, yields to Hold and res
     assert.equal(realm.localStorage.getItem(realm.PLEB_LOG.SAVE), before);
   }
 });
+
+test('the 3D roll follows a selection while checks, settled prices and field rolls keep their recipients', async () => {
+  const {forecasts} = await import('../game/journey/settlement.js');
+  const part = (uid, faces = {}, selected = false) => ({
+    dataset: {part: uid},
+    classList: {contains: (name) => name === 'roll-here' && selected},
+    querySelector(selector) {
+      const label = faces[selector];
+      return label === undefined ? null : {textContent: label, classList: {contains: (name) => name === label}};
+    }
+  });
+  const eye = part('1', {'.rolltoken.rest': '+1', '.checktoken.rest': '−1'});
+  const other = part('2', {'.rolltoken.maybe': '+2'}, true);
+  assert.deepEqual(forecasts([eye]), [
+    {uid: '1', label: '+1', check: false},
+    {uid: '1', label: '−1', check: true}
+  ]);
+  assert.deepEqual(forecasts([eye, other]), [
+    {uid: '1', label: '−1', check: true},
+    {uid: '2', label: '+2', check: false}
+  ]);
+  const field = (id, label) => part(id, {'.rolltoken.set,.rolltoken.field': label}, id === '3');
+  assert.deepEqual(forecasts([field('1', '0'), field('3', '−2'), part('2')]), [
+    {uid: '1', label: '0', check: false},
+    {uid: '3', label: '−2', check: false}
+  ]);
+  assert.deepEqual(forecasts([eye, other], true), []);
+  assert.deepEqual(forecasts([part('1'), part('2', {}, true)]), []);
+  const harvest = part('9', {'.checktoken.rest': 'harvest'});
+  assert.deepEqual(forecasts([harvest]), [{uid: '9', label: 'harvest', check: true}]);
+});
+
+test('a 3D check reaches its socket at the condition pulse and rebounds only when stopped', async () => {
+  const {flightPoint} = await import('../game/journey/settlement.js');
+  const {Vector3} = await import('../game/journey/vendor/three.module.min.js');
+  const start = new Vector3(1, 0, -3.6),
+    end = new Vector3(-1, -2, -3.6);
+  const point = (ms, blocked = false) => flightPoint(start, end, ms, -1, blocked, 0.25, new Vector3());
+  assert.deepEqual(point(0), start);
+  assert.ok(point(200).z > start.z);
+  for (const stopped of [false, true]) assert.ok(point(400, stopped).distanceTo(end) < 1e-8);
+  assert.ok(point(700).distanceTo(end) < 1e-8);
+  assert.ok(point(700, true).y > end.y);
+  assert.ok(point(700, true).z > end.z);
+});
