@@ -1140,7 +1140,9 @@
     if (!rolls.length && !checks.length && !turned && !reroll) return;
     const from = app.querySelector('.turnbox') || app.querySelector('.turns');
     if (!from) return;
-    const f = from.getBoundingClientRect();
+    // In the illustrated journey fallback the turn summary sits in a closed menu.
+    const origin = window.PLEB_JOURNEY && (app.querySelector('.beacon') || app.querySelector('.gauge'));
+    const f = (origin || from).getBoundingClientRect();
     let at = 0;
     const fly = (html, cls, card, toSel, start, hit) => {
       const dest = card && (card.querySelector(toSel) || card), d = dest ? dest.getBoundingClientRect() : null;

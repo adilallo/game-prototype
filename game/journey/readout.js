@@ -57,18 +57,12 @@ export function readout(app, view) {
     values.setAttribute('aria-live', 'polite');
     values.setAttribute('aria-atomic', 'true');
     (status || top).after(meter);
-    const turn = stage.querySelector('.turnbox .eyebrow');
+    const turn = stage.querySelector('.turnbox');
     if (turn) {
-      heading.querySelector('.eyebrow').replaceWith(turn);
-      // Only shorten stock labels. Preserve hidden, diverted and special checks.
-      for (const aim of stage.querySelectorAll('.checks .aim')) {
-        if (aim.lastChild?.nodeType === Node.TEXT_NODE)
-          aim.lastChild.textContent = aim.lastChild.textContent.replace(/^Check aimed at /, '→ ');
-      }
-      const prices = stage.querySelector('.prices');
-      if (prices.lastChild?.nodeType === Node.TEXT_NODE)
-        prices.lastChild.textContent = prices.lastChild.textContent.replace(/^Market roll$/, 'Market');
-      info.querySelector('.bindings').before(stage.querySelector('.turns'));
+      // The 3D counters carry the turn on the water. Keep the original
+      // nodes together for the dice animation and on-demand explanations.
+      heading.querySelector('.eyebrow').replaceWith(turn.querySelector('.eyebrow'));
+      info.querySelector('.bindings').before(heading, turn, stage.querySelector('.turns'));
     }
   }
   if (view.phase === 'stop') stage.querySelector(':scope > .eyebrow')?.remove();

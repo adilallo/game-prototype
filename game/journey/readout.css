@@ -201,6 +201,15 @@ main .wake-top > span {
   border: none;
   max-width: none;
 }
+.run-info .receipt {
+  --good: #80eca1;
+  --bad: #ff997d;
+}
+.run-info .receipt,
+.run-info .receipt .eyebrow,
+.run-info .logfold summary:hover {
+  color: var(--ice);
+}
 .run-menu .log {
   max-height: 32vh;
 }
@@ -272,9 +281,22 @@ main .wake-top > span {
 .spatial #app .road {
   padding-top: clamp(15px, 4.5vh, 50px);
 }
-.spatial .stage .turnbox .prices,
-.spatial .stage .turnbox .checks {
-  line-height: 1.5;
+/* Once Hold moves to the beacon, release the empty column to the water.
+   Extra turn actions and optional demands still need their space. */
+.spatial #app > .road:has(.stage > .flow:only-child:empty) {
+  display: none;
+}
+.run-info .test-head .eyebrow {
+  color: var(--gold);
+  font: 550 11px var(--title);
+  letter-spacing: 0.1em;
+}
+.run-info .test-head h2 {
+  margin: 3px 0 0;
+  font: 550 20px var(--title);
+}
+.run-info .test-head .ink-mark {
+  display: none;
 }
 .spatial .stage .test-head .eyebrow {
   margin: 0;
@@ -285,25 +307,37 @@ main .wake-top > span {
 .spatial .road .stage .test-head {
   display: block;
 }
-.spatial .stage .turnbox {
+.run-info .turnbox {
   margin: 0;
   padding: 0;
+  border: 0;
+  background: none;
+  line-height: 1.5;
 }
-.spatial .stage .turnbox .prices {
+.run-info .turnbox .prices {
   margin-top: 0;
 }
-.spatial .stage .turnbox .checks {
-  margin-top: 9px;
-}
-.spatial .stage .turnbox .aim {
+.run-info .turnbox .aim {
   display: flex;
   align-items: center;
 }
-.spatial .stage .turnbox .aim + .aim {
+.run-info .turnbox .aim + .aim {
   margin-top: 5px;
 }
-.spatial .stage .turnbox[aria-busy] {
-  opacity: 0.75;
+.run-info .turnbox :is(.rolltoken, .checktoken, .concealed) {
+  padding: 2px 5px;
+  font-size: 12px;
+  min-width: 28px;
+}
+.run-info .turns {
+  margin: 0;
+}
+.run-info .turn {
+  min-width: 0;
+  padding: 4px;
+}
+.run-info .turn.now {
+  border-color: var(--gold);
 }
 
 /* Never scroll or hide the test meter with the inspector or turn history. */
@@ -613,7 +647,7 @@ main .wake-top > span {
     margin: 4px 0;
     height: 6px;
   }
-  .spatial #app .test-head > div:first-child {
+  .spatial #app .stage .test-head > div:first-child {
     display: flex;
     align-items: baseline;
     gap: 10px;
@@ -621,38 +655,14 @@ main .wake-top > span {
     justify-content: flex-end;
     padding-right: 50px;
   }
-  .spatial #app .test-head .eyebrow {
+  .spatial #app .stage .test-head .eyebrow {
     font-size: 11px;
     letter-spacing: 0.07em;
     white-space: nowrap;
   }
-  .spatial #app .test-head h2 {
+  .spatial #app .stage .test-head h2 {
     font-size: 19px;
     margin: 0;
-  }
-  .spatial .stage .turnbox {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 14px;
-    margin: 6px 0 0;
-  }
-  .spatial .stage .turnbox :is(.prices, .checks) {
-    margin: 0;
-  }
-  .spatial .stage .turnbox .checks {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px 10px;
-  }
-  .spatial .stage .turnbox .checks .aim {
-    margin: 0;
-  }
-  .spatial .stage .turnbox :is(.rolltoken, .checktoken, .concealed) {
-    padding: 2px 5px;
-    font-size: 12px;
-    min-width: 28px;
   }
   .spatial #app:has(> .insight:not([hidden])) .road:not(.reading) {
     flex: none;
@@ -660,7 +670,7 @@ main .wake-top > span {
     overflow: auto;
     padding-block: 0;
   }
-  .spatial #app:has(> .insight:not([hidden])) .road:not(.reading) .stage > :not(.turnbox),
+  .spatial #app:has(> .insight:not([hidden])) .road:not(.reading) .stage > :not(.flow:only-child),
   .spatial #app:has(> .insight:not([hidden])) .road:not(.reading) .unfold {
     display: none;
   }
