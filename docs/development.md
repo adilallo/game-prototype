@@ -5,7 +5,8 @@
 1. [data.js](../game/data.js) defines parts, stops, legacy dialogue, big tests and rule settings. See the [Body channel guide](body-channel.md) for current dialogue, provisional lines, traces and migration.
 2. [engine.js](../game/engine.js) creates a body with `newRun`. The interface asks `legalActions` for choices and passes one to `apply`. The engine also runs in Node.
 3. [ui.js](../game/ui.js) draws the resulting state, handles input and saves progress. [style.css](../game/style.css) handles layout and motion.
-4. [testlog.js](../game/testlog.js) records completed attempts from observed state and public events. [log.js](../game/log.js) filters and exports those records. The browser keeps this information locally.
+4. [knowledge.js](../game/knowledge.js) builds the map from encountered facts. A discovery stays marked until the player unfolds its pin. [knowledge.css](../game/knowledge.css) draws the branches using the same paper and ink as the road.
+5. [testlog.js](../game/testlog.js) records completed attempts from observed state and public events. [log.js](../game/log.js) filters and exports those records. The browser keeps this information locally.
 
 ## Checks
 
@@ -16,6 +17,7 @@ Run `npm test` with Node 22 and default rules. Clear any local `PLEB_RULES` over
 - [Page](../tests/page.test.js) draws fixed states, clicks actions and reloads across six tests, three Depths and both visibility states.
 - [Body records](../tests/records.test.js) covers final names, bills, lost parts, legacy news, retention and reading once. The page tests also compare the rendered tag with the final name and exercise incomplete records.
 - [Body channel](../tests/channel.test.js) covers timing, capacity, canvas examples, partial replies and version 50 migration.
+- [Knowledge](../tests/knowledge.test.js) covers the visible rules, discovery markers, prior bodies and unread messages.
 - [Log](../tests/testlog.test.js) checks practice isolation, storage failures, duplicate entries and cross-tab updates.
 
 For interface work, also check the game and log in a browser at phone and desktop widths. Use an isolated profile for test progress. Keep version 50 storage keys stable across title changes. A seeded link starts a run, so use the plain address to resume.

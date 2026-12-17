@@ -258,3 +258,33 @@ test('Joint and Vault still require a working shown part', () => {
     assert.equal(s.bills.load, 1);
   }
 });
+
+test('Glitch action labels match the repeated gain before the roll', () => {
+  for (const [id, label] of [['payroll','Work +6'], ['relay','Give +2 each'], ['governor','Guard +2'], ['membrane','Shield +4']]) {
+    const s = ready([id, 'furnace', 'tender'], {glitch:D.PARTS[id].family});
+    const a = E.legalActions(s).find(a => a.uid === 1 && ['work','act'].includes(a.type));
+    assert.equal(a.label, label);
+    E.apply(s,a);
+    assert.equal(s.parts[id === 'relay' ? 1 : 0].temp, Number(label.match(/\d+/)[0]));
+  }
+});
+
+test('assigning two signs can displace more than two parts, previewing does not change the body', () => {
+  const s = body(['payroll','membrane','relay','valve','transit','lung'],4);
+  s.parts[0].changes = ['certified'];
+  s.way.met = ['Mutual','Exit'];
+  s.way.held = {mask:true,ghost:true};
+  s.way.channel.talk.held = [0,1];
+  const choice = (track, f) => actions(s,'assign').find(a => a.track === track && E.FAMILY_IDS[a.i] === f);
+  E.apply(s,choice(0,'Mutual'));
+  const before = E.clone(s), a = choice(1,'Exit');
+  assert.deepEqual(E.assignmentPreview(s,a),{
+    carried:4, displaced:['Refusal Valve','Transit Joint'], uncertified:['Payroll Spool']
+  });
+  assert.deepEqual(E.clone(s),before);
+  E.apply(s,a);
+  assert.equal(s.parts.filter(p => !p.shown).length,4);
+  assert.equal(s.parts[0].changes.length,0);
+  E.giveUp(s);
+  assert.equal(E.assignmentPreview(s,a),null);
+});

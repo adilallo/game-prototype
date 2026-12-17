@@ -548,7 +548,7 @@ test('a stale tab cannot overwrite a newer reply or silently apply an old button
   click({key:replies[0].key});
   A.equal(store['plebtown-pt050-run'],newer);
   A.ok(has(/Reply 2 of 3/));
-  A.ok(has(/class="message you"[\s\S]*?<div class="bubble">Glitch<\/div>/));
+  A.ok(has(/class="message you"[\s\S]*?<div class="message-text">Glitch<\/div>/));
 });
 test('older wins retain the saved result but hide the obsolete reward and permission line',()=>{
   const A=require('node:assert/strict');
@@ -708,4 +708,21 @@ test('an active version 50 banner moves to assistant history once with its saved
   A.ok(!has(/class="badge unread"/));
   click({ui:'chat'});
   A.equal(app.innerHTML.match(/Original big test tip/g).length,1);
+});
+
+test('a reply marks the map immediately and a reserve cannot inflate the working count', () => {
+  const assert = require('node:assert/strict');
+  const s = E.newRun(7,{layout:24});
+  E.apply(s,E.legalActions(s).find(a => a.type === 'get'));
+  s.step = 1;
+  E.giveUp(s);
+  store = {'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  assert.ok(has(/In view<\/span><span class="n">3 of 3 working/));
+  click({ui:'chat'});
+  const known = () => JSON.parse(store['plebtown-pt050-known']);
+  assert.ok(!known().seen.reply);
+  press(E.legalActions(state()).find(a => a.type === 'reply' && a.id === 2));
+  assert.ok(known().recent.includes('reply'));
+  assert.equal(state().way.channel.talk.history.length,0);
 });

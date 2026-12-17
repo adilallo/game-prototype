@@ -9,7 +9,7 @@
   const BIG = {
     stress: {name: 'Stress Test', cue: 'The check rolls for 1, 2 or 3 Condition.', hits: [1, 1, 1, 1, 2, 3]},
     multiple: {name: 'Multiple Checks', cue: 'A second part may be checked each turn.', chance: 0.5},
-    pressure: {name: 'Accumulating Pressure', cue: 'A hit raises the next check to 2. A stop resets it to 1.'},
+    pressure: {name: 'Accumulating Pressure', cue: 'Condition lost to a check raises the next to 2. Otherwise it resets to 1.'},
     open: {name: 'Open Market', cue: 'Every working part in view gets its own roll.', faces: [-2, -1, -1, 0, 1, 2]},
     unfavourable: {name: 'Unfavourable Market', cue: 'The lower of two rolls lands.'},
     falling: {name: 'Falling Market', cue: 'The lowest roll so far stays in play.'},
@@ -122,7 +122,7 @@
     membrane: {name: 'Reciprocal Membrane', word: '[word for Reciprocal Membrane]', family: 'Mutual',     role: 'defender', value: 3, cond: 4, market: 0,
                act: {type: 'shield', gain: 2, cost: {}}, text: 'Takes this turn’s check itself. +2 value.'},
     relay:    {name: 'Reciprocal Relay', word: '[word for Reciprocal Relay]',   family: 'Mutual',      role: 'support',  value: 4, cond: 2, market: 0, late: true,
-               act: {type: 'share', gain: 1, cost: {offload: 1}}, text: '+1 value on each of your other parts.'},
+               act: {type: 'share', gain: 1, cost: {offload: 1}}, text: '+1 value on each other working part in view.'},
     lung:     {name: 'Reciprocal Lung', word: '[word for Reciprocal Lung]',    family: 'Mutual',      role: 'support',  value: 3, cond: 3, market: 0,
                free: {type: 'prime', cost: {load: 1}}, passive: {type: 'echo', gain: 1, max: 3},
                text: 'Once each test, before you act: start it. For the rest of the test, +1 value each time you use another part (up to 3).'},
@@ -133,7 +133,7 @@
     plate:    {name: 'Archive Plate', word: '[word for Archive Plate]',      family: 'Inheritance', role: 'defender', value: 4, cond: 3, market: 0,
                trigger: {type: 'restore'}, text: 'The first time each test a part would lose value or Condition, it does not.'},
     vault:    {name: 'Pharmacopeia Vault', word: '[word for Pharmacopeia Vault]', family: 'Inheritance', role: 'support',  value: 5, cond: 3, market: 0, late: true,
-               passive: {type: 'keepdose'}, withDose: true, text: 'The first dose you take each test is not used up. It comes with a dose you choose.'},
+               passive: {type: 'keepdose'}, withDose: true, text: 'Comes with a dose if you have room. Keeps the first dose you use each test.'},
     bud:      {name: 'Resting Bud', word: '[word for Resting Bud]',        family: 'Habitat',     role: 'support',  value: 3, cond: 3, market: 0,
                passive: {type: 'rest', heal: 2}, text: 'Once each test, when you hold: heal 2 Condition, each on a part you choose.'},
     tender:   {name: 'Tender Engine', word: '[word for Tender Engine]',      family: 'Yield',       role: 'support',  value: 4, cond: 3, market: 0,
@@ -143,7 +143,7 @@
     shunt:    {name: 'Burden Shunt', word: '[word for Burden Shunt]',       family: 'Mandate',     role: 'support',  value: 4, cond: 3, market: 0, late: true,
                free: {type: 'aim'}, text: 'Once each test, before you act: choose where this turn’s check lands.'},
     transit:  {name: 'Transit Joint', word: '[word for Transit Joint]',      family: 'Exit',        role: 'support',  value: 5, cond: 3, market: 0, late: true,
-               passive: {type: 'route'}, text: 'Choose a stop for free. Any guaranteed scrap heap comes first.'},
+               passive: {type: 'route'}, text: 'Choose the next service for free. Any guaranteed scrap heap comes first.'},
     // The gain lasts the run, not across runs: +3 a use would never stop growing.
     testament: {name: 'Testament Gland', word: '[word for Testament Gland]',   family: 'Inheritance', role: 'support',  value: 3, cond: 2, market: 0,
                act: {type: 'inherit', gain: 3, cost: {}}, text: 'Destroy another of your parts. This part gains 3 value until the run ends.'},
@@ -202,9 +202,9 @@
   const B = {times: 2};
   const BOONS = {
     mask:   {kind: 'worth',  times: B.times, text: `Worth ${B.times === 2 ? 'double' : B.times + ' times'} its printed number.`},
-    ghost:  {kind: 'unseen', text: 'No check can land on it.'},
-    glitch: {kind: 'twice',  text: 'Whatever it does, it does twice.'},
-    occult: {kind: 'bind',   text: 'It can bind to one other part. A bound part at 0 still counts while the other works.'},
+    ghost:  {kind: 'unseen', text: 'No check can land on it. It cannot be certified.'},
+    glitch: {kind: 'twice',  text: 'Repeats the part’s benefit. Pay once to activate it. A route stays a single choice.'},
+    occult: {kind: 'bind',   text: 'It can bind to one other part. At 0 it still counts if both are in view and the other works.'},
   };
   // The pieces a name of your own is dealt from, in rows by slot: one piece from each row, a new deal each body.
   // PLACEHOLDERS: Andy writes them. No piece may use a word from FAMILIES or a part's word (see tests/rules.test.js).
@@ -345,10 +345,10 @@
   // use their own cards above; these are the rest. Nothing here is about the turning or the other voice.
   const KNOW = {
     look:  {group: 'stops',  name: 'Look again', text: `From step ${OPENS.look.step}, pay ${RULES.lookPrice} Credit per look, up to ${RULES.looks} times per stop. You leave the old place and may find nothing.`},
-    carry: {group: 'body',   name: 'Carried parts', text: 'Carried parts give no value or abilities. Swap between tests. If a part leaves during a test, bring out an eligible reserve before acting on a later turn. Broken parts still take a place.'},
+    carry: {group: 'body',   name: 'Carried parts', text: 'Carried parts give no value or abilities. Swap between tests. If a part leaves during a test, fill the vacancy before acting on a later turn.'},
     grow:  {group: 'body',   name: 'A bigger body', text: 'When a new place opens, a scrap heap follows.'},
     level: {group: 'body',   name: 'Parts grow', text: 'A part you use grows. It is worth more in every run.'},
-    again: {group: 'test',   name: 'Using a part again', text: `Each extra use in the same test costs ${RULES.strain} more Condition. You must leave at least 1 after paying.`},
+    again: {group: 'test',   name: 'Using a part again', text: `Each extra use in the same test costs ${RULES.strain} extra Condition. You must leave at least 1 after paying.`},
     ask:   {group: 'test',   name: 'The ask', text: `At every second test the System asks one thing. Pass and do it: +${RULES.askBonus} Credit.`},  // only with nameAsks on
     body:  {group: 'bodies', name: 'Tags', text: 'You can read each fallen body once, at the step where it fell.'},
 

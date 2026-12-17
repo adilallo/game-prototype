@@ -1061,7 +1061,7 @@
       const pd = def(p), again = p.spent ? ' again' : '';
       if (pd.work) {
         const c = useCost(s, p, pd.work.cost);
-        if (c) out.push({type: 'work', uid: p.uid, key: 'work:' + p.uid, at: 'part', label: `Work${again} +${pd.work.gain}`, cost: actionCost(s, c), fatal: fatalCost(s, c), again: p.spent});
+        if (c) out.push({type: 'work', uid: p.uid, key: 'work:' + p.uid, at: 'part', label: `Work${again} +${pd.work.gain * times(p)}`, cost: actionCost(s, c), fatal: fatalCost(s, c), again: p.spent});
       }
       const c = pd.act ? useCost(s, p, pd.act.cost) : null;
       if (!c) continue;
@@ -1070,11 +1070,11 @@
         const label = !t.settled ? 'Set roll to +2' : t.variant === 'falling' ? 'Set standing price to +2' : `Gain +${pd.act.gain * times(p)}`;
         out.push({...base, face: 2, label: label + again});
       }
-      if (pd.act.type === 'share' && s.parts.some(q => q !== p && isShown(q) && working(q))) out.push(Object.assign({label: `Give${again} +${pd.act.gain} each`}, base));
+      if (pd.act.type === 'share' && s.parts.some(q => q !== p && isShown(q) && working(q))) out.push(Object.assign({label: `Give${again} +${pd.act.gain * times(p)} each`}, base));
       if (pd.act.type === 'insulate') out.push(Object.assign({label: pd.act.count === 1 ? `Stop this check${again}` : `Stop ${pd.act.count} checks${again}`}, base));
       if (pd.act.type === 'inherit') for (const q of s.parts) if (q !== p) out.push(Object.assign({}, base, {target: q.uid, pick: true, label: `Destroy a part${again}`, fatal: base.fatal || destroyEnds(s, q)}));
-      if (pd.act.type === 'guard' && !guard) out.push(Object.assign({label: `Guard${again} +${pd.act.gain}`}, base));
-      if (pd.act.type === 'shield' && !guard) out.push(Object.assign({label: `Shield${again} +${pd.act.gain}`}, base));
+      if (pd.act.type === 'guard' && !guard) out.push(Object.assign({label: `Guard${again} +${pd.act.gain * times(p)}`}, base));
+      if (pd.act.type === 'shield' && !guard) out.push(Object.assign({label: `Shield${again} +${pd.act.gain * times(p)}`}, base));
     }
     if (!t.played) {
       for (const p of s.parts) {
@@ -1418,6 +1418,19 @@
     }
     c.assignments = {};
   }
+  // Preview pending assignments together on the visible body. A fallen body
+  // is immutable and the next deal is unknown, so it has no preview.
+  function assignmentPreview(s, action) {
+    if (s.over || (s.test && s.step === STEPS - 1)) return null;
+    const preview = clone(s);
+    preview.way.channel.assignments[FAMILY_IDS[action.i]] = TRACK_IDS[action.track];
+    activateAwards(preview);
+    return {
+      carried: preview.parts.length - shownCount(preview),
+      displaced: preview.parts.filter((p,i) => s.parts[i].shown && !p.shown).map(p => def(p).name),
+      uncertified: preview.parts.filter((p,i) => has(s.parts[i], 'certified') && !has(p, 'certified')).map(p => def(p).name)
+    };
+  }
   function channelActions(s) {
     const c = s.way.channel;
     if (!c || s.practice || s.over?.win || (!s.over && ['turning','sign'].includes(s.phase))) return [];
@@ -1504,7 +1517,7 @@
   }
   const ENGINE = {line:C.line, newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText, coveringValve, routeNotice,
     sees, activeGuard, turnStop, checkAims, fieldRoll, rollNow, isShown, inPlay: isShown, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
-    newWay, wayWith, turningAt, offerNow, nameOf, nameTag, nameText, floorHeld, certifiable, targetOf, signsOpen, TRACK_IDS, FAMILY_IDS};
+    newWay, wayWith, turningAt, offerNow, assignmentPreview, nameOf, nameTag, nameText, floorHeld, certifiable, targetOf, signsOpen, TRACK_IDS, FAMILY_IDS};
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;
   else root.PLEB_ENGINE = ENGINE;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,7 +1,7 @@
 {
   "title": "Game Prototype · decision tree",
   "reading": "Open a box for details. December 12 entries record the decisions and prototypes of their time.",
-  "updated": "2026-12-15",
+  "updated": "2026-12-17",
   "note": "Two different big tests from six, then a four-turn Harvest. Finish with 25 or more to escape. The Harvest targets the highest eligible value after actions and market changes.",
   "history": {
     "updated": "2026-12-12, after Andy's decisions of December 10 to 12",
@@ -21,9 +21,9 @@
       "id": "opening",
       "parent": "rules",
       "label": "Wake and grow",
-      "line": "Wake with 3 Credit, no bills and one producer, defender and support. Roles govern the deal. Signs identify six families with three kinds each. The deal and heaps start with twelve kinds. Six more enter on body 3. Every body starts with three places. The ceilings are 3, 3, 4, 4, then 5. Unlocked places open after tests 2 and 4.",
+      "line": "Wake with 3 Credit, no bills and one producer, defender and support. Each of six family signs has three parts. The third of each enters on body 3. Start with three places. Pass tests 2 and 4 to qualify future bodies for four and five. Each body keeps its waking limit and must pass those tests again to open the places.",
       "status": "current",
-      "source": "game/engine.js · newRun, arrived, ceiling, slotsAt"
+      "source": "game/engine.js · newRun, arrived, slotsAt, finishTest and game/channel.js · wake, event"
     },
     {
       "id": "road",
@@ -77,7 +77,7 @@
       "id": "meters",
       "parent": "rules",
       "label": "Bills and payouts",
-      "line": "Each pass pays 3 Credit. At 2 or 3, Debt cuts each payout by 1, Load risks 1 Condition at each test entry and Offload hides fresh rolls and aims every qualifying turn until the first action or Hold. At 4 any bill ends the run. Each costs 3 Credit per point to reduce at its own stop.",
+      "line": "Each of the first five passes pays 3 Credit. At 2 or 3, Debt cuts each payout by 1, Load risks 1 Condition at test entry and Offload hides fresh rolls and aims each turn until commitment. At 4 any bill ends the run. Pay 3 Credit per point at the corresponding stop. Harvest gives no payout.",
       "status": "current",
       "source": "game/data.js · RULES, STOPS, game/engine.js · startTurn, applyTest, checkEnd, finishTest"
     },
@@ -102,9 +102,9 @@
       "id": "conversation",
       "parent": "rules",
       "label": "Talk and boons",
-      "line": "Body 1 is silent. On later bodies a turning follows the first stop. Only the opening reply advances a track. The third matching reply can earn a boon. If none has been offered by conversation four, the most spoken track wins, with ties going to the most recent. Accept and pick an available sign you have met. No challenge.",
+      "line": "Messages are optional. The first fall brings a question. Later contact can come between tests, at first openings or on a fall. One unfinished exchange can follow you across bodies. Only the final reply can advance a track. The first boon takes two marks on a track, later boons three. Connections change the next opening. Assign earned boons separately, when ready.",
       "status": "current",
-      "source": "game/engine.js · turningAt, applyTurning, mostSpoken, signsOpen",
+      "source": "game/channel.js · event, between, apply and game/dialogue.js · resolve, advance and game/engine.js · channelActions, signsOpen",
       "lasts": "The thread, reply progress and assigned boons carry into later runs."
     },
     {
@@ -143,9 +143,9 @@
       "id": "comparisons",
       "parent": "rules",
       "label": "Open comparisons",
-      "line": "Deal variation, carried passives, Transit routing versus a protected look, Offload duration and the wider role of old bodies remain open. Dialogue timing, abandonment and earned capacity belong to separate narrative work. The dialogue canvas explores alternatives.",
+      "line": "Review reserve overflow when assigning boons, voluntary stops after the first pass, opening variety, Transit routing, Offload duration and the role of old bodies. Test-based growth and optional conversations are in play.",
       "status": "review",
-      "source": "docs/handoffs/README.md · Decisions for review"
+      "source": "docs/cohesion-audit.md and docs/parts-and-road-review.md"
     },
     {
       "id": "playthrough",

@@ -59,6 +59,7 @@
     if (s.bodies.some(b => b.read)) keys.add('body');
     if (c.transcript.length || s.way.inbox.length) keys.add('signal');
     if (c.transcript.some(m => m.you)) keys.add('reply');
+    if (c.talk.history.length) keys.add('progress');
     if (c.talk.history.some(h => h.reference) || (c.pending?.read && c.pending.reference)) keys.add('memory');
     if (c.talk.held.length) keys.add('boons');
     for (const i of c.talk.held) keys.add('gift'+i);
@@ -72,8 +73,15 @@
       k.seen[key] = true;
       if (s.seen.includes(key) && !entry(key)) continue;
       (k.recent ??= []).push(key);
-      k.fresh++;
+      k.fresh = k.recent.length;
     }
+  }
+
+  // Only the clues a player actually unfolded have been read. The map and
+  // message badges are independent, including when a question is waiting.
+  function readClues(k, keys) {
+    k.recent = (k.recent || []).filter(key => !keys.includes(key));
+    k.fresh = k.recent.length;
   }
 
   function build(s, k) {
@@ -102,18 +110,19 @@
     fact('road','finish','Escape', 'Finish the four-turn final test with ' + target + ' or more to escape.');
     fact('road','loss','Falling','A loss leaves a body. Escape leaves none. Stopping by choice leaves one only after the first test.');
     add('stops', 'Take what you need before the next test. You can also move on.');
-    add('parts', places + ' places open. At 0 Condition a part breaks, but still takes a place.');
-    fact('parts','places','Growth', help('places'));
-    add('tests', R.turns + ' turns. Use a part or Hold. ' + help('test'));
+    add('parts', places + ' places open. The number is value. Red diamonds show Condition. A broken part still occupies a place.');
+    fact('parts','signs','Signs','The word tells you the role. The shape marks the family. Different roles can share a sign.');
+    fact('parts','places','Growth', help('places') + (last ? '' : ' This body can reach ' + c.eligible + '. The next can reach ' + c.unlocked + '.'));
+    add('tests', R.turns + ' turns per test, except the four-turn final. ' + help('test'));
     fact('tests','pay','Payout', 'Each of the first five passes pays ' + R.payout + ' Credit before deductions. ' +
       (R.missEnds ? 'Miss and the run ends.' : 'A miss costs ' + R.failDebt + ' Debt.'));
     const bills = 'Bills take effect at ' + R.billActsAt + '. Any bill at ' + R.billMax + ' ends the run.';
     if ([...seen].some(key => key.startsWith('bill:'))) add('bills', bills);
     else fact('road','limits','Bills',bills);
-    add('market','The roll normally lands on the first part you use, once per turn.');
+    add('market','The roll changes value for this test. It normally lands once, on the first part you use each turn.');
     fact('market','hold','Hold','Hold puts the roll on the first target, if any.');
     add('checks','An ordinary check takes 1 Condition from a working part in view.');
-    fact('checks','break','Breakage','At 0 the part breaks. It still takes a place.');
+    fact('checks','break','Breakage','At 0 Condition a part breaks. It still takes a place.');
     add('system','The System gives you a name and measures your value.',
       seen.has('big:harvest') ? 'Why help me build what it takes away?' : 'What does it want me to be worth?');
     add('name', tag.title ? '“' + tag.title + '”' : 'The System has left the name blank.',
@@ -121,7 +130,7 @@
     if (fallen) {
       const previous = s.bodies.at(-1);
       const place = Number.isInteger(previous?.step) ? 'The last one fell at step ' + (previous.step + 1) + '.' : '';
-      add('fallen', 'Each body stays where it fell. ' + place, 'If that’s me, who’s looking?');
+      add('fallen', 'The road keeps the last ' + R.bodiesMax + ' fallen bodies where they fell. ' + place, 'If that’s me, who’s looking?');
     }
     if (!fallen && !last) add('unknown', 'The System measures the body. The target keeps rising.', 'What happens to me if I fall short?');
     if (seen.has('body')) add('tags', D.KNOW.body.text, 'Why keep the last name it gave me?', 'body');
@@ -141,10 +150,11 @@
         const answer = c.transcript.filter(m => m.you).at(-1);
         if (answer) fact('signal','reply','Last reply', answer.body + ' · “' + answer.line.text + '”', 'Who heard my answer?');
       }
+      if (c.talk.history.length) fact('signal','progress','Replies','Only the final reply can advance a track. The first boon needs two marks on one track. Later boons need three. You can escape without replying.');
       if (seen.has('memory')) fact('signal','memory','Recall','The sender brought up an earlier reply.', 'How far back can it remember?');
     }
     if (seen.has('boons')) {
-      add('boons','Assign a boon to a sign. Only one part with that sign can be in view at a time.',
+      add('boons','Assign a boon permanently to a family sign in Messages. Only one part with that sign can be in view at a time.',
         'How can a reply change a body?');
       for (const i of c.talk.held) {
         const id = E.TRACK_IDS[i];
@@ -169,6 +179,7 @@
   // Ink drawings share a 48-unit plate. The heart and the pupil use the
   // same red as the speculative threads.
   const drawings = {
+    map: '<path d="M3 10 16 5l16 6 13-6v33l-13 5-16-6-13 6ZM16 5v32m16-26v32M7 29q4-11 12-7t9-5"/><circle cx="35" cy="19" r="5"/><path d="m34 24-6 9M8 16l5 5m0-5-5 5"/>',
     unknown: '<path d="M13 14C11 1 36 0 34 14c-1 9-14 8-13 18M19 40l1 1M9 44l26-3" stroke-width="3.5"/>',
     you: '<path d="M5 43l2-10q1-4 9-6l3-2v-5q-2-1-3-6V9a8 8 0 0 1 16 0v5q-1 5-3 6v5l3 2q8 2 9 6l2 10M19 25l5 4 5-4M10 43l2-7m26 7-2-7M16 12q5 4 16 0M18 16l12-2m-11 4 10-2m-9 4 8-2M12 30l7 3m17-3-5 2M13 34l5 2m17-2-4 2M14 38l5 2m15-2-5 2"/><path class="ink-red" d="M24 42c-12-9-3-15 0-9 4-6 12 0 0 9Z"/>',
     system: '<path d="M2 24Q24-3 46 24 24 51 2 24ZM6 18Q24 1 42 18M8 32q16 15 32 0M24 1v5M12 4l2 5M36 4l-2 5M3 11l4 3m38-3-4 3M24 42v5M12 44l2-4m22 4-2-4"/><circle cx="24" cy="24" r="10"/><circle class="ink-red" cx="24" cy="24" r="5"/><circle fill="white" stroke="none" cx="26" cy="22" r="1.5"/>',
@@ -219,7 +230,7 @@
         else icon = ink(sketches[key] || id);
       }
       const turn = [-1.5,1.4,-.7,1.2,-1,1.8][i%6];
-      return `<div class="scrap${open ? ' question' : ''}${recent.has(key) ? ' discovered' : ''}" style="--tilt:${turn}deg;--delay:${i*32}ms">
+      return `<div class="scrap${open ? ' question' : ''}${recent.has(key) ? ' discovered' : ''}" style="--order:${i};--tilt:${turn}deg;--delay:${i*32}ms">
         ${heading ? '<b>' + icon + esc(heading) + '</b>' : ''}${esc(text)}</div>`;
     };
     // The main observation hangs from the hub on busy branches. Stagger
@@ -266,11 +277,12 @@
     let board = '', details = '';
     for (const [id, items] of nodes) {
       const [name,x,y,sx,sy] = points[id];
-      const isNew = items.some(i => recent.has(i.key));
+      const newKeys = items.map(i => i.key).filter(key => recent.has(key));
+      const isNew = newKeys.length > 0;
       const size = items.length + items.filter(item => item.question).length;
       const count = size > 1 ? `<small aria-hidden="true">${size}</small>` : '';
       board += `<button class="pin pin-${id}${isNew ? ' discovered' : ''}" style="--x:${x}%;--y:${y}%;--sx:${sx}%;--sy:${sy}%"
-        data-pin="${id}" aria-controls="clue-${id}" aria-expanded="false" aria-label="${name}${isNew ? ', new' : ''}">
+        data-pin="${id}" data-new="${esc(newKeys.join(' '))}" aria-controls="clue-${id}" aria-expanded="false" aria-label="${name}${isNew ? ', new' : ''}">
         <span class="plate">${ink(id)}</span><span class="pin-name">${name}${count}</span></button>`;
       details += branches(id,items,recent,esc,emblem);
     }
@@ -300,35 +312,44 @@
     svg.innerHTML = paths.join('');
   }
 
-  function mount(dialog, close) {
+  function mount(dialog, close, onRead) {
     const board = dialog.querySelector('.canvas');
     const back = dialog.querySelector('.map-back');
-    const pins = board.querySelectorAll('[data-pin]');
+    const buttons = board.querySelectorAll('[data-pin]');
     const hint = dialog.querySelector('.map-foot span');
     let active, branch;
     const observer = new ResizeObserver(() => {
       if (!dialog.isConnected) observer.disconnect();
-      else if (branch) drawBranch(branch);
+      else if (branch && branch.querySelector('svg.threads').getClientRects().length) drawBranch(branch);
     });
     function collapse() {
       observer.disconnect();
+      for (const note of branch.querySelectorAll('.discovered')) note.classList.remove('discovered');
       branch.hidden = true;
+      dialog.scrollTop = 0;
       active.setAttribute('aria-expanded','false');
       board.classList.remove('expanded');
       back.hidden = true;
       hint.textContent = 'Choose a clue';
-      for (const pin of pins) pin.inert = false;
+      for (const pin of buttons) pin.inert = false;
       active.focus({preventScroll:true});
       active = branch = null;
     }
     function expand(pin) {
+      if (pin.dataset.new) {
+        if (!onRead(pin.dataset.new.split(' '))) return;
+        pin.dataset.new = '';
+        pin.classList.remove('discovered');
+        pin.setAttribute('aria-label', pins[pin.dataset.pin][0]);
+      }
       active = pin;
       branch = board.querySelector('#' + pin.getAttribute('aria-controls'));
       pin.setAttribute('aria-expanded','true');
-      for (const other of pins) other.inert = other !== pin;
+      for (const other of buttons) other.inert = other !== pin;
       board.classList.add('expanded');
       back.hidden = branch.hidden = false;
       hint.textContent = 'Click the center to return';
+      dialog.scrollTop = 0;
       observer.observe(branch);
     }
     dialog.oncancel = e => {
@@ -344,7 +365,7 @@
     };
     dialog.showModal();
   }
-  const api = {build, remember, html, mount};
+  const api = {build, remember, readClues, html, mount, ink};
   if (typeof module !== 'undefined') module.exports = api;
   else root.PLEB_KNOWLEDGE = api;
 })(globalThis);

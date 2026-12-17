@@ -90,3 +90,22 @@ test('each discovery branches from its own pin inside the map, including unanswe
   assert.doesNotMatch(markup,/fact-row|data-fact|class="readout"/);
   assert.deepEqual(s,snapshot);
 });
+
+test('reading one pin leaves the other discoveries marked across reloads', () => {
+  const s = E.newRun(7), k = blank();
+  K.remember(k,s);
+  assert.ok(k.recent.includes('stop:heap'));
+  const next = 'big:' + s.schedule[0];
+  assert.ok(k.recent.includes(next));
+  K.readClues(k,['stop:heap']);
+  const saved = JSON.parse(JSON.stringify(k));
+  K.remember(saved,s);
+  assert.ok(!saved.recent.includes('stop:heap'));
+  assert.ok(saved.recent.includes(next));
+  const html = K.html(s,saved,String,() => '');
+  assert.match(html,/class="pin pin-stops"/);
+  assert.match(html,/class="pin pin-tests discovered"/);
+  K.readClues(saved,[next]);
+  assert.equal(saved.fresh,0);
+  assert.deepEqual(saved.recent,[]);
+});

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Big test log · Game Prototype</title>
-  <link rel="stylesheet" href="style.css?v=50.6">
+  <link rel="stylesheet" href="style.css?v=50.17">
   <style>
     main { max-width:1060px; margin:auto; padding:24px 16px; }
     h1 { font-size:24px; margin:0; }
@@ -13,15 +13,15 @@
     .tools { justify-content:space-between; }
     .filters { margin:16px 0 10px; }
     select { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px; }
-    .scroll { overflow:auto; border:1px solid var(--line); border-radius:8px; background:var(--panel); }
+    .scroll { overflow:auto; border:1px solid var(--line); border-radius:4px; background:var(--sheet); box-shadow:var(--lift); }
     table { width:100%; white-space:nowrap; border-collapse:collapse; font-variant-numeric:tabular-nums; }
     th,td { padding:10px 12px; text-align:right; border-bottom:1px solid var(--line); }
     tr:last-child td, tr:last-child th[scope] { border:0; }
     th { text-align:left; }
-    thead { background:#e9e5db; font-size:12px; }
+    thead { background:var(--paper); font:12px var(--mono); }
     thead th:not(:first-child) { text-align:right; }
     #summary th:first-child { position:sticky; left:0; background:var(--panel); }
-    #summary thead th:first-child { background:#e9e5db; }
+    #summary thead th:first-child { background:var(--paper); }
     .empty, .hint { color:#645f56; font-size:13px; }
     .empty { text-align:left; padding:16px 12px; margin:0; }
     .pass { color:var(--good); }
@@ -40,7 +40,7 @@
   </style>
 </head>
 <body>
-  <header class="top"><div><span class="brand">GAME PROTOTYPE</span> <span class="sub">Dev</span></div><span id="live"></span></header>
+  <header class="top"><div><span class="brand">Game Prototype</span> <span class="sub">Dev</span></div><span id="live"></span></header>
   <main>
     <div class="tools"><h1>Big test log</h1><button class="btn small" id="export">Export CSV ↓</button></div>
     <p class="hint">Saved in this browser. Updates as you play. Select a test name to practice it in a new tab.</p>
