@@ -22,22 +22,30 @@ function introObject(p) {
 export function spatialHUD(hud, redraw) {
   let slots = [],
     selection = null,
-    locked = false,
+    voyage,
+    glance,
     gate,
     advice,
     instance;
   const active = () =>
     !hud.look && !dialog() && !app.querySelector('.reading') && document.body.classList.contains('piloting');
-  function choose(slot, sticky = false) {
-    if (selection === slot && slot && locked === sticky) return;
+  function hint(slot) {
+    if (glance === slot) return;
+    glance = slot;
+    redraw();
+  }
+  function choose(slot) {
+    hint(null);
+    if (selection === slot && slot) return;
     if (selection) {
       selection.info.hidden = true;
       selection.element.classList.remove('lit');
       selection.hit.setAttribute('aria-expanded', 'false');
     }
     selection = slot;
-    locked = sticky;
+
     if (slot) {
+      voyage?.pause();
       slot.info.hidden = false;
       slot.element.classList.add('lit');
       slot.hit.setAttribute('aria-expanded', 'true');
@@ -67,6 +75,8 @@ export function spatialHUD(hud, redraw) {
     redraw();
   }
   function activate() {
+    if (!selection && voyage?.course) return voyage.confirm();
+    if (!selection && glance) return choose(glance);
     if (!selection) return gate?.getClientRects().length && gate.click();
     if (selection.element.hasAttribute('data-pick')) return selection.hit.click();
     const choices = selection.info.querySelectorAll('button[data-key]:enabled');
@@ -122,19 +132,14 @@ export function spatialHUD(hud, redraw) {
       hit.prepend(note);
     }
     if (element.querySelector('.checktoken')) element.classList.add('targeted');
-    const focus = () => {
-      if (!locked || slot === selection) choose(slot, locked);
-    };
-    hit.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'mouse' && !e.buttons && !hit.disabled && (e.movementX || e.movementY)) focus();
-    });
     hit.addEventListener('focus', () => {
-      if (hit.matches(':focus-visible')) choose(slot);
+      if (hit.matches(':focus-visible')) hint(slot);
     });
+    hit.addEventListener('blur', () => hint(null));
     hit.addEventListener('click', () => {
       if (element.hasAttribute('data-pick')) return;
-      if (selection === slot && locked) choose(null);
-      else choose(slot, true);
+      if (selection === slot) choose(null);
+      else choose(slot);
     });
     parent.append(element);
     app.append(info);
@@ -148,7 +153,7 @@ export function spatialHUD(hud, redraw) {
     observeOverflow.disconnect();
     slots = [];
     selection = null;
-    locked = false;
+    glance = null;
     gate = null;
     advice = null;
     const s = hud.current;
@@ -277,7 +282,7 @@ export function spatialHUD(hud, redraw) {
     }
     if (/^[1-5]$/.test(e.key)) {
       const slot = slots.filter((item) => item.place === 'active')[Number(e.key) - 1];
-      if (slot) choose(slot, true);
+      if (slot) choose(slot);
     }
     if (e.key.toLowerCase() === 'e' && active()) {
       e.preventDefault();
@@ -296,17 +301,29 @@ export function spatialHUD(hud, redraw) {
         if (count !== 2 || Math.abs(x) >= 0.2) next = offers.find((o) => o.index === lane) || null;
       } else next = choices[Math.round((x + 1) * 0.5 * (choices.length - 1))];
     }
-    if (selection !== next) choose(next);
+    if (selection) choose(null);
+    hint(next);
   }
   window.addEventListener('journey', build);
   function point(index, commit) {
     const slot = slots.find((o) => o.place === 'active' && o.index === index);
-    if (!slot) return;
-    if (commit) slot.hit.click();
-    else if (!locked) choose(slot);
+    if (commit) slot?.hit.click();
+    else hint(slot);
   }
   return {
     active,
+    connect(travel) {
+      voyage = travel;
+    },
+    release() {
+      choose(null);
+    },
+    get glance() {
+      return glance;
+    },
+    get sailing() {
+      return Boolean(voyage?.course);
+    },
     steer,
     point,
     attach(renderer) {

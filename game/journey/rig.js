@@ -160,7 +160,7 @@ export function rig(scene, hud, ui, redraw) {
         style.setProperty('--size', Math.max(43, diameter) + 'px');
       }
       group.scale.setScalar(size * (1 + f * (compact ? 0.1 : 0.21)) * (broken ? 0.72 : 1));
-      group.visible = !slot.element.classList.contains('gone');
+      group.visible = !(offer && ui.sailing) && !slot.element.classList.contains('gone');
       model.position.y = 0.052 * bob;
       model.rotation.set(
         0.105 * Math.sin(time + slot.index),
@@ -168,7 +168,7 @@ export function rig(scene, hud, ui, redraw) {
         0.045 * bob
       );
       gimbal.rotation.set(0.27 + 0.15 * bob, 0.38 * Math.sin(time * 0.63 + slot.index) + 0.22, 0);
-      gimbal.material = pick || selected ? lit : targeted ? target : gold;
+      gimbal.material = pick || selected || slot === ui.glance ? lit : targeted ? target : gold;
       collar.material = selected || pick ? lit : gold;
     }
     project(axis, camera, time);

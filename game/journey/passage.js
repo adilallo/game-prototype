@@ -183,8 +183,9 @@ export function passage(scene, mirror, size) {
   pool.rotation.x = -Math.PI / 2;
   const motes = pollen();
   scene.add(dome, pool, motes);
-  const banks = Array.from({length: 6}, (_, i) => bank(i));
+  const banks = Array.from({length: 7}, (_, i) => bank(i));
   banks.forEach(({section}) => scene.add(section));
+  const span = banks.length * 14;
   return {
     pool,
     update(camera, time, depth, freedom) {
@@ -192,7 +193,7 @@ export function passage(scene, mirror, size) {
       motes.position.set(Math.sin(time * 0.18) * 0.63, Math.cos(time * 0.38) * 0.26, camera.position.z);
       for (const [i, {section, panels}] of banks.entries()) {
         const base = -i * 14 - 10;
-        section.position.z = base - 84 * Math.floor((base - camera.position.z + 73) / 84);
+        section.position.z = base - span * Math.floor((base - camera.position.z + 73) / span);
         section.visible = freedom < 0.99;
         section.position.y = -freedom * 16;
         panels.visible = depth > 0 && !freedom;

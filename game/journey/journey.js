@@ -5,6 +5,9 @@ import {apparatus} from './apparatus.js';
 import {vessel} from './vessel.js';
 import {spatialHUD} from './spatial.js';
 import {rig} from './rig.js';
+import {position} from './route.js';
+import {landmarks} from './landmarks.js';
+import {voyage} from './voyage.js';
 import {flight} from './flight.js';
 import {cameraControls} from './camera.js';
 
@@ -34,7 +37,10 @@ function start() {
   const controls = cameraControls(canvas, hud, schedule);
   const ui = spatialHUD(hud, schedule);
   const mounts = rig(scene, hud, ui, schedule);
-  const pilot = flight(canvas, ui, schedule, mounts);
+  const travel = voyage(hud, ui, schedule);
+  const scenery = landmarks(scene);
+  ui.connect(travel);
+  const pilot = flight(canvas, ui, schedule, mounts, travel);
   let view = hud.current,
     last = 0,
     elapsed = 0,
@@ -48,20 +54,6 @@ function start() {
     lift = 0,
     yaw = 0,
     zoom = 1;
-  function position(s) {
-    if (s.intro === 'wake') return -4;
-    if (s.intro === 'parts') return -3;
-    if (s.phase === 'body') return s.step * 19 - 1.5;
-    const test =
-      s.phase === 'setup'
-        ? 5
-        : s.phase === 'act'
-          ? 6 + (9 * (s.turn - 1)) / s.turns
-          : s.phase === 'result'
-            ? 16
-            : 0;
-    return s.step * 19 + test + (s.ending === 'escape' ? 16 : 0);
-  }
   function schedule() {
     if (!frame && !document.hidden && !context.isContextLost()) frame = requestAnimationFrame(draw);
   }
@@ -106,7 +98,8 @@ function start() {
       schedule();
       return;
     }
-    const dt = still ? 0 : Math.min(0.1, (stamp - (last || stamp)) / 1000);
+    const motionDt = Math.min(0.1, (stamp - (last || stamp)) / 1000);
+    const dt = still ? 0 : motionDt;
     elapsed += dt;
     last = stamp;
     const ease = (a, b, k = 3) => (still || !dt || Math.abs(a - b) < 0.001 ? b : T.MathUtils.damp(a, b, k, dt));
@@ -117,33 +110,40 @@ function start() {
       exit = view.ending === 'escape';
     const fallen = view.ending && !exit;
     open = ease(open, Number(inspect));
-    distance = ease(distance, position(view), 2.25);
+    const drive = pilot.tick(dt, motionDt);
+    const course = travel.course;
+    distance = course ? course.origin + course.distance : ease(distance, position(view), 2.25);
     level = ease(level, Math.floor(view.step / 2));
     free = ease(free, Number(exit), 1.45);
     hit = still ? 0 : ease(hit, 0, 4);
-    const drive = pilot.tick(dt);
+
     const traveling = !wake && !inspect && !look && !exit;
     const bottom = mobile && traveling;
     const pharmacy = bottom && view.stop === 'dispensary';
-    const scale = look
-      ? 0.85
-      : wake
-        ? 0.95
-        : inspect
-          ? 0.65
-          : pharmacy
-            ? 0.25
-            : bottom
-              ? 0.37
-              : exit
-                ? 0.52
-                : 0.61;
+    const scale =
+      course && !look
+        ? mobile
+          ? 0.27
+          : 0.36
+        : look
+          ? 0.85
+          : wake
+            ? 0.95
+            : inspect
+              ? 0.65
+              : pharmacy
+                ? 0.25
+                : bottom
+                  ? 0.37
+                  : exit
+                    ? 0.52
+                    : 0.61;
     const widthLimit = camera.aspect * (wake || inspect || look ? 1.65 : mobile ? 1.1 : 0.49);
     magnify = ease(magnify, Math.min(scale, widthLimit));
     const center = look ? 0.19 : wake ? 0.91 : inspect ? 1.72 : exit ? 1.04 : 0.34;
     // A phone has its own viewport between the status line and the controls.
     const mobileY = bottom ? (fallen ? -0.72 : pharmacy ? -0.62 : -0.15) : null;
-    lift = ease(lift, mobileY ?? (fallen ? -1.6 : center));
+    lift = ease(lift, course && !look ? -0.92 : (mobileY ?? (fallen ? -1.6 : center)));
     yaw = ease(yaw, look ? controls.yaw : 0);
     zoom = ease(zoom, look ? controls.zoom : 1);
     const sway = still || look ? 0 : controls.sway;
@@ -158,7 +158,7 @@ function start() {
     below.copy(camera);
     below.position.y *= -1;
     const axis = body(elapsed, view, open, hit, free, look ? null : ui.selection?.element.dataset.part);
-    station(view, z, elapsed, hit, mobileY);
+    station(view, z, elapsed, hit, mobileY, !!course);
     axis.rotation.y = -yaw * 0.75 + drive.x * 0.29;
     axis.rotation.z = drive.bank;
     axis.position.set(
@@ -168,6 +168,7 @@ function start() {
     );
     axis.scale.setScalar(magnify);
     mounts.update(elapsed, camera, z, dt, drive, axis);
+    scenery(course, elapsed, camera, dt, travel.markers);
     uniforms.tm.value = elapsed;
     uniforms.pulse.value = hit;
     if (exit) atmosphere(2, 3, free);
@@ -183,5 +184,6 @@ function start() {
     if (!still) schedule();
   }
   ui.attach(mounts);
+  travel.bind();
   resize();
 }

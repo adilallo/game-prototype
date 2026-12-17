@@ -1,3 +1,4 @@
+import {stride} from './route.js';
 import * as T from './vendor/three.module.min.js';
 import {metal, surface, tissue} from './materials.js';
 
@@ -104,11 +105,12 @@ export function apparatus(scene) {
   frame.add(price.panel);
   scene.add(frame, ...posts);
 
-  return (view, z, time, hit, mobileY) => {
+  return (view, z, time, hit, mobileY, sailing) => {
     const moving = view.phase === 'act' || view.phase === 'setup';
     frame.visible = moving && !view.ending;
     posts.forEach((post, i) => {
       post.visible =
+        !sailing &&
         !['heap', 'dispensary'].includes(view.stop) &&
         view.phase === 'stop' &&
         view.intro !== 'wake' &&
@@ -116,7 +118,7 @@ export function apparatus(scene) {
         !view.ending;
       if (!post.visible) return;
       const s = i ? 1 : -1;
-      post.position.set(s * 1.85, 0.1, -view.step * 19 - 10);
+      post.position.set(s * 1.85, 0.1, -view.step * stride - 10);
       post.rotation.y = -s * 0.48;
       post.scale.y = 1 + ['heap', 'lender', 'clinic', 'certifier', 'desk', 'dispensary'].indexOf(view.stop) * 0.12;
     });

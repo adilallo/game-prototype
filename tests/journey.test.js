@@ -220,3 +220,59 @@ test('a drag starting on a satellite steers without choosing a target and a tap 
   pointer('pointerup');
   assert.deepEqual(taps, [2]);
 });
+
+test('both crossings meet their destination without changing a deal or revealing the next stop', async () => {
+  const {crossing, position, length} = await import('../game/journey/route.js');
+  const names = new Set();
+  for (let leg = 0; leg < 11; leg++) {
+    const step = Math.floor(leg / 2);
+    const phase = leg % 2 ? 'result' : 'stop';
+    const start = Object.freeze({step, phase, run: 1, parts: []});
+    const next = leg % 2 ? {step: step + 1, phase: 'stop'} : {step, phase: 'setup'};
+    const route = crossing(start);
+    names.add(route.name);
+    assert.equal(route.distance, 0);
+    assert.equal(route.examine(0), false);
+    route.sail();
+    route.advance(20, 0, 0);
+    assert.equal(route.arrived, true);
+    assert.equal(route.distance, length);
+    assert.equal(route.origin + route.distance, position(next));
+    assert.equal(route.moving, false);
+    assert.equal(route.found, 0);
+    route.advance(20, -1, -1);
+    assert.equal(route.distance, 0);
+    assert.equal(route.x, -1);
+  }
+  assert.equal(names.size, 11);
+});
+
+test('approach, pause, reverse and resume preserve discoveries only on the current crossing', async () => {
+  const {crossing} = await import('../game/journey/route.js');
+  const start = {step: 0, phase: 'stop', stop: 'heap', run: 3, parts: [{id: 'eye', uid: 1}]};
+  const route = crossing(start);
+  route.approach(0);
+  route.advance(0.6, 0, 0);
+  const first = route.distance;
+  route.halt();
+  route.advance(1, 0, 0);
+  assert.equal(route.distance, first);
+  route.approach(0);
+  route.advance(3, 0, 0);
+  assert.equal(route.nearby, 0);
+  assert.equal(route.examine(0), true);
+  route.sail();
+  route.advance(0.5, -1, 0);
+  assert.ok(route.distance < route.stops[0].distance);
+  assert.equal(route.moving, false);
+  route.approach(1);
+  route.advance(5, 0, 0);
+  assert.equal(route.examine(1), true);
+  const saved = route.snapshot();
+  const resumed = crossing(start, JSON.parse(JSON.stringify(saved)));
+  assert.equal(resumed.distance, route.stops[1].distance);
+  assert.equal(resumed.found, 3);
+  assert.equal(resumed.moving, false);
+  assert.equal(crossing({...start, run: 4}, saved).found, 0);
+  assert.equal(crossing({...start, phase: 'result'}, saved).distance, 0);
+});

@@ -46,6 +46,14 @@ function build() {
     o.start();
   }
   document.addEventListener('visibilitychange', fade);
+  window.addEventListener('resonate', (e) => {
+    if (!enabled) return;
+    const {kind, value, condition} = e.detail;
+    if (kind === 'pipes') {
+      const note = 110 * Math.pow(2, Math.min(18, value) / 12);
+      chord([note, note * 1.5, note * 2], 0.08, 1 + condition * 0.5);
+    } else chord(kind === 'eye' ? [659, 440, 330] : [220, 329, 493, 659, 987], 0.2, 3.4);
+  });
   document.getElementById('app').addEventListener(
     'click',
     (event) => {
