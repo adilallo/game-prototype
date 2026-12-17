@@ -160,12 +160,12 @@
       before.fx = moves;
       state = before; after = next;
       render(true);
-      showGains(prior, moves);
+      showValueChanges(prior, moves);
       setTimeout(() => { state = after; after = null; state.fx = (state.fx || []).filter(x => x.kind !== 'roll' && x.kind !== 'check'); render(true); }, moves.length > 1 ? 1750 : 1100);
       return;
     }
     render(true);
-    showGains(prior, moves);
+    showValueChanges(prior, moves);
   }
 
   // ---------- buttons
@@ -958,34 +958,34 @@
   }
   // The real value stays in the card for layout and accessibility. Only
   // the temporary counter moves, and it disappears with the card on redraw.
-  function showGains(prior, moves) {
+  function showValueChanges(prior, moves) {
     if (!prior || state.over) return;
     for (const p of state.parts) {
       const uid = p.uid, from = prior.get(uid);
       if (from === undefined || !E.counts(state, p)) continue;
-      const to = cardValue(p);
-      if (to <= from) continue;
+      const delta = cardValue(p) - from;
+      if (!delta) continue;
       const value = app.querySelector(`[data-part="${uid}"] .val`);
       if (!value) continue;
-      // Let the flying roll clear this number before its net gain rises.
+      // Let the flying roll clear this number before showing the net change.
       const delay = moves.some(x => x.kind === 'roll' && x.uid === uid) ? 680 : 0;
       const counter = document.createElement('span');
-      counter.className = 'value-gain';
+      counter.className = delta < 0 ? 'value-change decrease' : 'value-change';
       counter.setAttribute('aria-hidden', 'true');
-      counter.dataset.gain = signed(to - from);
-      counter.style.setProperty('--gain-delay', delay + 'ms');
+      counter.dataset.change = delta < 0 ? '−' + Math.abs(delta) : signed(delta);
+      counter.style.setProperty('--change-delay', delay + 'ms');
       counter.textContent = from;
       value.after(counter);
       const pulse = counter.animate([
         {transform:'scale(1)', color:'var(--ink)'},
-        {transform:'scale(1.32)', color:'var(--good)', offset:.26},
-        {transform:'scale(1)', color:'var(--good)', offset:.65},
+        {transform:'scale(1.32)', color:'var(--change-color)', offset:.26},
+        {transform:'scale(1)', color:'var(--change-color)', offset:.65},
         {transform:'scale(1)', color:'var(--ink)'}
       ], {duration:760, delay, easing:'ease-out'});
       function count() {
         if (!counter.isConnected) return;
         const progress = Math.max(0, Math.min(1, (pulse.currentTime - delay) / 340));
-        const n = String(from + Math.round((to - from) * progress));
+        const n = String(Math.round(from + delta * progress));
         if (counter.textContent !== n) counter.textContent = n;
         if (progress < 1) requestAnimationFrame(count);
       }

@@ -43,7 +43,7 @@ Wake with 3 Credit, zero bills and one producer, defender and support. A part’
 
 Use a part or Hold. The ordinary market rolls −2, −1, 0, 0, +1 or +2. It settles once per turn, normally on the first part used. On Hold it lands on the primary aim if available. Open Market rolls for each working part in view. Checks ordinarily aim at working parts in view, certified first, and take 1 Condition. The score after the **last check** decides the test. A miss ends the run.
 
-When a part gains value, its number counts up. The green number beside it shows the total gain including the market roll. For example, Work +3 and a −1 roll show a gain of +2. Reduced motion shows the final value immediately.
+Each part counts up in green or down in red. The signed number beside it shows the net change including the market roll. For example, Work +3 and a −1 roll show a gain of +2. Reduced motion shows the final value immediately.
 
 Eye, Payroll and Furnace each give +3 for 1 Debt, 1 Credit or 1 Condition respectively. Reusing a part costs 1 additional Condition each time in that test and must leave at least 1. An armed, working Valve can refuse a bill or Credit payment for 1 wear. Valve can cover Payroll at zero Credit. Condition costs stand. Cortex costs 1 Offload, adds 1 value and sets the roll to +2 before settlement. Transit Joint and Vault each need to be working and in view. Glitch repeats a part’s own benefit for one activation cost, with no extra market or check phase. Transit Joint gets no extra route. Mask doubles printed worth alone.
 
