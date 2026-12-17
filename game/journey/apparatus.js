@@ -65,7 +65,7 @@ function tally() {
       ctx.strokeStyle = ctx.fillStyle = '#b1fdf4';
       ctx.lineWidth = 4;
       ctx.strokeRect(4, 4, 504, 120);
-      ctx.font = '72px Menlo,monospace';
+      ctx.font = '600 72px "Space Grotesk",sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(text, 256, 92);
       for (let i = 0; i < 5; i++) {
@@ -91,7 +91,7 @@ export function apparatus(scene) {
   frame.add(price.panel);
   scene.add(frame);
 
-  return (view, z, time, hit, mobileY) => {
+  return (view, z, time, hit, mobileY, look) => {
     const moving = view.phase === 'act' || view.phase === 'setup';
     frame.visible = moving && !view.ending;
     if (!frame.visible) return;
@@ -100,7 +100,7 @@ export function apparatus(scene) {
     frame.scale.setScalar(mobileY === null ? 0.88 : 0.41);
     frame.rotation.y = 0.21 * Math.sin(time * 0.33);
     const pressure = (view.turn || 0) / view.turns;
-    price.panel.visible = view.step >= 2;
+    price.panel.visible = look && view.step >= 2;
     if (price.panel.visible) price.update(view);
     teeth.forEach(({pivot, blade, tip}, i) => {
       pivot.visible = i < count * sets;

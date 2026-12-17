@@ -1042,7 +1042,11 @@
   // Pointing at a part's use, or at Hold, shows where the roll would go.
   function rollPoint(e) {
     if (rolling) return;
-    const b = e.target.closest && e.target.closest('[data-key]'), k = b ? b.dataset.key : '';
+    const pointed = e.target.closest?.('[data-key]');
+    // A deliberate selection on the 3D HUD survives a pointer crossing a
+    // label or a gap. An explicit action or target still takes precedence.
+    const b = pointed || (window.PLEB_JOURNEY && !picking && window.PLEB_VIEW?.selectedAction?.());
+    const k = b ? b.dataset.key : '';
     const uid = /^(work|act):/.test(k) ? k.split(':')[1] : null;
     app.querySelectorAll('.roll-here').forEach(c => c.classList.remove('roll-here'));
     app.classList.toggle('roll-away', uid !== null);
@@ -1086,7 +1090,7 @@
     const to = projectedValue(a);
     if (to === undefined) return;
     const q = Number(g.dataset.q), target = Number(g.dataset.target), max = Number(g.dataset.max), pc = n => Math.max(0, Math.min(n, max)) / max * 100;
-    if (to === q) return;
+    if (to === q && !window.PLEB_JOURNEY) return;
     pre.style.left = pc(Math.min(q, to)) + '%'; pre.style.width = Math.abs(pc(to) - pc(q)) + '%';
     next.textContent = '→ ' + to;
     g.classList.add(to >= target ? 'to-ok' : 'to-miss');
@@ -1206,6 +1210,7 @@
         from.removeAttribute('aria-busy');
         for (const action of actions) action.disabled = false;
         app.classList.add('rolled');
+        if (window.PLEB_JOURNEY && window.PLEB_VIEW?.selectedAction?.()) rollPoint({target:app});
       } else setTimeout(spin, 60 + frame * 9);
     };
     setTimeout(spin, wait);

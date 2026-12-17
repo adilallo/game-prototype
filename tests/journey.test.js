@@ -344,3 +344,44 @@ test('the heart contracts around its sutures without moving the clinic or its co
   assert.deepEqual(heart.scale, resting);
   assert.equal(scene.children.length, 1);
 });
+
+test('the selected part keeps its projection across gaps, yields to Hold and respects hidden rolls', () => {
+  for (const hidden of [false, true]) {
+    const {game, render, realm} = presentation(true);
+    const s = game.newRun(7, {layout: 24});
+    if (hidden) s.bills.offload = 2;
+    game.apply(s, {type: 'leave'});
+    game.apply(s, {type: 'begin'});
+    s.test.face = 1;
+    s.test.aim = s.parts[0].uid;
+    s.parts[0].cond = 1;
+    render(s);
+    const next = {},
+      pre = {style: {}},
+      classList = {remove() {}, add() {}, toggle() {}};
+    const gauge = {
+      dataset: {q: game.quote(s), target: s.test.target, max: 18},
+      classList,
+      querySelector: (selector) => (selector === '.g-next' ? next : pre)
+    };
+    const app = realm.document.getElementById('app');
+    Object.assign(app, {
+      classList,
+      querySelectorAll: () => [],
+      querySelector: (selector) => (selector === '.gauge' ? gauge : null)
+    });
+    const hud = realm.PLEB_VIEW;
+    hud.selectedAction = () => ({dataset: {key: 'act:2'}});
+    const before = realm.localStorage.getItem(realm.PLEB_LOG.SAVE);
+    hud.preview(app);
+    assert.equal(next.textContent, hidden ? '' : '→ 13');
+    hud.preview({closest: (selector) => (selector === '[data-key]' ? {dataset: {key: 'hold'}} : null)});
+    assert.equal(next.textContent, hidden ? '' : '→ 7');
+    hud.preview(app);
+    assert.equal(next.textContent, hidden ? '' : '→ 13');
+    hud.selectedAction = () => null;
+    hud.preview(app);
+    assert.equal(next.textContent, '');
+    assert.equal(realm.localStorage.getItem(realm.PLEB_LOG.SAVE), before);
+  }
+});

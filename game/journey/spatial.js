@@ -1,3 +1,4 @@
+import {readout} from './readout.js';
 import {service} from './services.js';
 // Bridge between the shared, action-owning interface and the two 3D spaces.
 // Keep the actual buttons, value counters and roll destinations alive. There is
@@ -27,10 +28,14 @@ export function spatialHUD(hud, redraw) {
     terminal,
     glance,
     gate,
-    advice,
     instance;
+  const menu = () => app.querySelector('.run-menu[open]');
   const active = () =>
-    !hud.look && !dialog() && !app.querySelector('.reading') && document.body.classList.contains('piloting');
+    !menu() &&
+    !hud.look &&
+    !dialog() &&
+    !app.querySelector('.reading') &&
+    document.body.classList.contains('piloting');
   function hint(slot) {
     if (glance === slot) return;
     glance = slot;
@@ -42,6 +47,15 @@ export function spatialHUD(hud, redraw) {
       (button) => !voyage?.course || !button.matches('[data-key^="heal:"],[data-key^="change:"]')
     );
   }
+  function previewAction() {
+    if (!selection) return null;
+    if (selection.element.hasAttribute('data-pick')) return selection.hit;
+    const actions = actionsFor(selection);
+    if (actions.length === 1) return actions[0];
+    const uses = actions.filter((a) => a.matches('[data-key^="work:"],[data-key^="act:"]'));
+    return uses.length === 1 ? uses[0] : null;
+  }
+  hud.selectedAction = previewAction;
   function choose(slot) {
     hint(null);
     if (selection === slot && slot) return;
@@ -60,26 +74,7 @@ export function spatialHUD(hud, redraw) {
       slot.info.scrollTop = 0;
     }
     if (gate) gate.classList.toggle('ready', !slot && active());
-    const actions = actionsFor(slot);
-    const pick = slot?.element.hasAttribute('data-pick');
-    hud.preview?.(pick ? slot.hit : actions?.length === 1 ? actions[0] : app);
-    if (advice) {
-      const touch = matchMedia('(pointer:coarse)').matches;
-      const prompt = pick
-        ? 'E to choose'
-        : actions?.length === 1
-          ? 'E to ' + actions[0].firstChild.textContent.trim()
-          : actions?.length
-            ? 'Choose an action'
-            : 'Inspecting';
-      advice.textContent = slot
-        ? touch
-          ? 'Tap × to release'
-          : prompt + '  ·  Esc to release'
-        : touch
-          ? 'Drag to steer  ·  Tap to inspect'
-          : 'Drag or WASD to steer  ·  Select a part to inspect';
-    }
+    hud.preview?.(previewAction() || app);
     redraw();
   }
   function activate() {
@@ -110,16 +105,22 @@ export function spatialHUD(hud, redraw) {
     const close = make('button', 'dismiss', '×');
     close.setAttribute('aria-label', 'Close details');
     close.onclick = () => choose(null);
-    const category = {active: 'In view', reserve: 'Carried', hand: 'On hand', offer: 'At this stop'}[place];
-    info.append(close, make('div', 'kind', category), make('h2', '', title));
+    info.append(close, make('h2', '', title));
     const top = element.querySelector('.card-top');
     const condition = element.querySelector('.hearts')?.getAttribute('aria-label');
     const value = element.querySelector('.val')?.textContent;
     const note = element.querySelector('.val-note')?.textContent;
-    if (top) info.append(top);
+    const details = make('details', 'part-notes');
+    details.append(make('summary', '', 'Details'));
+    if (top) details.append(top);
     if (value)
-      info.append(make('div', 'vitals', ['Value ' + value, note, condition].filter(Boolean).join('   ·   ')));
+      details.append(make('div', 'vitals', ['Value ' + value, note, condition].filter(Boolean).join('   ·   ')));
     for (const e of element.querySelectorAll('.text,.change,.flags,.card-actions')) info.append(e);
+    // The matching diamond is already on the part and in the turn readout.
+    for (const flag of info.querySelectorAll('.flag.dark')) {
+      if (flag.textContent === 'Check lands here') details.append(flag);
+    }
+    if (details.children.length > 1) info.append(details);
     const slot = {id, element, hit, info, place, index, count};
     if (place === 'offer') {
       slot.socket = Number(element.dataset.socket ?? index);
@@ -134,15 +135,12 @@ export function spatialHUD(hud, redraw) {
     fallback.innerHTML = window.PLEB_ICON(window.PLEB_DATA.DOSES[id] ? 'stop:dispensary' : id);
     pedestal.append(fallback);
     hit.disabled = element.classList.contains('gone');
-    if (place === 'active') pedestal.append(make('span', 'number', String(index + 1)));
+    if (place === 'active') hit.setAttribute('aria-keyshortcuts', String(index + 1));
     hit.append(pedestal, name);
     const nums = element.querySelector('.nums');
     if (nums) hit.append(nums);
     element.append(hit);
-    if (place === 'offer' && (hud.current.stop !== 'heap' || element.classList.contains('gone'))) {
-      const note = make('span', 'origin', element.classList.contains('gone') ? 'Taken' : 'For sale');
-      hit.prepend(note);
-    }
+    if (place === 'offer' && element.classList.contains('gone')) hit.prepend(make('span', 'origin', 'Taken'));
     if (element.querySelector('.checktoken')) element.classList.add('targeted');
     hit.addEventListener('focus', () => {
       if (hit.matches(':focus-visible')) hint(slot);
@@ -168,7 +166,6 @@ export function spatialHUD(hud, redraw) {
     selection = null;
     glance = null;
     gate = null;
-    advice = null;
     const s = hud.current;
     const road = app.querySelector('.road'),
       intro = app.querySelector('.inspecting .anatomy');
@@ -213,6 +210,7 @@ export function spatialHUD(hud, redraw) {
       row('reserve', [...source.querySelectorAll('.under [data-part]')]);
       row('hand', [...source.querySelectorAll('.hand .dose')]);
       if (signing) {
+        readout(app, s);
         source.querySelectorAll('.zone').forEach((node) => node.remove());
         choose(null);
         instance?.rebuild(slots);
@@ -249,34 +247,37 @@ export function spatialHUD(hud, redraw) {
       road.append(expand);
       observeOverflow.observe(scene);
       observeOverflow.observe(road.querySelector('.stage'));
-      if (pilot) {
-        advice = make('div', 'pilot-help');
-        app.append(advice);
-        if (s.stop === 'heap' && slots.some((o) => o.place === 'offer' && !o.element.classList.contains('gone'))) {
-          road
-            .querySelector('.stage h2')
-            ?.after(
-              make(
-                'p',
-                'direction',
-                gate && slots.some((o) => o.element.classList.contains('gone'))
-                  ? 'One part recovered.'
-                  : 'Select a part to recover, or move on.'
-              )
-            );
-        }
-      }
       const trials = app.querySelector('.trials');
       if (trials) {
         const menu = make('details', 'practice-menu');
         trials.before(menu);
         menu.append(make('summary', '', 'Switch practice'), trials);
       }
+      readout(app, s);
     }
     choose(null);
     instance?.rebuild(slots);
     return slots;
   }
+  // Moving from an action to the canvas doesn't fire mouseover on the app.
+  // Restore the selected part's preview when comparison with Hold ends.
+  function restorePreview(e) {
+    if (e.target.closest('[data-key]') && !e.relatedTarget?.closest?.('[data-key]'))
+      hud.preview?.(previewAction() || app);
+  }
+  app.addEventListener('pointerout', restorePreview);
+  app.addEventListener('focusout', restorePreview);
+  document.addEventListener('pointerdown', (e) => {
+    const open = menu();
+    if (open && !open.contains(e.target)) open.open = false;
+  });
+  app.addEventListener(
+    'toggle',
+    (e) => {
+      if (e.target.matches('.run-menu[open]')) voyage?.pause();
+    },
+    true
+  );
   app.addEventListener('pointerdown', (e) => {
     if (terminal?.armed && !e.target.closest('.service,.instrument')) terminal.cancel();
     if (selection && !e.target.closest('.instrument,.insight') && !dialog()) choose(null);
@@ -293,6 +294,14 @@ export function spatialHUD(hud, redraw) {
     )
       return;
     if (e.defaultPrevented) return;
+    const open = menu();
+    if (open) {
+      if (e.key === 'Escape') {
+        open.open = false;
+        open.querySelector('summary').focus();
+      }
+      return;
+    }
     if (e.key === 'Escape') {
       if (terminal?.armed) terminal.cancel();
       else if (selection) choose(null);

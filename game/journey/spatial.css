@@ -100,12 +100,6 @@
   color: var(--gold);
   letter-spacing: 0.15em;
 }
-.spatial .direction {
-  color: #ffefdf;
-  font-size: 15px;
-  text-wrap: pretty;
-  max-width: 27ch;
-}
 .spatial .stage .btn {
   background: #120e22a1;
   border: 1px solid #ffdfb975;
@@ -381,20 +375,6 @@
 .rig .pickable {
   outline: none;
 }
-.rig .number {
-  position: absolute;
-  left: 0;
-  bottom: 5px;
-  display: grid;
-  place-items: center;
-  width: 21px;
-  height: 21px;
-  color: var(--ice);
-  background: #140f1dba;
-  border: 1px solid #f8debc8f;
-  border-radius: 50%;
-  font: 12px var(--mono);
-}
 .rig .instrument .name {
   font: 600 clamp(12px, 1.07vw, 16px)/1.12 var(--title);
   min-height: 0;
@@ -492,16 +472,6 @@
   left: 0;
   pointer-events: none;
 }
-.pilot-help {
-  position: fixed;
-  bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  font: 12px var(--mono);
-  color: #ffebd8;
-  white-space: nowrap;
-  text-shadow: var(--shade);
-}
 .spatial .insight {
   position: fixed;
   z-index: 5;
@@ -520,12 +490,6 @@
 }
 .insight[hidden] {
   display: none;
-}
-.insight .kind {
-  font: 11px var(--mono);
-  letter-spacing: 0.17em;
-  text-transform: uppercase;
-  color: var(--gold);
 }
 .insight h2 {
   font: 400 clamp(25px, 2.3vw, 38px)/1 var(--serif);
@@ -683,9 +647,6 @@
 .offline .instrument .handle {
   position: relative;
 }
-.offline .pilot-help {
-  display: none;
-}
 .offline.spatial[data-mode='parts'] main.waking {
   padding-top: 62svh;
 }
@@ -770,11 +731,6 @@
     top: 63svh;
     font-size: 13px;
   }
-  .spatial .direction {
-    font-size: 13px;
-    margin: 4px 0;
-    max-width: none;
-  }
   .rig {
     --low: clamp(25px, 3svh, 42px);
   }
@@ -827,11 +783,6 @@
   .rig .instrument .hearts {
     gap: 3px;
   }
-  .rig .number {
-    width: 17px;
-    height: 17px;
-    font-size: 10px;
-  }
   .rig .origin {
     font-size: 9px;
   }
@@ -855,9 +806,6 @@
   }
   .insight .card-actions .btn {
     font-size: 14px;
-  }
-  .pilot-help {
-    font-size: clamp(9px, 2.55vw, 12px);
   }
   #app .practice-menu {
     top: 86px;
@@ -961,13 +909,6 @@
   }
   .rig .rack.active {
     --size: 12svh;
-  }
-  .rig .number {
-    display: none;
-  }
-  .spatial .pilot-help {
-    font-size: 10px;
-    bottom: 3px;
   }
   .rig .active {
     bottom: 16px;
@@ -1182,8 +1123,11 @@
   inset: 0;
   background: linear-gradient(90deg, transparent 55%, #130a1bdc);
 }
-.spatial .insight .kind {
-  display: none;
+@media (min-width: 940px) {
+  .spatial:has(.insight:not([hidden])) #glass::before {
+    inset: 0 0 24svh;
+    mask-image: linear-gradient(black 74%, transparent);
+  }
 }
 .spatial .insight .dismiss {
   top: 0;
@@ -1204,12 +1148,11 @@
   .spatial:has(.insight:not([hidden])) #glass::before {
     background: linear-gradient(180deg, #130a1bba, #130a1be6 31%, transparent 44%);
   }
-  .spatial:has(.insight:not([hidden])) #app > :is(.top, .status, .outlook, .road, .practice-menu),
   .sailing:has(.insight:not([hidden])) .course {
     visibility: hidden;
   }
 }
-.sailing #app :is(.road, .beacon, .rack.offer, .pilot-help, .outlook) {
+.sailing #app :is(.road, .beacon, .rack.offer, .outlook) {
   display: none;
 }
 .navigation {
