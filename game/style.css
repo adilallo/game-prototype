@@ -688,3 +688,71 @@ aside .logfold { padding-bottom:0; }
   .stage .turnbox { padding:7px; }
   .channel-title .ink-mark { width:24px; height:24px; }
 }
+
+/* The first view into the grid. It uses the same portrait and landscape as escape. */
+.waking {
+  min-height:100svh; position:relative; display:grid; place-items:center; padding:86px 16px 58px;
+  color:var(--panel); text-align:center;
+  background:radial-gradient(ellipse at 50% 47%,#06172bd9 5%,#0e1a3455 60%,transparent 90%);
+}
+.wake-top {
+  position:absolute; inset:0 0 auto; padding:18px var(--gutter);
+  display:flex; align-items:center; justify-content:space-between; font:600 14px var(--mono);
+}
+.wake-top > span { display:flex; gap:10px; align-items:center; }
+.wake-top button {
+  cursor:pointer; color:#d5effa; font:inherit; font-size:13px; font-weight:400;
+  background:transparent; border:1px solid #a7d6ed66; border-radius:4px; padding:10px 14px;
+}
+.wake-top button:hover { background:#a7d6ed19; }
+.waking :focus-visible { outline-color:var(--lime); }
+.wake-center { width:min(610px,100%); min-width:0; }
+.wake-you { display:block; cursor:pointer; position:relative; width:fit-content; margin:auto; }
+.wake-you .ink-mark {
+  width:clamp(136px,22vh,188px); height:auto; aspect-ratio:1; display:flex; padding:11%;
+  background:radial-gradient(circle,#405780,#172d43 68%); border-radius:50%;
+  border:1px solid var(--ice); box-shadow:0 0 0 5px #8aeaff0b,0 0 60px #7bd5ff55;
+}
+.wake-you svg { filter:drop-shadow(0 2px 6px #0a114e96); }
+.wake-you span:last-child {
+  position:absolute; bottom:-8px; left:50%; transform:translateX(-50%);
+  font:700 14px var(--mono); padding:3px 11px; border-radius:3px; background:var(--panel); color:var(--ink);
+}
+.waking h1 { font:700 clamp(28px,5.6vw,46px)/1.15 var(--title); letter-spacing:-.04em; margin:42px 0 0; outline:none; }
+.waking em { font-style:normal; color:var(--lime); }
+.waking p { margin:12px auto 0; font-size:clamp(15px,2.6vw,18px); text-wrap:balance; }
+.wake-next { padding:14px 25px; margin-top:30px; border:0; border-radius:4px; color:var(--dark);
+  background:var(--lime); font:700 16px var(--title); cursor:pointer; box-shadow:0 2px 14px #05132967; }
+.wake-next span[aria-hidden] { margin-left:14px; }
+.wake-next:hover { background:white; }
+.inspecting .wake-you .ink-mark { width:clamp(80px,14vh,126px); }
+.inspecting h1 { margin-top:26px; }
+.anatomy { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin-top:52px; }
+.anatomy > div { position:relative; display:grid; grid-template-rows:auto 1fr auto; justify-items:center; gap:7px; }
+.anatomy > div::before {
+  content:""; height:26px; width:100%; position:absolute; bottom:100%; left:50%;
+  border-left:1px solid var(--ice); border-top:1px solid var(--ice); pointer-events:none;
+}
+.anatomy > div:nth-child(2)::before { width:0; height:44px; }
+.anatomy > div:last-child::before { left:auto; right:50%; border-left:0; border-right:1px solid var(--ice); }
+.anatomy .ink-mark {
+  width:clamp(66px,17vw,96px); height:auto; aspect-ratio:1; border-radius:50%; padding:9px;
+  background:#152c41; border:1px solid #9deef2ad;
+}
+.anatomy strong { font:600 clamp(13px,2.9vw,16px)/1.2 var(--title); align-self:center; text-wrap:balance; }
+.anatomy b { font:700 20px var(--mono); color:var(--ice); }
+#app .first-heap { grid-template-columns:minmax(0,1fr); max-width:1100px; padding-inline:16px; margin:auto; }
+.top .chat-button { min-height:34px; padding:3px 10px; }
+@media (max-width:540px) {
+  .top:has([data-ui=full]) > div { flex-wrap:wrap; }
+  .top:has([data-ui=full]) :is(.btn,.chat-button) { font-size:12px; padding:5px 7px; gap:4px; }
+  .top .chat-button .ink-mark { width:18px; height:18px; }
+  .top:has([data-ui=full]) [data-ui=panel] { margin-right:0; }
+  .wake-top { padding-block:12px; }
+  .waking { padding:74px 10px 36px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .wake-center { animation:resolve-body .38s ease-out; }
+  .anatomy > div { animation:resolve-body .4s .1s ease-out backwards; }
+  @keyframes resolve-body { from { opacity:0; transform:translateY(8px); } }
+}

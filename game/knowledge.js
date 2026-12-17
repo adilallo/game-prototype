@@ -52,7 +52,10 @@
   // opened exchange can reveal its source or the presence of a callback.
   function evidence(s) {
     const c = s.way.channel;
-    const keys = new Set(s.seen);
+    // The engine deals the heap and previews the next big test on waking.
+    // Keep their discovery dots out of the map until the player sees them.
+    if (s.intro === 'wake' || s.intro === 'parts') return new Set();
+    const keys = new Set(s.seen.filter(key => !s.intro || !key.startsWith('big:')));
     if (s.parts.some(p => p.played)) keys.add('again');
     if (s.parts.some(p => !p.shown)) keys.add('carry');
     if (s.bodies.length) keys.add('fallen');
@@ -102,43 +105,63 @@
     const last = s.over?.win;
     const places = E.slotsOf(s);
     const value = s.test?.result?.quote ?? E.quote(s);
+    const opening = s.intro;
+    if (opening === 'wake') {
+      add('you','You have a body.');
+      return nodes;
+    }
+    if (opening === 'parts') {
+      add('you','Your body is worth ' + value + '.');
+      add('parts',s.parts.filter(E.isShown).map(p => E.def(p).name + ' · ' + E.partValue(s,p)).join(' / '));
+      return nodes;
+    }
     add('you', last ? 'You escaped without leaving this body behind.' :
       s.over && !s.over.nobody ? help('fall') :
       'Your parts in view are worth ' + value + '. Broken parts normally count for nothing.',
       last ? 'Who got out?' : s.over && !s.over.nobody ? 'What will wake up next time?' : fallen ? 'Which part of me woke up again?' : 'If I replace every part, am I still me?');
-    fact('you', 'runs', 'Record', 'Runs ended ' + ended + '  /  Bodies on the road ' + s.bodies.length);
-    add('road', E.STEPS + ' steps. A stop, then a test. Every second test has a special rule.');
-    fact('road','finish','Escape', 'Finish the four-turn final test with ' + target + ' or more to escape.');
-    fact('road','loss','Leaving a body','A loss leaves a body. Escape leaves none. Stopping after the first test leaves a tag.' +
-      (seen.has('signal') ? ' Leaving by choice sends no new question.' : ''));
+    if (!opening) {
+      fact('you', 'runs', 'Record', 'Runs ended ' + ended + '  /  Bodies on the road ' + s.bodies.length);
+      add('road', E.STEPS + ' steps. A stop, then a test. Every second test has a special rule.');
+      fact('road','finish','Escape', 'Finish the four-turn final test with ' + target + ' or more to escape.');
+      fact('road','loss','Leaving a body','A loss leaves a body. Escape leaves none. Stopping after the first test leaves a tag.' +
+        (seen.has('signal') ? ' Leaving by choice sends no new question.' : ''));
+    }
     add('stops', 'Take what you need before the next test. You can also move on.');
-    add('parts', places + ' places open. The number is value. Red diamonds show Condition. A broken part still occupies a place.');
+    add('parts', places + ' places. Only parts in view count toward your value. Red diamonds show Condition.' +
+      (opening ? '' : ' A broken part still occupies a place.'));
     fact('parts','signs','Signs','The word tells you the role. The shape marks the family. Different roles can share a sign.');
     if (seen.has('laterParts')) fact('parts','laterParts','More parts','From body ' + R.thirdPartsFromBody + ', each family has a third part in the deal and at heaps. This does not open a place.');
     if (s.parts.filter(p => !p.shown).length > R.carryMax) {
       fact('parts','overflow','Reserve full','A boon moved extra parts into reserve. They stay yours. New parts must fit straight into view.');
     }
-    fact('parts','places','Growth', help('places') + (last ? '' : ' This body can reach ' + c.eligible + '. The next can reach ' + c.unlocked + '.'));
-    add('tests', R.turns + ' turns per test, except the four-turn final. ' + help('test'));
-    fact('tests','pay','Payout', 'Each of the first five passes pays ' + R.payout + ' Credit before deductions. ' +
-      (R.missEnds ? 'Miss and the run ends.' : 'A miss costs ' + R.failDebt + ' Debt.'));
+    if (!opening) {
+      fact('parts','places','Growth', help('places') + (last ? '' : ' This body can reach ' + c.eligible + '. The next can reach ' + c.unlocked + '.'));
+      add('tests', R.turns + ' turns per test, except the four-turn final. ' + help('test'));
+      fact('tests','pay','Payout', 'Each of the first five passes pays ' + R.payout + ' Credit before deductions. ' +
+        (R.missEnds ? 'Miss and the run ends.' : 'A miss costs ' + R.failDebt + ' Debt.'));
+    }
+    if (opening && s.test) add('tests', 'After ' + s.test.turns + ' turns, you need at least ' + s.test.target + ' value to pass. Use a part or Hold each turn.');
     const bills = 'Bills take effect at ' + R.billActsAt + '. Any bill at ' + R.billMax + ' ends the run.';
     if ([...seen].some(key => key.startsWith('bill:'))) add('bills', bills);
-    else fact('road','limits','Bills',bills);
-    add('market','The roll changes value for this test. It normally lands once, on the first part you use each turn.');
-    fact('market','hold','Hold','Hold puts the roll on the first target, if any.');
-    add('checks','An ordinary check takes 1 Condition from a working part in view.');
-    fact('checks','break','Breakage','At 0 Condition a part breaks. It still takes a place.');
-    add('system','The System gives you a name and measures your value.',
-      seen.has('big:harvest') ? 'Why help me build what it takes away?' : 'What does it want me to be worth?');
-    add('name', tag.title ? '“' + tag.title + '”' : 'The System has left the name blank.',
-      'Is it naming me or the parts I wear?');
+    else if (!opening) fact('road','limits','Bills',bills);
+    if (!opening || s.phase === 'act') {
+      add('market','The roll changes value for this test. It normally lands once, on the first part you use each turn.');
+      fact('market','hold','Hold','Hold puts the roll on the first target, if any.');
+      add('checks','An ordinary check takes 1 Condition from a working part in view.');
+      fact('checks','break','Breakage','At 0 Condition a part breaks. It still takes a place.');
+    }
+    if (!opening || s.test) {
+      add('system','The System gives you a name and measures your value.',
+        seen.has('big:harvest') ? 'Why help me build what it takes away?' : 'What does it want me to be worth?');
+      add('name', tag.title ? '“' + tag.title + '”' : 'The System has left the name blank.',
+        'Is it naming me or the parts I wear?');
+    }
     if (fallen) {
       const previous = s.bodies.at(-1);
       const place = Number.isInteger(previous?.step) ? (previous.left ? 'You left the last body at step ' : 'The last one fell at step ') + (previous.step + 1) + '.' : '';
       add('fallen', 'The road keeps the last ' + R.bodiesMax + ' bodies at the steps where they ended. ' + place, 'If that’s me, who’s looking?');
     }
-    if (!fallen && !last) add('unknown', 'The System measures the body. The target keeps rising.', 'What happens to me if I fall short?');
+    if (!opening && !fallen && !last) add('unknown', 'The System measures the body. The target keeps rising.', 'What happens to me if I fall short?');
     if (seen.has('body')) add('tags', D.KNOW.body.text, 'Why keep the last name it gave me?', 'body');
     if (seen.has('big:harvest')) {
       const aim = s.test?.variant === 'harvest' && !s.over ? value + ' / ' + target + ' value. ' : '';
@@ -232,6 +255,11 @@
       ['act','setup'].includes(s.phase) ? 'tests' : 'you';
     const points = {...pins};
     if (!nodes.has('fallen')) points.system = ['The System',72,36,83,54];
+    if (s.intro && !s.test) {
+      points.stops = ['Stops',30,33,28,27];
+      points.parts = ['Parts',50,33,50,44];
+      points.you = ['You',50,60,50,66];
+    }
     const links = threads.slice();
     if (!nodes.has('fallen') && nodes.has('signal')) links.push(['you','signal',true]);
     const lines = offset => {
@@ -241,7 +269,7 @@
         const [x,y] = points[a].slice(offset), [u,v] = points[b].slice(offset);
         let mid = 'L';
         // Route longer threads around the intervening pins.
-        if (a === 'stops' && b === 'parts') mid = offset === 1 ? 'Q30 -13 ' : 'Q50 -8 ';
+        if ((!s.intro || s.test) && a === 'stops' && b === 'parts') mid = offset === 1 ? 'Q30 -13 ' : 'Q50 -8 ';
         if (a === 'boons') mid = offset === 1 ? 'Q63 79 ' : 'Q32 54 ';
         if (a === 'harvest' && b === 'system' && offset === 3) mid = 'Q52 56 ';
         if (a === 'tests' && b === 'harvest' && offset === 3) mid = 'Q32 57 ';

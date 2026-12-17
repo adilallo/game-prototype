@@ -727,3 +727,109 @@ test('a reply marks the map immediately and a reserve cannot inflate the working
   assert.ok(known().recent.includes('reply'));
   assert.equal(state().way.channel.talk.history.length,0);
 });
+
+test('a fresh game reveals the actual body and heap before the first test, without changing the deal', () => {
+  const A = require('node:assert/strict');
+  store = {};
+  load('');
+  const original = state();
+  delete original.intro;
+  A.ok(has(/You have a body/));
+  A.ok(!has(/data-key=|class="path"|Harvest|Credit|Messages/));
+  const known = () => JSON.parse(store['plebtown-pt050-known']);
+  A.deepEqual(known().seen,{});
+  reload(false);
+  click({ui:'inspect'});
+  reload(false);
+  for (const p of original.parts) A.ok(app.innerHTML.includes(E.def(p).name));
+  A.ok(app.innerHTML.includes('<em>' + E.quote(original) + '</em>'));
+  A.equal(state().intro,'parts');
+  click({ui:'heap'});
+  reload(false);
+  const dealt = state();
+  delete dealt.intro;
+  A.deepEqual(dealt,original);
+  A.deepEqual(known().recent,['stop:heap']);
+  const pins = () => {
+    click({ui:'panel'});
+    const ids = [...app.innerHTML.matchAll(/data-pin="(\w+)"/g)].map(m=>m[1]);
+    click({ui:'close'});
+    return ids;
+  };
+  A.deepEqual(pins(),['you','stops','parts']);
+  click({key:'leave'});
+  A.deepEqual(pins(),['you','stops','parts','tests','system','name']);
+  click({key:'begin'});
+  A.ok(pins().includes('market') && pins().includes('checks'));
+  A.ok(!known().seen['big:'+original.schedule[0]]);
+  const turn = state();
+  click({ui:'full'});
+  delete turn.intro;
+  A.deepEqual(state(),turn);
+  A.ok(known().seen['big:'+turn.schedule[0]]);
+  A.ok(has(/class="path"/));
+  A.ok(pins().includes('road'));
+});
+
+test('skipping the introduction keeps the deal and does not replay it on a retry', () => {
+  const A = require('node:assert/strict');
+  store = {};
+  load('');
+  const s = state();
+  delete s.intro;
+  click({ui:'full'});
+  A.deepEqual(state(),s);
+  click({ui:'new'});
+  A.equal(state().run,1);
+  A.ok(has(/class="path"/));
+  A.equal(state().intro,undefined);
+  reload(false);
+  A.ok(!has(/Skip intro/));
+});
+
+test('resolving the first test opens the road on a pass or a fall', () => {
+  const A = require('node:assert/strict');
+  for (const pass of [false,true]) {
+    const s = E.newRun(7);
+    E.apply(s,{type:'leave'});
+    E.apply(s,{type:'begin'});
+    s.intro = 'play';
+    s.test.turn = s.test.turns;
+    for (const p of s.parts) p.bonus = pass ? 50 : -50;
+    store = {'plebtown-pt050-run':JSON.stringify(s)};
+    load('');
+    click({key:'hold'});
+    if (has(/data-key="end-turn"/)) click({key:'end-turn'});
+    A.equal(state().test.result.pass,pass);
+    A.equal(state().intro,undefined);
+    A.equal(Boolean(state().way.channel.pending),!pass);
+    reload(false);
+    A.ok(has(/class="path"/));
+  }
+});
+
+test('only a new game replays the introduction, even with Dev remembered', () => {
+  const A = require('node:assert/strict');
+  const s = E.newRun(7);
+  fall(s);
+  store = {'plebtown-pt050-run':JSON.stringify(s),'plebtown-pt050-dev':'on'};
+  load('');
+  click({ui:'new'});
+  A.equal(state().run,2);
+  A.equal(state().intro,undefined);
+  A.ok(has(/class="path"/));
+  const win = state();
+  win.over = {kind:'win',win:true};
+  store['plebtown-pt050-run'] = JSON.stringify(win);
+  load('');
+  A.ok(has(/data-ui="newgame"/));
+  click({ui:'newgame'});
+  A.equal(state().run,1);
+  A.equal(state().intro,'wake');
+  A.ok(has(/You have a body/));
+  click({ui:'inspect'});
+  click({ui:'heap'});
+  A.ok(!has(/class="devbar"/));
+  click({ui:'full'});
+  A.ok(has(/class="devbar"/));
+});

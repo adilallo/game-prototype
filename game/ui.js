@@ -74,6 +74,7 @@
       return;
     }
     if (state.over?.win) chatOpen = false;
+    if (state.over || state.test?.result || state.step > 0) delete state.intro;
     const k = readKnown();
     knowledge.remember(k, state);
     k.met = Math.max(k.met, state.met);
@@ -85,7 +86,7 @@
     write(SAVE, state);
     if (state.test?.variant && (state.test.result || state.over)) L.record(state);
   }
-  function start(seed, given, previous, offer) {
+  function start({seed, given, previous, offer, intro = false}) {
     chatOpen = false;
     // During a wake the active run is authoritative, including when an old
     // save has no separate way, bodies or known key, or storage is full.
@@ -98,6 +99,9 @@
     });
     if (seed !== undefined || given || ALL || offer !== undefined) state.devFrom = 0;
     if (offer !== undefined) E.offerNow(state, offer);
+    // Only a brand-new game opts in. Never interrupt an existing save or
+    // a retry, even if it is still called Body 1.
+    if (intro && !previous && !way && !runs && !state.bodies.length && !Object.keys(k.seen).length) state.intro = 'wake';
     picking = null;
     sync();
     render();
@@ -295,11 +299,29 @@
   // Reuse the notebook drawings wherever the same thing appears in play.
   const mark = id => '<span class="ink-mark" aria-hidden="true">' + knowledge.ink(id) + '</span>';
   const brand = () => '<span class="brand">' + mark('you') + 'Game Prototype</span>';
+  // A view of the real deal. Inspecting it never applies a game action.
+  function waking() {
+    const inspecting = state.intro === 'parts';
+    const parts = state.parts.filter(E.isShown);
+    const body = inspecting ? `<div class="anatomy">
+      ${parts.map(p => `<div>${mark(p.id)}<strong>${esc(E.def(p).name)}</strong><b>${E.partValue(state,p)}</b></div>`).join('')}
+    </div>` : '';
+    return `<main class="waking${inspecting ? ' inspecting' : ''}">
+      <div class="wake-top"><span>${mark('map')}What you know</span><button data-ui="full">Skip intro</button></div>
+      <div class="wake-center">
+        <label class="wake-you" for="wake-next">${mark('you')}<span>You</span></label>${body}
+        <h1 tabindex="-1">${inspecting ? 'Your body is worth <em>' + E.quote(state) + '</em>.' : 'You have a body.'}</h1>
+        ${inspecting ? `<p>To pass the first test, you need at least <b>${E.targetOf(0)}</b> after ${R.turns} turns.</p>` : ''}
+        <button class="wake-next" id="wake-next" aria-labelledby="wake-action" data-ui="${inspecting ? 'heap' : 'inspect'}"><span id="wake-action">${inspecting ? 'Go to the scrap heap' : 'Look at your parts'}</span> <span aria-hidden="true">→</span></button>
+      </div>
+    </main>`;
+  }
   function header() {
     if (trial) return `<header class="top"><div>${brand()} <span class="sub">Practice · same body</span></div><a href="log.html?practice=1&amp;deal=${state.seed}" target="_blank" rel="noopener">Practice log ↗</a><a href="./">Back to game</a></header>`;
     return `<header class="top"><div>${brand()} <span class="sub">Body ${state.run}</span></div>` +
       `<div><button class="btn quiet" data-ui="panel">${mark('map')}What you know${readKnown().fresh ? '<i class="dot"></i>' : ''}</button>` +
-      `<button class="btn quiet" data-ui="new">New run</button><button class="btn quiet${dev ? ' active' : ''}" data-ui="dev" aria-pressed="${dev}">Dev</button></div></header>`;
+      (state.intro ? `${state.phase === 'stop' ? chatButton() : ''}<button class="btn quiet" data-ui="full">Show full road</button></div></header>` :
+      `<button class="btn quiet" data-ui="new">New run</button><button class="btn quiet${dev ? ' active' : ''}" data-ui="dev" aria-pressed="${dev}">Dev</button></div></header>`);
   }
   const emblem = id => knowledge.ink(id, 'emblem');
   function outlook() {
@@ -310,6 +332,7 @@
   }
   // Only an active legacy conversation gets a node on the road.
   function path() {
+    if (state.intro) return '';
     if (trial) return '<nav class="trials">' + Object.entries(D.TESTS).map(([id, spec]) =>
       `<a href="?try=${id}&amp;deal=${state.seed}" ${trial === id ? 'aria-current="page"' : ''}>${emblem(id)}${spec.name}</a>`).join('') + `<a href="?try=${trial}">New body ↻</a></nav>`;
     const ph = state.phase, testing = ['setup', 'act', 'result'].includes(ph), turning = ['turning', 'sign'].includes(ph);
@@ -336,6 +359,9 @@
   function status() {
     const lim = E.billLimit(state), known = readKnown();
     let html = `<div class="status"><div class="stat credit"><span class="k">Credit</span><span class="v">${state.credit}</span></div>`;
+    if (state.intro && state.phase === 'stop') return html +
+      `<div class="stat"><span class="k">Value</span><span class="v">${E.quote(state)}</span></div>
+      <div class="stat"><span class="k">First target</span><span class="v">${E.targetOf(0)}</span></div></div>`;
     for (const b of BILLS) {
       if (!billShown(b, known)) continue;
       const n = state.bills[b];
@@ -547,6 +573,7 @@
     if (t.name) html += nameBox();
     if (state.phase === 'setup' && t.variant) html += `<div class="cue">${D.TESTS[t.variant].cue}</div>`;
     if (state.phase === 'setup' && trial === 'harvest') html += practiceBoons();
+    if (state.intro && state.phase === 'setup') html += `<p class="rule">Each turn, use a part or Hold. You need ${t.target} value after the last check.</p>`;
     if (state.phase === 'setup') return html + `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
     html += turnStrip() + lastBox();
     if (state.phase === 'act') {
@@ -854,6 +881,10 @@
     const wasOpen = app.querySelector?.('.chat-window[open]');
     fresh = Boolean(moved);
     current = {};
+    if (state.intro === 'wake' || state.intro === 'parts') {
+      app.innerHTML = waking();
+      return;
+    }
     if (!after) for (const a of E.legalActions(state)) (current[a.key] = current[a.key] || []).push(a);
     if (picking && !current[picking]) picking = null;
     if (!picking) picked = null;
@@ -869,13 +900,16 @@
     const pickBar = picking ? `<div class="pickbar">${picked !== null ? 'Choose the second part.' : PICK[current[picking][0].type] || 'Choose a part.'} <button class="btn quiet" data-ui="cancel">Cancel</button></div>` : '';
     // At a turning the System's strip is not drawn: no Credit, no bills. Its name for you stays.
     const away = !state.over && state.phase === 'turning';
+    const firstHeap = state.intro && state.phase === 'stop';
     const sheet = panel ? knowledge.html(state, panel, esc, emblem) : '';
     // The sign screen is a screen of its own: the signs and your body, and nothing of the road, the System or the log.
     // It comes in after a yes with a short animation.
     if (!trial && state.over && state.over.win) app.innerHTML = winStage() + bodyChannel() + sheet;
     else if (signing) app.innerHTML = header() + (dev ? devBar() : '') + (SHOW ? showLine() : '') + `<div class="cols solo"><main>${nameRow(fx('look').length > 0 && Boolean(state.name.own))}<section class="stage sign${fx('accept').length ? ' arrive' : ''}">${stage}</section>${pickBar}${body()}</main></div>` + sheet;
-    else app.innerHTML = header() + (dev ? devBar() : '') + path() + (away ? '' : status()) + (SHOW ? showLine() : '') +
-      `<div class="cols road"><div class="scene"><section class="stage${away ? ' voice' : ''}">${stage}</section></div><aside><div class="identity">${chatButton()}${nameRow()}</div>${log()}</aside><main>${pickBar}${body()}${hand()}</main></div>` + sheet + bodyChannel();
+    else app.innerHTML = header() + (dev && !state.intro ? devBar() : '') + path() + (away ? '' : status()) + (SHOW ? showLine() : '') +
+      `<div class="cols road${firstHeap ? ' first-heap' : ''}"><div class="scene"><section class="stage${away ? ' voice' : ''}">${stage}</section></div>` +
+      (firstHeap ? '' : `<aside><div class="identity">${chatButton()}${nameRow()}</div>${log()}</aside>`) +
+      `<main>${pickBar}${body()}${hand()}</main></div>` + sheet + bodyChannel();
     const map = app.querySelector?.('.knowledge');
     if (map) knowledge.mount(map, closeMap, keys => {
       if (changedElsewhere()) return;
@@ -1105,6 +1139,15 @@
     }
     if (ui) {
       const cmd = ui.dataset.ui;
+      if (state.intro && ['inspect','heap','full'].includes(cmd)) {
+        if (cmd === 'full') delete state.intro;
+        else state.intro = cmd === 'inspect' ? 'parts' : 'play';
+        sync();
+        render();
+        const heading = app.querySelector?.('.waking h1, .stage h2');
+        if (heading) { heading.tabIndex = -1; heading.focus({preventScroll:true}); }
+        return;
+      }
       if (cmd === 'close') return closeMap();
       if (cmd === 'chat') return toggleChat();
       if (cmd === 'latest') {
@@ -1115,7 +1158,7 @@
       if (cmd === 'jump') {
         if (!state.over) { state = E.giveUp(state); sync(); }
         if (state.way.channel.pending) return render();
-        return start(undefined, null, state, Number(ui.dataset.i));
+        return start({previous:state, offer:Number(ui.dataset.i)});
       }
       if (cmd === 'new') {
         if (!state.over) {
@@ -1128,7 +1171,7 @@
           sync();
           if (!state.over.nobody) return render();
         }
-        return start(undefined, null, state);
+        return start({previous:state});
       }
       // Dev shortcuts. They change the saved run directly and are for testing only.
       if (['dev-bill','dev-credit'].includes(cmd) && !state.over && state.devFrom === undefined)
@@ -1139,7 +1182,7 @@
       if (cmd === 'newgame') {
         for (const name of [SAVE, KNOWN, BODIES, KEPT, WAY]) localStorage.removeItem(name);
         panel = false;
-        return start();
+        return start({intro:true});
       }
       if (cmd === 'panel') {
         panel = readKnown();
@@ -1152,7 +1195,7 @@
       if (cmd === 'forget' && confirm('Forget everything you know, every body you left and the big test log?') && !changedElsewhere()) {
         for (const name of [SAVE, KNOWN, BODIES, KEPT, WAY, L.KEY]) localStorage.removeItem(name);
         panel = false;
-        return start();
+        return start({intro:true});
       }
       render();
     }
@@ -1167,7 +1210,7 @@
     const seed = reuse ? Number(deal) : Math.floor(Math.random() * 5e8);
     state = E.practice(seed, trial, Math.floor(Math.random() * 5e8), E.TRACK_IDS[gift - 1], onPart);
     render();
-  } else if (seeded || GIVEN) start(seeded ? Number(asked) : undefined, GIVEN);
+  } else if (seeded || GIVEN) start({seed:seeded ? Number(asked) : undefined, given:GIVEN});
   else if (saved && saved.version === 50) {
     saved.way ??= read(WAY, null);
     const legacy = !saved.way?.channel || Boolean(saved.way.channel.tip);
@@ -1178,5 +1221,5 @@
     }
     L.record(state);
     render();
-  } else start();
+  } else start({intro:!ALL && !SHOW && params.get('dev') !== '1'});
 })();
