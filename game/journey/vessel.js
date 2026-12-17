@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import {organ} from './organs.js';
 import {metal, tissue, generator} from './materials.js';
 
 const TAU = Math.PI * 2;
@@ -247,7 +248,9 @@ export function vessel(scene) {
   for (let i = 0; i < 5; i++) {
     const g = new T.Group();
     axis.add(g);
-    const kernel = jewel(g, 0, 0, 0, 0.097, chrome);
+    const kernel = new T.Group();
+    g.add(kernel);
+    kernel.scale.setScalar(0.131);
     const rim = new T.Mesh(settings.circle, brass);
     g.add(rim);
     orbs.push({g, kernel, rim});
@@ -289,10 +292,16 @@ export function vessel(scene) {
       g.position.set(Math.cos(a) * radius, Math.sin(a) * radius, 0.4 * Math.sin(a * 3));
       const selected = String(p.uid) === focused;
       g.scale.setScalar((selected ? 1.9 : 1) * (0.79 + Math.min(10, p.value) * 0.057) * (p.condition ? 1 : 0.53));
-      kernel.material = selected || !p.condition ? tissue : p.boon ? brass : chrome;
+      if (kernel.userData.id !== p.id) {
+        kernel.clear();
+        kernel.add(organ(p.id));
+        kernel.userData.id = p.id;
+      }
+      kernel.rotation.y = 0.29 * Math.sin(a + time);
+      g.userData.slot = i;
       const family = window.PLEB_DATA.PARTS[p.id].family;
       rim.geometry = settings[window.PLEB_DATA.SIGNS[family].shape] ?? settings.circle;
-      rim.material = selected ? chrome : brass;
+      rim.material = !p.condition ? tissue : selected || p.boon ? chrome : brass;
       rim.scale.y = p.condition / p.max;
       rim.rotation.z = 0.15 * Math.sin(time + a);
     });

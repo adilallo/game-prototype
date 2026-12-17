@@ -138,3 +138,85 @@ test('the new art and draft lines cover every part, test, stop and track ending'
     }
   }
 });
+
+test('each part and dose has a distinct, normalized 3D assembly with independent mounts', async () => {
+  const {data} = presentation(true);
+  const {organ} = await import('../game/journey/organs.js');
+  const {Box3, Vector3} = await import('../game/journey/vendor/three.module.min.js');
+  const shapes = new Set();
+  for (const id of [...Object.keys(data.PARTS), ...Object.keys(data.DOSES)]) {
+    const a = organ(id),
+      b = organ(id);
+    a.rotation.y = 1;
+    assert.equal(b.rotation.y, 0);
+    const bounds = new Box3().setFromObject(b);
+    const size = bounds.getSize(new Vector3()).toArray();
+    assert.ok(
+      size.every((x) => x > 0 && Number.isFinite(x)),
+      id
+    );
+    assert.ok(Math.abs(Math.max(...size) - 2) < 0.001, id);
+    assert.ok(bounds.getCenter(new Vector3()).length() < 0.001, id);
+    const meshes = (object) => {
+      const result = [];
+      object.traverse((child) => {
+        if (child.isMesh) result.push(child);
+      });
+      return result;
+    };
+    const left = meshes(a),
+      right = meshes(b);
+    assert.ok(left.length > 1, id);
+    right.forEach((mesh, i) => {
+      assert.notEqual(mesh, left[i]);
+      assert.equal(mesh.geometry, left[i].geometry);
+    });
+    const shape = JSON.stringify(right.map((m) => [m.geometry.type, m.matrixWorld.elements]));
+    assert.equal(shapes.has(shape), false, id);
+    shapes.add(shape);
+  }
+});
+
+test('a drag starting on a satellite steers without choosing a target and a tap selects on release', async () => {
+  const {flight} = await import('../game/journey/flight.js');
+  const input = Object.assign(new EventTarget(), {innerWidth: 1000, innerHeight: 800});
+  const canvas = Object.assign(new EventTarget(), {ownerDocument: {defaultView: input}, setPointerCapture() {}});
+  const taps = [],
+    moves = [];
+  const ui = {
+    active: () => true,
+    point: (i, commit) => {
+      if (commit) taps.push(i);
+    },
+    steer: (x, z) => moves.push([x, z])
+  };
+  const pilot = flight(canvas, ui, () => {}, {locate: () => 2});
+  const pointer = (type, clientX = 500) =>
+    canvas.dispatchEvent(
+      Object.assign(new Event(type), {
+        pointerId: 1,
+        pointerType: 'touch',
+        button: 0,
+        clientX,
+        clientY: 368
+      })
+    );
+  pointer('pointerdown');
+  pointer('pointermove', 998);
+  pointer('pointerup', 998);
+  assert.deepEqual(taps, []);
+  assert.equal(moves.length, 1);
+  assert.equal(pilot.tick(0).x, 1);
+  input.dispatchEvent(new Event('journey'));
+  assert.equal(pilot.tick(0).x, 0);
+  pointer('pointerdown');
+  pointer('pointermove', 502);
+  assert.deepEqual(taps, []);
+  pointer('pointerup', 502);
+  assert.deepEqual(taps, [2]);
+  assert.equal(moves.length, 1);
+  pointer('pointerdown');
+  input.dispatchEvent(new Event('blur'));
+  pointer('pointerup');
+  assert.deepEqual(taps, [2]);
+});

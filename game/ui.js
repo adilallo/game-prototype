@@ -477,7 +477,7 @@
     if (p.spent && testing && shown) flags.push(['mute', 'Used']);
     if (p.bonus) flags.push(['good', `+${p.bonus} this body`]);
     if (p.once && testing && shown) flags.push(['mute', 'Done this test']);
-    return `<div class="${cls}" data-part="${p.uid}"${p.bind ? ` data-bond="${p.bind}"` : ''}${pickable ? ` data-pick="${p.uid}"` : ''}>` +
+    return `<div class="${cls}" data-part="${p.uid}"${window.PLEB_JOURNEY ? ` data-model="${p.id}"` : ''}${p.bind ? ` data-bond="${p.bind}"` : ''}${pickable ? ` data-pick="${p.uid}"` : ''}>` +
       rollOn(p) + (checks ? checkToken('rest', state.test.strength, checks) : '') +
       `<div class="card-top"><span class="role">${signOf(d.family)}${ROLE[d.role]}</span>${costTag(partCost(d), shown && E.working(p))}</div>` +
       `<div class="name">${esc(d.name)}${levelTag(p.lv)}</div>` +
@@ -518,7 +518,7 @@
     state.doses.forEach((id, i) => {
       const d = D.DOSES[id], key = 'dose:' + i;
       const covered = id === 'insulation' && !state.over && state.phase === 'act' && E.turnStop(state);
-      html += `<div class="card small dose"><div class="card-top"><span class="role">Dose</span>${costTag({load: 1}, true)}</div><div class="name">${esc(d.name)}</div><div class="text">${esc(d.text)}</div>` +
+      html += `<div class="card small dose"${window.PLEB_JOURNEY ? ` data-model="${id}"` : ''}><div class="card-top"><span class="role">Dose</span>${costTag({load: 1}, true)}</div><div class="name">${esc(d.name)}</div><div class="text">${esc(d.text)}</div>` +
         `<div class="card-actions">${current[key] ? button(key) : covered ? 'Already protected this turn' : ''}</div></div>`;
     });
     return html + '</div></section>';
@@ -864,7 +864,7 @@
         html += '<div class="row">';
         th.offers.forEach((id, i) => {
           if (!id) return;
-          html += `<div class="card small dose"><div class="card-top"><span class="role">Dose</span><span class="cost">costs 1 Load when used</span></div><div class="name">${esc(D.DOSES[id].name)}</div><div class="text">${esc(D.DOSES[id].text)}</div><div class="card-actions">${current['buy:' + i] ? button('buy:' + i) : `<span class="na">${th.done ? 'One a visit' : state.doses.length >= R.doseMax ? 'You hold all you can' : 'Not enough Credit'}</span>`}</div></div>`;
+          html += `<div class="card small dose"${window.PLEB_JOURNEY ? ` data-model="${id}"` : ''}><div class="card-top"><span class="role">Dose</span><span class="cost">costs 1 Load when used</span></div><div class="name">${esc(D.DOSES[id].name)}</div><div class="text">${esc(D.DOSES[id].text)}</div><div class="card-actions">${current['buy:' + i] ? button('buy:' + i) : `<span class="na">${th.done ? 'One a visit' : state.doses.length >= R.doseMax ? 'You hold all you can' : 'Not enough Credit'}</span>`}</div></div>`;
         });
         html += '</div>';
       }
@@ -1062,6 +1062,7 @@
     const action = b && current[k]?.[Number(b.dataset.n || 0)];
     foresee(choice || (action?.pick ? null : action));
   }
+  if (window.PLEB_JOURNEY && window.PLEB_VIEW) window.PLEB_VIEW.preview = target => rollPoint({target});
   // Reuse the gauge preview while pointing at the same action. A redraw
   // creates new actions. Include the check but no optional follow-up.
   const projections = new WeakMap();

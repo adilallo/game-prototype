@@ -340,7 +340,6 @@ body {
   --bad: #b5263a;
   --board: radial-gradient(ellipse, #5b3845c9, #180f21ed);
   --sheet: linear-gradient(125deg, #fff8eafb, #efdcc6f5);
-  --lift: inset 0 1px 0 #fffa, 0 6px 18px #0c061c33;
 }
 body[data-depth='2'] {
   --gold: #fbb8c8;
@@ -456,11 +455,6 @@ body[data-mode='road'] #console button {
   color: var(--ink);
 }
 #app .road {
-  display: grid;
-  grid-template-columns: minmax(342px, min(34%, 490px)) minmax(320px, min(32%, 456px));
-  justify-content: space-between;
-  align-items: start;
-  max-width: 1870px;
   padding: clamp(16px, 3vh, 38px) var(--margin) 36px;
 }
 .road .scene {
@@ -599,166 +593,6 @@ body[data-mode='road'] #console button {
 .road .btn:disabled {
   opacity: 0.6;
 }
-.zone h3 {
-  font: 600 12px var(--mono);
-  color: var(--snow);
-  margin: 0 0 12px;
-  text-shadow: 0 1px 6px black;
-}
-.zone h3 .count {
-  color: var(--snow);
-  margin: 0;
-}
-.zone h3::after {
-  height: 1px;
-  background: #ffe3bb99;
-  border: 0;
-}
-.zone.under {
-  border-color: #fff0c755;
-  background: #201325bb;
-  padding: 12px;
-}
-.zone .row,
-.stage .row {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-}
-.road .row > .card {
-  max-width: none;
-  width: 100%;
-  min-width: 0;
-  border: 1px solid #ffe8c7;
-  border-radius: 10px;
-  background: var(--sheet);
-  box-shadow: var(--lift);
-  padding: 12px 14px;
-  gap: 4px;
-  backdrop-filter: blur(16px);
-}
-.road .card .name {
-  letter-spacing: -0.03em;
-  font-size: 17px;
-  min-height: 0;
-}
-.road .card .text {
-  font: 13px/1.36 var(--title);
-  color: #40303b;
-}
-.road .card .card-top {
-  min-height: 0;
-  gap: 3px;
-}
-.road .card .nums {
-  border: 0;
-  margin: 0;
-  padding: 0;
-}
-.road .card:not(.dose) {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 10px;
-}
-.road .card:not(.dose) > :is(.name, .card-top, .text, .change, .flags) {
-  grid-column: 2;
-}
-.road .card:not(.dose) .card-actions {
-  grid-column: 1/-1;
-}
-.road .card:not(.dose) .card-top {
-  grid-row: 1;
-  grid-column: 2/4;
-}
-.road .card:not(.dose) .name {
-  grid-row: 2;
-}
-.road .card:not(.dose) .text {
-  grid-row: 3;
-}
-.road .card .nums {
-  grid-column: 3;
-  grid-row: 2/4;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  min-width: 52px;
-}
-.road .card .study {
-  position: absolute;
-  left: 10px;
-  top: 17px;
-  width: 58px;
-  height: 58px;
-}
-.road .card .value {
-  text-align: center;
-}
-.road .card .val {
-  line-height: 1;
-  font: 600 24px var(--mono);
-}
-.road .card .val-note {
-  display: block;
-  font-size: 10px;
-  margin: 0;
-}
-.road .card .heart {
-  width: 9px;
-  height: 9px;
-}
-.road .card .cost {
-  font-size: 11px;
-}
-.road .card.covered,
-.road .card.look-1 {
-  background: #e8dcd5e8;
-  border-style: dashed;
-}
-.road .card.pickable:hover {
-  background: #ffefc0;
-}
-.road .card-actions .btn {
-  background: #372338;
-  color: white;
-  padding: 7px 10px;
-  border-radius: 7px;
-  border: 0;
-  font-weight: 600;
-}
-.road .card-actions .btn:hover {
-  background: #593554;
-}
-.road .card-actions .btn:is(.fatal, .active) {
-  background: #a12439;
-}
-.road .card-actions .btn .cost,
-.road .routes .btn small {
-  color: var(--ink);
-  background: #fff1d7;
-}
-.road .card.pickable {
-  outline-color: var(--gold);
-}
-.road .value-change:after {
-  left: auto;
-  right: calc(100% + 4px);
-}
-.road .card:has(> .checktoken, > .rolltoken, > .concealed) {
-  margin-top: 11px;
-}
-.road .zone .row {
-  row-gap: 10px;
-}
-.road .card :focus-visible {
-  outline-color: #a54b12;
-}
-.road .pickbar {
-  position: sticky;
-  top: 4px;
-  z-index: 4;
-}
 .discoveries::backdrop {
   background: #160c1dc9;
   backdrop-filter: blur(10px);
@@ -863,27 +697,8 @@ body[data-mode='escape'] #route {
   .status .n {
     font-size: 11px;
   }
-  .road .card:not(.dose) {
-    grid-template-columns: 46px minmax(0, 1fr) auto;
-    gap: 4px 8px;
-    padding: 10px;
-  }
-  .road .card .study {
-    width: 46px;
-    height: 46px;
-    left: 7px;
-  }
-  .road .card .name {
-    font-size: 16px;
-  }
-  .road .card-actions .btn {
-    min-height: 39px;
-  }
   .road .stage {
     padding: 13px;
-  }
-  .road .card .card-top .cost {
-    margin-left: auto;
   }
   .trials {
     gap: 2px;
@@ -931,7 +746,6 @@ body[data-mode='escape'] #route {
     padding-inline: 4px;
   }
 }
-.stage .card,
 .practice-boon select {
   color: var(--ink);
 }
@@ -959,18 +773,11 @@ body[data-mode='escape'] #route {
 .road .stage .btn.fatal {
   color: #9d1428;
 }
-.road .stage .card-actions .btn.fatal {
-  color: white;
-}
 .stage .turn .k {
   font-size: 10px;
 }
 .stage .turnbox .checktoken.heavy {
   background: #fff4de;
-}
-.road .card .flags,
-.road .card .change {
-  grid-column: 2/-1;
 }
 .stage .g-nums::before {
   content: 'Value';
@@ -1006,9 +813,6 @@ body[data-mode='escape'] #route {
   }
   #app .top > .tools button {
     padding-inline: 6px;
-  }
-  .road .card .card-top .cost:empty {
-    display: none;
   }
   .stage .turn .k {
     font-size: 9px;

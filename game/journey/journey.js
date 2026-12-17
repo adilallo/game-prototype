@@ -3,6 +3,9 @@ import {uniforms, atmosphere} from './materials.js';
 import {passage} from './passage.js';
 import {apparatus} from './apparatus.js';
 import {vessel} from './vessel.js';
+import {spatialHUD} from './spatial.js';
+import {rig} from './rig.js';
+import {flight} from './flight.js';
 import {cameraControls} from './camera.js';
 
 const hud = window.PLEB_VIEW;
@@ -10,7 +13,10 @@ const canvas = document.querySelector('#world');
 const context = canvas.getContext('webgl2', {alpha: false, antialias: true});
 canvas.addEventListener('webglcontextlost', () => document.body.classList.add('offline'));
 if (context) start();
-else document.body.classList.add('offline');
+else {
+  document.body.classList.add('offline');
+  spatialHUD(hud, () => {}).attach(null);
+}
 
 function start() {
   const renderer = new T.WebGLRenderer({canvas, context});
@@ -26,7 +32,9 @@ function start() {
   const station = apparatus(scene);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const controls = cameraControls(canvas, hud, schedule);
-  let focused = null;
+  const ui = spatialHUD(hud, schedule);
+  const mounts = rig(scene, hud, ui, schedule);
+  const pilot = flight(canvas, ui, schedule, mounts);
   let view = hud.current,
     last = 0,
     elapsed = 0,
@@ -77,22 +85,13 @@ function start() {
     if (next.step < view.step || next.run !== view.run) distance = position(next);
     if (view.turn !== next.turn || view.score !== next.score || next.ending !== view.ending) hit = 1;
     view = next;
-    focused = null;
+
     schedule();
   });
   canvas.addEventListener('webglcontextrestored', () => {
     document.body.classList.remove('offline');
     resize();
   });
-  function inspectCard(target) {
-    const next = target?.closest?.('[data-part]')?.dataset.part ?? null;
-    if (next !== focused) {
-      focused = next;
-      schedule();
-    }
-  }
-  for (const type of ['pointerover', 'focusin']) addEventListener(type, (e) => inspectCard(e.target));
-  for (const type of ['pointerout', 'focusout']) addEventListener(type, (e) => inspectCard(e.relatedTarget));
   reduce.addEventListener('change', schedule);
   document.addEventListener('visibilitychange', () => {
     last = 0;
@@ -122,32 +121,53 @@ function start() {
     level = ease(level, Math.floor(view.step / 2));
     free = ease(free, Number(exit), 1.45);
     hit = still ? 0 : ease(hit, 0, 4);
-    const bottom = mobile && !wake && !inspect && !look && !exit;
-    const scale = look ? 0.85 : wake ? 0.95 : inspect ? 0.65 : bottom ? 0.4 : exit ? 0.52 : 0.74;
+    const drive = pilot.tick(dt);
+    const traveling = !wake && !inspect && !look && !exit;
+    const bottom = mobile && traveling;
+    const pharmacy = bottom && view.stop === 'dispensary';
+    const scale = look
+      ? 0.85
+      : wake
+        ? 0.95
+        : inspect
+          ? 0.65
+          : pharmacy
+            ? 0.25
+            : bottom
+              ? 0.37
+              : exit
+                ? 0.52
+                : 0.61;
     const widthLimit = camera.aspect * (wake || inspect || look ? 1.65 : mobile ? 1.1 : 0.49);
     magnify = ease(magnify, Math.min(scale, widthLimit));
-    const center = look ? 0.19 : wake ? 0.91 : inspect ? 1.79 : exit ? 1.04 : -0.26;
+    const center = look ? 0.19 : wake ? 0.91 : inspect ? 1.72 : exit ? 1.04 : 0.34;
     // A phone has its own viewport between the status line and the controls.
-    const mobileY = bottom ? hud.mobileLift : null;
+    const mobileY = bottom ? (fallen ? -0.72 : pharmacy ? -0.62 : -0.15) : null;
     lift = ease(lift, mobileY ?? (fallen ? -1.6 : center));
     yaw = ease(yaw, look ? controls.yaw : 0);
     zoom = ease(zoom, look ? controls.zoom : 1);
     const sway = still || look ? 0 : controls.sway;
-    camera.position.set(0, 2.2 + Math.sin(elapsed * 0.3) * 0.04, -distance);
+    camera.position.set(0, 2.2 + Math.sin(elapsed * 0.3) * 0.04, -distance - drive.forward * 2.6);
     const z = camera.position.z - 8;
     // The orbit stays inside the canal even with the lens zoomed in.
-    camera.position.x = Math.sin(yaw) * 1.65 + sway;
+    camera.position.x = Math.sin(yaw) * 1.65 + sway + drive.x * 0.42;
     camera.position.z = z + 8 + (Math.cos(yaw) - 1) * 1.65;
-    camera.rotation.y = Math.atan2(camera.position.x, camera.position.z - z) - sway * 0.065;
+    camera.rotation.y = Math.atan2(camera.position.x, camera.position.z - z) - (sway + drive.x * 0.42) * 0.065;
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
     below.copy(camera);
     below.position.y *= -1;
-    const axis = body(elapsed, view, open, hit, free, look ? null : focused);
+    const axis = body(elapsed, view, open, hit, free, look ? null : ui.selection?.element.dataset.part);
     station(view, z, elapsed, hit, mobileY);
-    axis.rotation.y = -yaw * 0.75;
-    axis.position.set(0, camera.position.y + lift, z);
+    axis.rotation.y = -yaw * 0.75 + drive.x * 0.29;
+    axis.rotation.z = drive.bank;
+    axis.position.set(
+      drive.x * Math.min(1.62, camera.aspect * 1.86),
+      camera.position.y + lift + drive.forward * 0.34,
+      z - drive.forward * 1.48
+    );
     axis.scale.setScalar(magnify);
+    mounts.update(elapsed, camera, z, dt, drive, axis);
     uniforms.tm.value = elapsed;
     uniforms.pulse.value = hit;
     if (exit) atmosphere(2, 3, free);
@@ -159,7 +179,9 @@ function start() {
     cave.pool.visible = true;
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
+    mounts.draw(renderer);
     if (!still) schedule();
   }
+  ui.attach(mounts);
   resize();
 }

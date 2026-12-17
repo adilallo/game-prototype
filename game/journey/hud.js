@@ -26,7 +26,8 @@
     btn.setAttribute('aria-label', value);
   };
   function observe() {
-    if (document.querySelector('dialog[open]') || (!view.look && document.body.classList.contains('offline'))) return;
+    if (document.querySelector('dialog[open]') || (!view.look && document.body.classList.contains('offline')))
+      return;
     const off = document.body.classList.toggle('observing');
     document.getElementById('app').inert = off;
     label(eye, off ? 'Show HUD (H)' : 'Hide HUD (H)');
@@ -56,15 +57,6 @@
     sound.innerHTML = icon(enabled ? 'sound' : 'mute');
     label(sound, enabled ? 'Mute sound' : 'Enable sound');
   };
-  function measureRoad() {
-    const road = document.querySelector('#app .road');
-    if (road && innerWidth < 940) {
-      const gap = parseFloat(getComputedStyle(road).paddingTop);
-      const mid = road.offsetTop + gap * 0.5;
-      view.mobileLift = Math.max(-1.38, Math.min(2.1, (0.5 - mid / innerHeight) * 7.46));
-    } else view.mobileLift = null;
-  }
-  addEventListener('resize', measureRoad);
   const view = (window.PLEB_VIEW = {
     look: false,
     show(app, state) {
@@ -90,7 +82,6 @@
         }
       }
       view.current = state;
-      measureRoad();
       window.dispatchEvent(new Event('journey'));
     }
   });

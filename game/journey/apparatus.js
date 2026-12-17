@@ -108,7 +108,12 @@ export function apparatus(scene) {
     const moving = view.phase === 'act' || view.phase === 'setup';
     frame.visible = moving && !view.ending;
     posts.forEach((post, i) => {
-      post.visible = view.phase === 'stop' && view.intro !== 'wake' && view.intro !== 'parts' && !view.ending;
+      post.visible =
+        !['heap', 'dispensary'].includes(view.stop) &&
+        view.phase === 'stop' &&
+        view.intro !== 'wake' &&
+        view.intro !== 'parts' &&
+        !view.ending;
       if (!post.visible) return;
       const s = i ? 1 : -1;
       post.position.set(s * 1.85, 0.1, -view.step * 19 - 10);
@@ -117,8 +122,8 @@ export function apparatus(scene) {
     });
     if (!frame.visible) return;
     const [count, sets, length] = layouts[view.test] || layouts.ordinary;
-    frame.position.set(0, mobileY === null ? 2.15 : 2.2 + mobileY * 1.4, z - 3.3);
-    frame.scale.setScalar(mobileY === null ? 1 : 0.41);
+    frame.position.set(0, mobileY === null ? 2.61 : 2.2 + mobileY * 1.4, z - 3.3);
+    frame.scale.setScalar(mobileY === null ? 0.88 : 0.41);
     frame.rotation.y = 0.21 * Math.sin(time * 0.33);
     const pressure = (view.turn || 0) / view.turns;
     price.panel.visible = view.step >= 2;
