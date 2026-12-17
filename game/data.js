@@ -52,9 +52,9 @@
     doseMax: 3,
     wornChance: 0.4,          // a part on the scrap heap is worn (1 Condition down) this often
     growthOver: 4,            // only with nameAsks on: the "growth" ask is to finish this far above the target
-    looks: 2,                 // times you can look again at one stop
-    lookPrice: 1,             // Credit for each look
-    dieNothing: 2,            // a look-again roll up to this finds nothing, and above it a place. Changes are no longer on the die.
+    looks: 2,                 // stop replacements per step
+    lookPrice: 1,             // Credit for each replacement
+    dieNothing: 2,            // a replacement roll up to this finds nothing, and above it a place. Changes are no longer on the die.
     bodiesMax: 12,            // bodies kept on the road; the oldest goes first
 
     // ---- signs, boons and the name. Turning thresholds only finish legacy saves.
@@ -216,13 +216,13 @@
   // Paying Debt off must not cost less than the Lender hands out, or borrowing and paying straight back makes Credit from nothing.
   const S = {clinic: 1, give: 3, repay: 3, dose: 2};
   const STOPS = {
-    clinic:     {name: 'Clinic',        text: `Heal parts: ${S.clinic} Credit a point.`, price: S.clinic, weight: 3},
-    lender:     {name: 'Lender',        text: `Borrow ${S.give} Credit for +1 Debt. Or pay Debt off: ${S.repay} Credit a point.`, give: S.give, pays: 'debt', repay: S.repay, weight: 2},
-    desk:       {name: 'Assistant’s desk', text: `${RULES.deskChoice ? 'Choose a stop for +1 Offload. Any guaranteed scrap heap comes first. Or pay' : 'Pay'} Offload off: ${S.repay} Credit a point.`, pays: 'offload', repay: S.repay, weight: 2},
-    dispensary: {name: 'Dispensary',    text: `Choose one dose from three: ${S.dose} Credit. Or pay Load off: ${S.repay} Credit a point.`, price: S.dose, offers: 3, pays: 'load', repay: S.repay, weight: 2},
+    clinic:     {name: 'Clinic',        service: 'Heal parts', text: `Heal parts: ${S.clinic} Credit a point.`, price: S.clinic, weight: 3},
+    lender:     {name: 'Lender',        service: 'Borrow Credit', text: `Borrow ${S.give} Credit for +1 Debt. Or pay Debt off: ${S.repay} Credit a point.`, give: S.give, pays: 'debt', repay: S.repay, weight: 2},
+    desk:       {name: 'Assistant’s desk', service: 'Reduce Offload', text: `${RULES.deskChoice ? 'Choose a stop for +1 Offload. Any guaranteed scrap heap comes first. Or pay' : 'Pay'} Offload off: ${S.repay} Credit a point.`, pays: 'offload', repay: S.repay, weight: 2},
+    dispensary: {name: 'Dispensary',    service: 'Buy a dose', text: `Choose one dose from three: ${S.dose} Credit. Or pay Load off: ${S.repay} Credit a point.`, price: S.dose, offers: 3, pays: 'load', repay: S.repay, weight: 2},
     // The only place a part comes from. It is never drawn by chance: it stands at fixed points of a run.
     heap:       {name: 'A scrap heap',  text: 'Take one part.', offers: 2, weight: 0},
-    certifier:  {name: 'Certifier',     text: `Certify one part${RULES.certifiedKept ? ', for good' : ''}. ${CHANGES.certified.text}`, weight: 1},
+    certifier:  {name: 'Certifier',     service: `+${CHANGES.certified.gain} value`, text: `Certify one part${RULES.certifiedKept ? ', for good' : ''}. ${CHANGES.certified.text}`, weight: 1},
   };
 
   // The four ways. A way is how you speak at a turning. It is never named, counted or marked on the page.
@@ -339,12 +339,12 @@
 
   // Inside a run: the step (1–6) at which each thing first appears, so a run starts small. Nothing announces it.
   const OPENS = {
-    look:  {step: 2},   // looking again at a stop
+    look:  {step: 2},   // replacing a stop
   };
   // "What you know": a line is added the first time you meet the thing. Stops, changes and lines
   // use their own cards above; these are the rest. Nothing here is about the turning or the other voice.
   const KNOW = {
-    look:  {group: 'stops',  name: 'Look again', text: `From step ${OPENS.look.step}, pay ${RULES.lookPrice} Credit per look, up to ${RULES.looks} times per stop. You leave the old place and may find nothing.`},
+    look:  {group: 'stops',  name: 'Replace stop', text: `From step ${OPENS.look.step}, pay ${RULES.lookPrice} Credit per replacement, up to ${RULES.looks} times per step. You leave the old place and may find nothing.`},
     carry: {group: 'body',   name: 'Carried parts', text: `Carried parts give no value or abilities. Take up to ${RULES.carryMax} in reserve. Swap between tests. If a part leaves during a test, fill the vacancy before acting on a later turn.`},
     grow:  {group: 'body',   name: 'A bigger body', text: 'When a new place opens, a scrap heap follows.'},
     level: {group: 'body',   name: 'Parts grow', text: 'A part you use grows. It is worth more in every run.'},

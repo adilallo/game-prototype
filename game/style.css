@@ -60,6 +60,18 @@ p { margin: 6px 0; }
 .cost { font-size: 11px; color: var(--mute); border: 1px solid var(--line); border-radius: 10px; padding: 0 6px; margin-left: 4px; white-space: nowrap; background: #edf4f8; }
 .btn.primary .cost { color: #ddd; background: transparent; border-color: #77726a; }
 .choice { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; margin: 2px 8px 2px 0; }
+.routes .btn small { display:block; color:var(--mute); font-size:12px; font-weight:400; }
+.routes .btn { margin:0; font-weight:600; }
+.routes { gap:5px; }
+.card .routes { display:grid; margin:0; gap:2px; }
+.card .routes .btn { display:flex; align-items:center; justify-content:space-between; gap:5px; }
+@container (max-width:520px) {
+  .card .routes .btn { display:block; }
+}
+@container (max-width:680px) {
+  .stage .routes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:0; }
+  .stage .routes .choice-label { grid-column:1 / -1; }
+}
 .choice-label { font-size: 12px; margin-right: 4px; }
 
 .status { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 8px 16px; background:#eef7fbf7; border-bottom:1px solid var(--line); }
@@ -337,6 +349,12 @@ svg.bonds circle { fill: var(--ink); }
 .gauge { min-width: 240px; flex: 0 1 46%; }
 .g-nums { display: flex; justify-content: flex-end; align-items: baseline; gap: 8px; }
 .gauge .q { font-size: 40px; font-weight: 800; line-height: 1; color: var(--bad); } .gauge.ok .q { color: var(--good); }
+.forecast {
+  display:inline-block; margin-left:6px; padding:1px 5px; white-space:nowrap;
+  font:700 14px/1.35 var(--mono); color:var(--bad); background:#ffe4e9; border-radius:3px;
+}
+.forecast.ok { color:var(--good); background:#daf5e8; }
+.late:not(.rolled) .forecast { visibility:hidden; }
 .g-next { font-size: 22px; font-weight: 800; color: var(--mute); } .gauge.to-ok .g-next { color: var(--good); } .gauge.to-miss .g-next { color: var(--bad); }
 .g-track { position: relative; height: 14px; margin: 6px 0 20px; background: #e9e4d8; border-radius: 7px; }
 .g-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: var(--bad); transition: width .4s; } .gauge.ok .g-fill { background: var(--good); }

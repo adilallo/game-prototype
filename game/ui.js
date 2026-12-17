@@ -6,7 +6,7 @@
   const knowledge = typeof module !== 'undefined' ? require('./knowledge.js') : window.PLEB_KNOWLEDGE;
   const SAVE = L.SAVE, KNOWN = L.PREFIX + 'known', BODIES = L.PREFIX + 'bodies', KEPT = L.PREFIX + 'kept', WAY = L.PREFIX + 'way';
   const params = new URLSearchParams(location.search);
-  // For testing. ?all=1: looking again from the first stop, old bodies open on the first visit.
+  // For testing. ?all=1: replacement from the first stop, old bodies open on the first visit.
   // ?show=1: one line with the hidden record. ?spoken=mask:2,ghost:3: start with those ways spoken that often.
   // ?boons=mask:Yield,occult:3: start with those boons held, each on a family given by name or by its place among the signs.
   // A quick try opens in its own tab. No reading, resetting or writing run data there.
@@ -187,18 +187,41 @@
   }
 
   // ---------- buttons
+  // Legal actions are rebuilt on every render. The button and gauge share
+  // one simulation per action, including the check but no optional follow-up.
+  const projections = new WeakMap();
+  function projectedValue(a) {
+    if (!a || !showing() || a.fatal || (a.heal?.length > 1 && picked === null)) return;
+    if (!['work','act','hold','end-turn'].includes(a.type) &&
+        !(a.type === 'dose' && state.test.played)) return;
+    if (!projections.has(a)) {
+      const sim = E.apply(E.clone(state), a);
+      if (!sim.over && sim.phase === 'act' && sim.test.played) E.apply(sim, {type:'end-turn'});
+      projections.set(a, sim.test.quotes[state.test.turn]);
+    }
+    return projections.get(a);
+  }
+  function scoreTag(a) {
+    const to = projectedValue(a);
+    if (to === undefined) return '';
+    const target = state.test.target;
+    return `<span class="forecast${to >= target ? ' ok' : ''}" role="img" aria-label="Projected value ${to} of ${target}">→ ${to}</span>`;
+  }
   function button(key) {
     const g = current[key], a = g[0];
     const cost = (a.cost ? ` <span class="cost">${esc(a.cost)}</span>` : '') + (a.fatal ? ' <span class="cost fatal">ends the run</span>' : '');
     const flow = ['begin', 'end-turn', 'continue', 'leave', 'walk', 't-go', 'sign-go'].includes(a.type);
     const cls = 'btn' + (flow ? ' primary' : '') + (a.fatal ? ' fatal' : '');
     if (a.choice !== undefined) {
-      return `<span class="choice"><span class="choice-label">${esc(a.label)}${cost}</span>` +
-        g.map((x, n) => `<button class="${cls} small" data-key="${esc(key)}" data-n="${n}">${esc(x.choice)}</button>`).join('') + '</span>';
+      return `<span class="choice${a.type === 'route' ? ' routes' : ''}"><span class="choice-label">${esc(a.label)}${cost}</span>` +
+        g.map((x, n) => {
+          const detail = x.type === 'route' ? `<small>${esc(D.STOPS[x.to].service)}</small>` : scoreTag(x);
+          return `<button class="${cls} small" data-key="${esc(key)}" data-n="${n}">${esc(x.choice)}${detail}</button>`;
+        }).join('') + '</span>';
     }
     if (a.pick) return `<button class="${cls}${picking === key ? ' active' : ''}" data-key="${esc(key)}">${esc(a.label)}${cost}</button>`;
     const roll = a.type === 'hold' && rollRest() !== null ? rollToken(rollFace() * (E.def(E.byUid(state, rollRest())).market || 1), 'rest') : '';
-    return `<button class="${cls}" data-key="${esc(key)}" data-n="0">${esc(a.label)}${cost}${roll}</button>`;
+    return `<button class="${cls}" data-key="${esc(key)}" data-n="0">${esc(a.label)}${roll}${scoreTag(a)}${cost}</button>`;
   }
   const buttons = test => Object.keys(current).filter(k => test(current[k][0])).map(button).join('');
   // A choice made in two picks (the Bud's two points): after the first, only what can follow it.
@@ -454,7 +477,7 @@
   function partCard(p) {
     const d = E.def(p), testing = inTest();
     const shown = E.inPlay(p);
-    const pickable = picking && current[picking] && pickFrom().some(a => pickOf(a) === p.uid);
+    const pickable = picking && current[picking] && pickFrom().find(a => pickOf(a) === p.uid);
     // A bound part at 0 still counts while the other works: its number stays lit.
     const off = !E.counts(state, p);
     const moved = [fx('twice').some(x => x.uid === p.uid) ? 'again' : '', fx('look').some(x => E.FAMILY_IDS[x.i] === d.family) ? 'landed' : ''];
@@ -477,7 +500,7 @@
     return `<div class="${cls}" data-part="${p.uid}"${p.bind ? ` data-bond="${p.bind}"` : ''}${pickable ? ` data-pick="${p.uid}"` : ''}>` +
       rollOn(p) + (checks ? checkToken('rest', state.test.strength, checks) : '') +
       `<div class="card-top"><span class="role">${signOf(d.family)}${ROLE[d.role]}</span>${costTag(partCost(d), shown && E.working(p))}</div>` +
-      `<div class="name">${esc(d.name)}${levelTag(p.lv)}</div>` +
+      `<div class="name">${esc(d.name)}${levelTag(p.lv)}${scoreTag(pickable)}</div>` +
       `<div class="nums"><span class="value">${value}</span>${sketch(p.id)}<span class="hearts" role="img" aria-label="${p.cond} of ${p.max} Condition" title="Condition">${hearts(p.cond, p.max)}</span></div>` +
       `<div class="text">${esc(d.text)}</div>` + changeLines(p) +
       (flags.length ? `<div class="flags">${flags.map(f => `<span class="flag ${f[0]}">${esc(f[1])}</span>`).join('')}</div>` : '') +
@@ -846,7 +869,7 @@
   function stopStage() {
     const st = state.stop, th = st.thing;
     let html = `<div class="eyebrow">Step ${state.step + 1} · a stop</div>`;
-    if (st.die) html += `<div class="rollbox">${die(st.die)}<span>Look ${st.looks} / ${R.looks}</span></div>`;
+    if (st.die) html += `<div class="rollbox">${die(st.die)}<span>Replacement ${st.looks} / ${R.looks}</span></div>`;
     if (th.kind === 'nothing') html += '<h2>Nothing here</h2>';
     const place = th.kind === 'supply' ? D.STOPS[th.id] : null;
     if (place) {
@@ -869,12 +892,12 @@
         html += `<p class="prompt">${state.parts.some(p => p.cond < p.max) ? 'Heal 1 · ' + place.price + ' Credit' : 'Nothing needs healing.'}</p>`;
     }
     if (state.route) html += `<p class="prompt">${esc(E.routeNotice(state))}</p>`;
-    // A look or a pay-off you cannot pay for still shows, greyed, so its price is never a mystery.
+    // A replacement or a pay-off you cannot pay for still shows, greyed, so its price is never a mystery.
     const broke = E.isOpen(state, 'look') && st.looks < R.looks && !current.look;
     const owed = place && place.pays && state.bills[place.pays] > 0 && !current['repay:' + place.pays];
     const own = buttons(a => a.at === 'stop') + (owed ? `<button class="btn" disabled>Pay off 1 ${E.BILL_NAMES[place.pays]} <span class="cost">${place.repay} Credit</span></button>` : '');
     return html + (own ? `<div class="flow">${own}</div>` : '') +
-      `<div class="flow">${broke ? `<button class="btn" disabled>Look again <span class="cost">${R.lookPrice} Credit</span></button>` : ''}${buttons(a => a.at === 'flow')}</div>`;
+      `<div class="flow">${broke ? `<button class="btn" disabled>${esc(D.KNOW.look.name)} <span class="cost">${R.lookPrice} Credit</span></button>` : ''}${buttons(a => a.at === 'flow')}</div>`;
   }
   const winStage = () => `<div class="winscreen">${mark('you')}<p>You are out.</p>
     ${state.test?.result ? `<div class="final-value">${esc(D.TESTS[state.test.variant]?.name ?? "Final value")} <strong>${state.test.result.quote} / ${state.test.result.target}</strong></div>` : ''}
@@ -1037,28 +1060,18 @@
       }
     }
     const card = picking && e.target.closest?.('[data-pick]');
-    const choice = card && pickFrom().find(a => String(pickOf(a)) === card.dataset.pick);
-    foresee(b, choice);
+    const choice = !b && card && pickFrom().find(a => String(pickOf(a)) === card.dataset.pick);
+    const action = b && current[k]?.[Number(b.dataset.n || 0)];
+    foresee(choice || (action?.pick ? null : action));
   }
   // The score a button leads to, drawn on the bar while you point at it. Never while the roll and the aim are hidden.
-  function foresee(b, choice) {
+  function foresee(a) {
     const g = app.querySelector('.gauge');
     if (!g) return;
     const pre = g.querySelector('.g-pre'), next = g.querySelector('.g-next');
     pre.style.width = '0'; next.textContent = ''; g.classList.remove('to-ok', 'to-miss');
-    if (!showing()) return;
-    const a = choice || (b && current[b.dataset.key]?.[Number(b.dataset.n || 0)]);
-    if (!a || (a.pick && (!choice || (a.heal?.length > 1 && picked === null))) ||
-        !['work', 'act', 'hold', 'dose', 'end-turn'].includes(a.type)) return;
-    let to;
-    try {
-      const turn = state.test.turn;
-      const sim = E.apply(E.clone(state), a);
-      // After commitment forecast the check assuming no optional responses.
-      if (!sim.over && sim.phase === 'act' && sim.test.played) E.apply(sim, {type: 'end-turn'});
-      const t = sim.test;
-      to = t.result ? t.result.quote : t.quotes[turn] !== undefined ? t.quotes[turn] : E.quote(sim);
-    } catch (err) { return; }
+    const to = projectedValue(a);
+    if (to === undefined) return;
     const q = Number(g.dataset.q), target = Number(g.dataset.target), max = Number(g.dataset.max), pc = n => Math.max(0, Math.min(n, max)) / max * 100;
     if (to === q) return;
     pre.style.left = pc(Math.min(q, to)) + '%'; pre.style.width = Math.abs(pc(to) - pc(q)) + '%';

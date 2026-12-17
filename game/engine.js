@@ -554,7 +554,7 @@
     return arrangeActions(s).concat({type: 'walk', key: 'walk', at: 'flow', label: 'Walk on'});
   }
 
-  // ---------- a stop: one thing is there. Use it, pay to look again, or move on.
+  // ---------- a stop: one thing is there. Use it, pay to replace it, or move on.
   const supplyUseful = (s, id) => (id === 'clinic' ? s.parts.some(p => p.cond < p.max)
     : id === 'dispensary' ? s.doses.length < R.doseMax || s.bills.load > 0
     : id === 'desk' ? s.bills.offload > 0 || (R.deskChoice && canRoute(s)) : id === 'certifier' ? s.parts.some(p => !has(p, 'certified') && certifiable(p)) : true);
@@ -631,7 +631,7 @@
     const guide = passive(s, 'route');
     if (guide && canRoute(s)) for (const to of ROUTES.concat('desk')) out.push({type: 'route', uid: guide.uid, to, choice: STOPS[to].name, key: 'route:' + guide.uid, at: 'part', label: `Choose your stop at step ${nextServiceStep(s) + 1}`});
     out.push(...arrangeActions(s));
-    if (canLook(s)) out.push({type: 'look', key: 'look', at: 'flow', label: 'Look again', cost: `${R.lookPrice} Credit`});
+    if (canLook(s)) out.push({type: 'look', key: 'look', at: 'flow', label: D.KNOW.look.name, cost: `${R.lookPrice} Credit`});
     out.push({type: 'leave', key: 'leave', at: 'flow', label: 'Move on'});
     return out;
   }
@@ -676,7 +676,7 @@
         st.looks += 1;
         st.die = roll(s);
         see(s, 'look');
-        say(s, `You pay ${R.lookPrice} Credit and look again. You roll ${st.die}.`, 'roll');
+        say(s, `You pay ${R.lookPrice} Credit to replace the stop. You roll ${st.die}.`, 'roll');
         if (st.die <= R.dieNothing) setThing(s, {kind: 'nothing'});
         else setThing(s, makeSupply(s, drawSupply(s, st.had)));
         break;

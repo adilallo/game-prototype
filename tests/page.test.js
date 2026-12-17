@@ -261,6 +261,27 @@ function preview(key, pick) {
   return gNext.textContent;
 }
 
+test('buttons show the total after the check, even when a positive roll breaks the part', () => {
+  const A = require('node:assert/strict');
+  const s = E.newRun(7,{layout:24});
+  E.apply(s,{type:'leave'});
+  E.apply(s,{type:'begin'});
+  s.test.face = 1;
+  s.test.aim = s.parts[0].uid;
+  s.parts[0].cond = 1;
+  store = {'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  const before = state();
+  A.equal(E.quote(before),11);
+  A.match(app.innerHTML,/data-key="hold"[^>]*>Hold<span[^>]*>\+1<\/span><span class="forecast"[^>]*>→ 7</);
+  A.match(app.innerHTML,/data-key="work:1"[^>]*>Work \+3<span class="forecast"[^>]*>→ 7</);
+  A.match(app.innerHTML,/data-key="act:2"[^>]*>Guard \+1<span class="forecast ok"[^>]*>→ 13</);
+  A.equal(preview('hold'),'→ 7');
+  A.deepEqual(state(),before);
+  click({key:'hold'});
+  A.equal(state().test.quotes[1],7);
+});
+
 test('Harvest hover includes collection with or without responses and never commits a choice', () => {
   const A=require('node:assert/strict');
   for(const blind of [false,true]) for(const response of [false,true]) {
@@ -271,12 +292,14 @@ test('Harvest hover includes collection with or without responses and never comm
     });
     const before=state();
     A.equal(has(/Currently targeting Leveraged Eye/),!blind);
+    A.equal(has(/class="forecast/),!blind);
     A.equal(preview('work:1'),blind?'':'→ 6');
     A.deepEqual(state(),before);
     click({key:'work:1'});
     if(response) {
       A.ok(has(/Currently targeting Payroll Spool/));
       reload(false);
+      A.match(app.innerHTML,/data-key="end"[^>]*>End turn<span class="forecast"[^>]*>→ 6</);
       A.equal(preview('end'),'→ 6');
       A.equal(preview('dose:0'),'');
       click({key:'end'});
@@ -287,6 +310,7 @@ test('Harvest hover includes collection with or without responses and never comm
   harvestPage(['testament','eye','bud'],s=>{s.doses=['insulation'];});
   A.equal(preview('act:1'),'');
   click({key:'act:1'});
+  A.match(app.innerHTML,/data-pick="2"[^>]*>[\s\S]*?class="name">Leveraged Eye<span class="forecast"[^>]*>→ 3</);
   A.equal(preview(null,'2'),'→ 3');
   A.equal(state().parts.length,3);
   harvestPage(['eye','bud'],s=>{s.bills.debt=3;});
@@ -973,6 +997,35 @@ test('only the paid stop actions preview a bill, and paying off a bill keeps its
   click({key:'leave'});
   reload(false);
   A.deepEqual(meterNames(),['Debt']);
+});
+
+test('both route menus describe destinations and Replace stop keeps its price and discovery key', () => {
+  const A = require('node:assert/strict');
+  const s = E.newRun(7);
+  s.step = 1;
+  s.parts[0].id = 'transit';
+  s.stop.thing = {kind:'supply', id:'desk'};
+  store = {'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  const options = [...app.innerHTML.matchAll(/data-key="(route(?::1)?)"[^>]*>([^<]+)<small>([^<]+)<\/small>/g)];
+  const paid = ['Clinic','Lender','Dispensary','Certifier'];
+  for (const key of ['route','route:1']) {
+    const menu = options.filter(m=>m[1]===key);
+    A.deepEqual(menu.map(m=>m[2]),key==='route' ? paid : [...paid,'Assistant’s desk']);
+    A.ok(menu.every(m=>m[3].trim() && !m[3].includes('undefined')));
+  }
+  A.match(app.innerHTML,/data-key="look"[^>]*>Replace stop <span class="cost">1 Credit/);
+  click({key:'look'});
+  A.equal(state().stop.looks,1);
+  A.equal(state().credit,s.credit-1);
+  A.ok(state().seen.includes('look'));
+  A.ok(has(/Replacement 1 \/ 2/));
+  click({ui:'panel'});
+  A.ok(has(/Replace stop/) && !has(/Look again/));
+  s.credit = 0;
+  store = {'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  A.match(app.innerHTML,/disabled>Replace stop <span class="cost">1 Credit/);
 });
 
 test('the stop, map and setup agree after a swap with temporary value left on a save', () => {
