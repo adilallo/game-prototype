@@ -581,6 +581,7 @@
   const symbols = {
     close:'M6 6l12 12M18 6 6 18',
     chat:'M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2ZM8 10h.2m3.8 0h.2m3.8 0h.2',
+    reply:'M10 5 3 12l7 7M3 12h11q7 0 7 7',
     send:'M3 3l18 9-18 9 4-9-4-9ZM7 12h14',
     system:'M2 12h5l2-7 5 14 2-7h6',
     signal:'M2 15h4l2-9 3 13 2-9 2 4h2l2-9 1 10h2',
@@ -690,39 +691,43 @@
   const visibleNotice = m => m.id !== 'escape' && !m.id?.startsWith('wake.');
   const canChat = () => !trial && !state.practice && (Boolean(state.over) || (!state.turning && !state.sign));
   const unreadNotices = c => c.assistant.slice(state.noticesSeen || 0).filter(visibleNotice).length;
-  const unreadLabel = count => count + (count === 1 ? ' unread message' : ' unread messages');
-  // The app redraws on every move. Announce and pulse only on an increase.
-  let lastUnread = 0;
+  // An incoming question can replace notices from the previous body.
+  // Signal it even if the total unread count didn't increase.
+  let lastUnread = 0, lastQuestion = false;
   function updateMessageAlert() {
     const badge = app.querySelector?.('.badge.unread');
     const count = Number(badge?.textContent || 0);
-    if (count === lastUnread) return;
+    const button = badge?.closest('.chat-button');
+    const question = Boolean(button?.classList.contains('new-question'));
+    if (count === lastUnread && question === lastQuestion) return;
     const alert = document.getElementById('message-alert');
-    if (count > lastUnread) {
+    if (count > lastUnread || (question && !lastQuestion)) {
       badge.classList.add('arrived');
-      if (alert) alert.textContent = unreadLabel(count);
+      if (alert) alert.textContent = button.getAttribute('aria-label');
     } else if (alert) alert.textContent = '';
     lastUnread = count;
+    lastQuestion = question;
   }
   function chatButton() {
     if (!canChat()) return '';
     const c = state.way.channel, won = state.over?.win;
-    let badge = '', label = 'Open messages', count = 0;
-    if (!won && !chatOpen) {
-      count = unreadNotices(c) + (c.pending && !c.pending.read ? 1 : 0);
-      if (count) {
-        badge = 'unread';
-        label += ' · ' + unreadLabel(count);
-      } else if (c.pending) {
-        badge = 'draft';
-        label += ' · Reply pending';
-      } else if (Object.values(current).some(g => g[0].type === 'assign')) {
-        badge = 'ready';
-        label += ' · Boon available';
-      }
+    const pending = !won && c.pending;
+    const notices = won || chatOpen ? 0 : unreadNotices(c);
+    const question = pending && !pending.read && !chatOpen;
+    const count = notices + (question ? 1 : 0);
+    let mode = '', label = 'Open messages', badge = '';
+    if (pending) {
+      mode = question ? ' can-reply new-question' : ' can-reply';
+      label = question ? 'Reply to new message' : 'Reply to pending message';
+    } else if (notices) mode = ' system-notice';
+    if (notices) label += ' · ' + notices + (notices === 1 ? ' unread system notice' : ' unread system notices');
+    if (count) badge = '<i class="badge unread" aria-hidden="true">'+count+'</i>';
+    else if (!pending && !chatOpen && !won && Object.values(current).some(g => g[0].type === 'assign')) {
+      badge = '<i class="badge ready" aria-hidden="true"></i>';
+      label += ' · Boon available';
     }
-    return `<button class="chat-button" data-ui="chat" aria-haspopup="dialog" aria-expanded="${chatOpen}" aria-controls="channel" aria-label="${label}" title="${label}">
-      ${symbol('chat')}${badge ? '<i class="badge '+badge+'" aria-hidden="true">'+(count || '')+'</i>' : ''}${won ? 'Messages' : ''}</button>`;
+    return `<button class="chat-button${mode}" data-ui="chat" aria-haspopup="dialog" aria-expanded="${chatOpen}" aria-controls="channel" aria-label="${label}" title="${label}">
+      ${pending ? symbol('reply')+'Reply' : symbol('chat')}${badge}${won ? 'Messages' : ''}</button>`;
   }
   // Opening the panel is the read action. Collapsing it leaves a draft
   // intact, independently of whether the player explicitly chose Later.

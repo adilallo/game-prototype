@@ -423,7 +423,8 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   A.equal(frozen.over.kind,'fall');
   // Intro, fall, interruption warning and the unopened question.
   A.ok(has(/class="badge unread" aria-hidden="true">4</));
-  A.ok(has(/aria-label="Open messages · 4 unread messages"/));
+  A.ok(has(/class="chat-button can-reply new-question"[^>]*>[\s\S]*?<\/svg>Reply/));
+  A.ok(has(/aria-label="Reply to new message · 3 unread system notices"/));
   A.ok(has(/aria-expanded="false"/));
   A.ok(!has(/Choose a track|Channel interrupted|id="thread"/));
   reload(false);
@@ -443,12 +444,13 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   A.deepEqual(state(),draft);
   A.ok(!has(/id="thread"|data-key="reply/));
   reload(false);
-  A.ok(has(/class="badge draft"/));
+  A.ok(has(/class="chat-button can-reply"[^>]*>[\s\S]*?<\/svg>Reply/));
+  A.ok(!has(/class="badge unread"/));
   click({ui:'chat'});
   A.ok(has(/Reply 2 of 3/));
   A.ok(has(/Missed: 0 against 13/));
   choose('later','');
-  A.ok(has(/Reply pending/));
+  A.ok(has(/aria-label="Reply to pending message"/));
   A.ok(!has(/id="thread"/));
   click({ui:'chat'});
   A.ok(!has(/Ask the assistant|Channel history/));
@@ -458,7 +460,7 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   A.ok(!has(/Boon progress/));
   choose('reply',1);
   reload(false);
-  A.ok(!has(/class="badge /));
+  A.ok(!has(/class="badge |can-reply/));
   click({ui:'chat'});
   A.ok(has(/Boon progress/));
   A.ok(has(/1 of 2 exchanges/));
@@ -499,6 +501,7 @@ test('escape keeps the final receipt and closes an unread channel', () => {
   store={'plebtown-pt050-run':JSON.stringify(next)};
   load('');
   look(false);
+  A.ok(!has(/can-reply|new-question/));
   A.ok(has(/Harvest <strong>\d+ \/ 25/));
   A.ok(!has(/id="thread"/));
   click({ui:'chat'});
@@ -613,6 +616,28 @@ test('message order follows opening and reply bodies with no duplicated question
   A.equal(app.innerHTML.match(/Choose a track/g).length,1);
 });
 
+test('a system notice keeps a delayed reply visible without counting it twice',()=>{
+  const A=require('node:assert/strict');
+  const s=E.newRun(7,{layout:24});
+  s.step=1;
+  E.giveUp(s);
+  const act=type=>E.apply(s,E.legalActions(s).find(a=>a.type===type));
+  act('read');
+  act('reply');
+  act('later');
+  s.noticesSeen=s.way.channel.assistant.length-1;
+  store={'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  A.ok(has(/class="chat-button can-reply"/));
+  A.ok(has(/aria-label="Reply to pending message · 1 unread system notice"/));
+  A.ok(has(/class="badge unread" aria-hidden="true">1</));
+  click({ui:'chat'});
+  A.ok(has(/Reply 2 of 3/));
+  click({ui:'chat'});
+  A.ok(has(/class="chat-button can-reply"/));
+  A.ok(!has(/badge unread|new-question/));
+});
+
 test('an assistant notice lights the chat icon once, then stays read across reloads',()=>{
   const A=require('node:assert/strict');
   const s=E.newRun(7);
@@ -646,7 +671,9 @@ test('first-time guidance arrives in chat and leaves the game layout free of ban
   load('');
   A.ok(has(/aria-haspopup="dialog"/));
   A.ok(has(/class="badge unread" aria-hidden="true">1</));
-  A.ok(has(/aria-label="Open messages · 1 unread message"/));
+  A.ok(has(/aria-label="Open messages · 1 unread system notice"/));
+  A.ok(has(/class="chat-button system-notice"/));
+  A.ok(!has(/can-reply/));
   A.ok(!has(/First time|Working parts contribute|data-ui="dismiss"/));
   click({ui:'chat'});
   A.ok(has(/<dialog class="chat-window"[\s\S]*System assistant[\s\S]*Working parts contribute/));
