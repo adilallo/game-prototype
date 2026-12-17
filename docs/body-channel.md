@@ -15,7 +15,7 @@ Messages opens in a floating window over the game. The numbered badge marks new 
 
 ## For the writing session
 
-The System treats a body as an investment. It celebrates a high valuation, calls extra work a promotion and praises commitment when a body falls. Keep it cheerful and specific to the event. The unknown sender asks questions, remembers choices and offers connections. Only that sender invites a reply. What you know records the rules the player encounters. Leave tutorial instructions out of both voices.
+The System writes LinkedIn updates about the player’s body. It sincerely believes a promotion is worth celebrating even when the next body has to interview for it. Start with the actual event, then let the praise reveal who benefits. Keep it short enough to read between turns. The unknown sender asks questions, remembers choices and offers connections. Only that sender invites a reply. What you know records the rules the player encounters. Leave tutorial instructions out of both voices.
 
 New messages use provisional track and branch labels until the writing session supplies copy. Edit [lines.js](../game/lines.js). Keep the IDs and the variables in braces. Each menu saves the displayed text along with the ID when first shown. A saved prompt keeps the wording from delivery. New wording can appear in later menus. The playable uses [dialogue.js](../game/dialogue.js) for branches and [channel.js](../game/channel.js) for events, menus and history. The old TALK lines in [data.js](../game/data.js) remain for legacy saves.
 
@@ -34,7 +34,7 @@ In Dev, each completed exchange has a one-based `run` number. Use `sent`, `opene
 
 The [route fixture](../tests/channel.test.js) uses layout 24. Exchange 1 is an extended branch, sent after test 1 in Body 1. The live example opens and answers all three steps in Body 1. The regression test also defers the last step to Body 2.
 
-**The System** · You gave it everything you had. That’s the kind of commitment we look for.
+**The System** · Your body gave out before your work ethic did. Read that again. #Ownership
 
 **Unrecognized communication** · Body 1 · Fell at test 1 (`source.fall`)
 

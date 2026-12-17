@@ -613,7 +613,7 @@ test('message order follows opening and reply bodies with no duplicated question
   store={'plebtown-pt050-run':JSON.stringify(second)};
   load('');
   click({ui:'chat'});
-  A.match(strip(app.innerHTML),/Body 2[\s\S]*Sent in Body 1[\s\S]*Choose a track[\s\S]*Glitch[\s\S]*You gave it everything you had[\s\S]*Mask/);
+  A.match(strip(app.innerHTML),/Body 2[\s\S]*Sent in Body 1[\s\S]*Choose a track[\s\S]*Glitch[\s\S]*Your body gave out before your work ethic did[\s\S]*Mask/);
   const third=E.newRun(7,{way:second.way,runs:2});
   store={'plebtown-pt050-run':JSON.stringify(third)};
   load('');
@@ -622,7 +622,7 @@ test('message order follows opening and reply bodies with no duplicated question
   reload(false);
   click({ui:'chat'});
   A.match(strip(app.innerHTML),/Body 2[\s\S]*Glitch[\s\S]*Mask[\s\S]*Body 3[\s\S]*Ghost · Start/);
-  A.doesNotMatch(app.innerHTML,/You gave it everything you had/);
+  A.doesNotMatch(app.innerHTML,/Your body gave out before your work ethic did/);
   A.equal(app.innerHTML.match(/Ghost · Start/g).length,1);
   A.equal(app.innerHTML.match(/Choose a track/g).length,1);
 });
@@ -685,14 +685,14 @@ test('the System welcomes the player without repeating rules',()=>{
   A.ok(has(/aria-label="Open messages · 1 unread system notice"/));
   A.ok(has(/class="chat-button system-notice"/));
   A.ok(!has(/can-reply/));
-  A.ok(!has(/First time|Thrilled to have you on board|data-ui="dismiss"/));
+  A.ok(!has(/First time|CEO of your own body|data-ui="dismiss"/));
   click({ui:'chat'});
-  A.ok(has(/<dialog class="chat-window"[\s\S]*The System[\s\S]*Thrilled to have you on board/));
+  A.ok(has(/<dialog class="chat-window"[\s\S]*The System[\s\S]*CEO of your own body/));
   click({ui:'chat'});
   reload(false);
-  A.ok(!has(/class="badge unread"|Thrilled to have you on board/));
+  A.ok(!has(/class="badge unread"|CEO of your own body/));
   click({ui:'chat'});
-  A.equal(app.innerHTML.match(/Thrilled to have you on board/g).length,1);
+  A.equal(app.innerHTML.match(/CEO of your own body/g).length,1);
   A.deepEqual(state().way.channel.transcript,[]);
   A.deepEqual(state().way.channel.talk,s.way.channel.talk);
 });

@@ -4,17 +4,16 @@
   'use strict';
   const lines = {
     sender: 'Unrecognized communication',
-    // The System treats a body as an investment. Instructions live on
-    // the road and in What you know. Saved messages keep their old text.
-    'tip.intro': 'Thrilled to have you on board. Your body is our most promising investment.',
-    'tip.big': 'You closed at {value}. Take a moment to celebrate. We’ve already raised the target.',
-    'qualify.4': 'Congratulations on your promotion! The benefits will go to your successor.',
-    'qualify.5': 'You’ve raised the ceiling for everyone who comes after you. Especially you.',
-    'growth.4': 'Your role just expanded. We love seeing people make room for more work.',
-    'growth.5': 'Five roles. One body. Imagine what this does for our overhead.',
-    'tip.harvest': 'You’ve built something valuable. We’re excited to collect the returns.',
-    'fall.initial': 'You gave it everything you had. That’s the kind of commitment we look for.',
-    fall: 'We’ve retained your potential and released the rest of you.',
+    // The System writes career updates on the body's behalf. Saved messages keep their old text.
+    'tip.intro': 'Thrilled to announce your new role as CEO of your own body! 🚀 We retain 100% equity.',
+    'tip.big': 'You closed at {value}. Screenshot this. In six months, this is your “before” photo. 📈',
+    'qualify.4': 'Congratulations on your promotion! Your next body is now eligible to interview for it. #InternalMobility',
+    'qualify.5': 'Your next body made the shortlist for a fifth role. We’re big believers in hiring from within.',
+    'growth.4': 'You took on a fourth role! In lieu of a raise, our CEO reacted 💡 Insightful.',
+    'growth.5': 'Five roles. One body. Zero new hires. Our CFO just endorsed you for teamwork.',
+    'tip.harvest': 'Love what you’ve built here. We’d love to pick your brain. And a few other parts. 🤝',
+    'fall.initial': 'Your body gave out before your work ethic did. Read that again. #Ownership',
+    fall: 'We’ve made the difficult decision to let your body go. We’d be happy to endorse you for resilience. #OpenToWork',
     'help.places': 'Future bodies can open a fourth place by passing test 2 again.',
     'help.fifth': 'Future bodies can open a fifth place by passing test 4 again.',
     'help.test': 'Match or beat the target after the last check.',
