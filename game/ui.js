@@ -187,26 +187,6 @@
   }
 
   // ---------- buttons
-  // Legal actions are rebuilt on every render. The button and gauge share
-  // one simulation per action, including the check but no optional follow-up.
-  const projections = new WeakMap();
-  function projectedValue(a) {
-    if (!a || !showing() || a.fatal || (a.heal?.length > 1 && picked === null)) return;
-    if (!['work','act','hold','end-turn'].includes(a.type) &&
-        !(a.type === 'dose' && state.test.played)) return;
-    if (!projections.has(a)) {
-      const sim = E.apply(E.clone(state), a);
-      if (!sim.over && sim.phase === 'act' && sim.test.played) E.apply(sim, {type:'end-turn'});
-      projections.set(a, sim.test.quotes[state.test.turn]);
-    }
-    return projections.get(a);
-  }
-  function scoreTag(a) {
-    const to = projectedValue(a);
-    if (to === undefined) return '';
-    const target = state.test.target;
-    return `<span class="forecast${to >= target ? ' ok' : ''}" role="img" aria-label="Projected value ${to} of ${target}">→ ${to}</span>`;
-  }
   function button(key) {
     const g = current[key], a = g[0];
     const cost = (a.cost ? ` <span class="cost">${esc(a.cost)}</span>` : '') + (a.fatal ? ' <span class="cost fatal">ends the run</span>' : '');
@@ -215,13 +195,13 @@
     if (a.choice !== undefined) {
       return `<span class="choice${a.type === 'route' ? ' routes' : ''}"><span class="choice-label">${esc(a.label)}${cost}</span>` +
         g.map((x, n) => {
-          const detail = x.type === 'route' ? `<small>${esc(D.STOPS[x.to].service)}</small>` : scoreTag(x);
+          const detail = x.type === 'route' ? `<small>${esc(D.STOPS[x.to].service)}</small>` : '';
           return `<button class="${cls} small" data-key="${esc(key)}" data-n="${n}">${esc(x.choice)}${detail}</button>`;
         }).join('') + '</span>';
     }
     if (a.pick) return `<button class="${cls}${picking === key ? ' active' : ''}" data-key="${esc(key)}">${esc(a.label)}${cost}</button>`;
     const roll = a.type === 'hold' && rollRest() !== null ? rollToken(rollFace() * (E.def(E.byUid(state, rollRest())).market || 1), 'rest') : '';
-    return `<button class="${cls}" data-key="${esc(key)}" data-n="0">${esc(a.label)}${roll}${scoreTag(a)}${cost}</button>`;
+    return `<button class="${cls}" data-key="${esc(key)}" data-n="0">${esc(a.label)}${roll}${cost}</button>`;
   }
   const buttons = test => Object.keys(current).filter(k => test(current[k][0])).map(button).join('');
   // A choice made in two picks (the Bud's two points): after the first, only what can follow it.
@@ -477,7 +457,7 @@
   function partCard(p) {
     const d = E.def(p), testing = inTest();
     const shown = E.inPlay(p);
-    const pickable = picking && current[picking] && pickFrom().find(a => pickOf(a) === p.uid);
+    const pickable = picking && current[picking] && pickFrom().some(a => pickOf(a) === p.uid);
     // A bound part at 0 still counts while the other works: its number stays lit.
     const off = !E.counts(state, p);
     const moved = [fx('twice').some(x => x.uid === p.uid) ? 'again' : '', fx('look').some(x => E.FAMILY_IDS[x.i] === d.family) ? 'landed' : ''];
@@ -500,7 +480,7 @@
     return `<div class="${cls}" data-part="${p.uid}"${p.bind ? ` data-bond="${p.bind}"` : ''}${pickable ? ` data-pick="${p.uid}"` : ''}>` +
       rollOn(p) + (checks ? checkToken('rest', state.test.strength, checks) : '') +
       `<div class="card-top"><span class="role">${signOf(d.family)}${ROLE[d.role]}</span>${costTag(partCost(d), shown && E.working(p))}</div>` +
-      `<div class="name">${esc(d.name)}${levelTag(p.lv)}${scoreTag(pickable)}</div>` +
+      `<div class="name">${esc(d.name)}${levelTag(p.lv)}</div>` +
       `<div class="nums"><span class="value">${value}</span>${sketch(p.id)}<span class="hearts" role="img" aria-label="${p.cond} of ${p.max} Condition" title="Condition">${hearts(p.cond, p.max)}</span></div>` +
       `<div class="text">${esc(d.text)}</div>` + changeLines(p) +
       (flags.length ? `<div class="flags">${flags.map(f => `<span class="flag ${f[0]}">${esc(f[1])}</span>`).join('')}</div>` : '') +
@@ -1063,6 +1043,20 @@
     const choice = !b && card && pickFrom().find(a => String(pickOf(a)) === card.dataset.pick);
     const action = b && current[k]?.[Number(b.dataset.n || 0)];
     foresee(choice || (action?.pick ? null : action));
+  }
+  // Reuse the gauge preview while pointing at the same action. A redraw
+  // creates new actions. Include the check but no optional follow-up.
+  const projections = new WeakMap();
+  function projectedValue(a) {
+    if (!a || !showing() || a.fatal || (a.heal?.length > 1 && picked === null)) return;
+    if (!['work','act','hold','end-turn'].includes(a.type) &&
+        !(a.type === 'dose' && state.test.played)) return;
+    if (!projections.has(a)) {
+      const sim = E.apply(E.clone(state), a);
+      if (!sim.over && sim.phase === 'act' && sim.test.played) E.apply(sim, {type:'end-turn'});
+      projections.set(a, sim.test.quotes[state.test.turn]);
+    }
+    return projections.get(a);
   }
   // The score a button leads to, drawn on the bar while you point at it. Never while the roll and the aim are hidden.
   function foresee(a) {

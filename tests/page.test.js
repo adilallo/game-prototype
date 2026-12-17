@@ -261,7 +261,7 @@ function preview(key, pick) {
   return gNext.textContent;
 }
 
-test('buttons show the total after the check, even when a positive roll breaks the part', () => {
+test('only the gauge previews the total after a positive roll breaks a part', () => {
   const A = require('node:assert/strict');
   const s = E.newRun(7,{layout:24});
   E.apply(s,{type:'leave'});
@@ -273,9 +273,10 @@ test('buttons show the total after the check, even when a positive roll breaks t
   load('');
   const before = state();
   A.equal(E.quote(before),11);
-  A.match(app.innerHTML,/data-key="hold"[^>]*>Hold<span[^>]*>\+1<\/span><span class="forecast"[^>]*>→ 7</);
-  A.match(app.innerHTML,/data-key="work:1"[^>]*>Work \+3<span class="forecast"[^>]*>→ 7</);
-  A.match(app.innerHTML,/data-key="act:2"[^>]*>Guard \+1<span class="forecast ok"[^>]*>→ 13</);
+  A.match(app.innerHTML,/data-key="hold"[^>]*>Hold<span[^>]*>\+1<\/span><\/button>/);
+  A.doesNotMatch(app.innerHTML,/class="forecast|Projected value/);
+  A.equal(preview('work:1'),'→ 7');
+  A.equal(preview('act:2'),'→ 13');
   A.equal(preview('hold'),'→ 7');
   A.deepEqual(state(),before);
   click({key:'hold'});
@@ -292,14 +293,14 @@ test('Harvest hover includes collection with or without responses and never comm
     });
     const before=state();
     A.equal(has(/Currently targeting Leveraged Eye/),!blind);
-    A.equal(has(/class="forecast/),!blind);
+    A.ok(!has(/class="forecast/));
     A.equal(preview('work:1'),blind?'':'→ 6');
     A.deepEqual(state(),before);
     click({key:'work:1'});
     if(response) {
       A.ok(has(/Currently targeting Payroll Spool/));
       reload(false);
-      A.match(app.innerHTML,/data-key="end"[^>]*>End turn<span class="forecast"[^>]*>→ 6</);
+      A.match(app.innerHTML,/data-key="end"[^>]*>End turn<\/button>/);
       A.equal(preview('end'),'→ 6');
       A.equal(preview('dose:0'),'');
       click({key:'end'});
@@ -310,7 +311,7 @@ test('Harvest hover includes collection with or without responses and never comm
   harvestPage(['testament','eye','bud'],s=>{s.doses=['insulation'];});
   A.equal(preview('act:1'),'');
   click({key:'act:1'});
-  A.match(app.innerHTML,/data-pick="2"[^>]*>[\s\S]*?class="name">Leveraged Eye<span class="forecast"[^>]*>→ 3</);
+  A.match(app.innerHTML,/data-pick="2"[^>]*>[\s\S]*?class="name">Leveraged Eye<\/div>/);
   A.equal(preview(null,'2'),'→ 3');
   A.equal(state().parts.length,3);
   harvestPage(['eye','bud'],s=>{s.bills.debt=3;});

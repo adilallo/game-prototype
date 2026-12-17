@@ -347,15 +347,10 @@ svg.bonds circle { fill: var(--ink); }
 
 /* the score against the target */
 .gauge { min-width: 240px; flex: 0 1 46%; }
-.g-nums { display: flex; justify-content: flex-end; align-items: baseline; gap: 8px; }
+.g-nums { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
 .gauge .q { font-size: 40px; font-weight: 800; line-height: 1; color: var(--bad); } .gauge.ok .q { color: var(--good); }
-.forecast {
-  display:inline-block; margin-left:6px; padding:1px 5px; white-space:nowrap;
-  font:700 14px/1.35 var(--mono); color:var(--bad); background:#ffe4e9; border-radius:3px;
-}
-.forecast.ok { color:var(--good); background:#daf5e8; }
-.late:not(.rolled) .forecast { visibility:hidden; }
-.g-next { font-size: 22px; font-weight: 800; color: var(--mute); } .gauge.to-ok .g-next { color: var(--good); } .gauge.to-miss .g-next { color: var(--bad); }
+/* Reserve the preview slot so hovering never moves the score or the controls below it. */
+.g-next { flex: 0 0 3em; white-space: nowrap; font-size: 22px; font-weight: 800; color: var(--mute); } .gauge.to-ok .g-next { color: var(--good); } .gauge.to-miss .g-next { color: var(--bad); }
 .g-track { position: relative; height: 14px; margin: 6px 0 20px; background: #e9e4d8; border-radius: 7px; }
 .g-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: var(--bad); transition: width .4s; } .gauge.ok .g-fill { background: var(--good); }
 .g-pre { position: absolute; top: 0; bottom: 0; width: 0; background: repeating-linear-gradient(135deg, rgba(0,0,0,.45) 0 4px, rgba(0,0,0,.15) 4px 8px); border-radius: 3px; }
