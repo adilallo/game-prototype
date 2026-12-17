@@ -116,6 +116,7 @@
   }
   let after = null;
   const canShow = () => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && typeof app.querySelector === 'function' && typeof document.createElement === 'function' && Boolean(document.body) && typeof document.body.animate === 'function';
+  const cardValue = p => inTest() ? E.partValue(state, p) : E.baseValue(p);
   function dispatch(a) {
     if (after) return;
     if (a.at === 'channel') {
@@ -127,6 +128,11 @@
       write(SAVE, state);
       return render(false, a.type === 'read');
     }
+    // Compare the same part across the action and its market settlement.
+    // A swap, a repair or a new test doesn't earn the part's printed value.
+    const prior = canShow() && (a.type === 'change' || (state.phase === 'act' && a.type !== 'end-turn'))
+      ? new Map(state.parts.filter(p => E.counts(state, p)).map(p => [p.uid, cardValue(p)]))
+      : null;
     let before = a.type === 'end-turn' && canShow() ? E.clone(state) : null;
     state = E.apply(state, a);
     // With no working part in view and only a plain Hold, nothing can take
@@ -154,10 +160,12 @@
       before.fx = moves;
       state = before; after = next;
       render(true);
+      showGains(prior, moves);
       setTimeout(() => { state = after; after = null; state.fx = (state.fx || []).filter(x => x.kind !== 'roll' && x.kind !== 'check'); render(true); }, moves.length > 1 ? 1750 : 1100);
       return;
     }
     render(true);
+    showGains(prior, moves);
   }
 
   // ---------- buttons
@@ -947,6 +955,43 @@
     pre.style.left = pc(Math.min(q, to)) + '%'; pre.style.width = Math.abs(pc(to) - pc(q)) + '%';
     next.textContent = '→ ' + to;
     g.classList.add(to >= target ? 'to-ok' : 'to-miss');
+  }
+  // The real value stays in the card for layout and accessibility. Only
+  // the temporary counter moves, and it disappears with the card on redraw.
+  function showGains(prior, moves) {
+    if (!prior || state.over) return;
+    for (const p of state.parts) {
+      const uid = p.uid, from = prior.get(uid);
+      if (from === undefined || !E.counts(state, p)) continue;
+      const to = cardValue(p);
+      if (to <= from) continue;
+      const value = app.querySelector(`[data-part="${uid}"] .val`);
+      if (!value) continue;
+      // Let the flying roll clear this number before its net gain rises.
+      const delay = moves.some(x => x.kind === 'roll' && x.uid === uid) ? 680 : 0;
+      const counter = document.createElement('span');
+      counter.className = 'value-gain';
+      counter.setAttribute('aria-hidden', 'true');
+      counter.dataset.gain = signed(to - from);
+      counter.style.setProperty('--gain-delay', delay + 'ms');
+      counter.textContent = from;
+      value.after(counter);
+      const pulse = counter.animate([
+        {transform:'scale(1)', color:'var(--ink)'},
+        {transform:'scale(1.32)', color:'var(--good)', offset:.26},
+        {transform:'scale(1)', color:'var(--good)', offset:.65},
+        {transform:'scale(1)', color:'var(--ink)'}
+      ], {duration:760, delay, easing:'ease-out'});
+      function count() {
+        if (!counter.isConnected) return;
+        const progress = Math.max(0, Math.min(1, (pulse.currentTime - delay) / 340));
+        const n = String(from + Math.round((to - from) * progress));
+        if (counter.textContent !== n) counter.textContent = n;
+        if (progress < 1) requestAnimationFrame(count);
+      }
+      requestAnimationFrame(count);
+      pulse.onfinish = () => counter.remove();
+    }
   }
   // After a move: the roll goes to the part it landed on, then the check to the part it hit, then the next roll is rolled.
   function showMoves() {

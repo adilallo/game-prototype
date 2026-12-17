@@ -101,7 +101,20 @@ aside { position: sticky; top: 8px; background: var(--panel); border: 1px solid 
 .name { font-weight: 700; }
 .lv { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 6px; border-radius: 3px; background: var(--ink); color: #fff; vertical-align: 1px; }
 .nums { display: flex; justify-content: space-between; align-items: center; }
-.val { font-size: 24px; font-weight: 800; }
+.value { position:relative; }
+.val, .value-gain { font-size:24px; font-weight:800; font-variant-numeric:tabular-nums; }
+.value:has(.value-gain) .val, .value:has(.value-gain) .val-note { opacity:0; }
+.value-gain { position:absolute; top:0; left:0; transform-origin:left center; pointer-events:none; }
+.value-gain::after {
+  content:attr(data-gain); position:absolute; top:5px; left:calc(100% + 6px);
+  background:var(--good); color:white; padding:0 6px; border-radius:10px;
+  font:800 13px/20px system-ui,sans-serif; animation:gain-rise 760ms ease-out var(--gain-delay) both;
+}
+@keyframes gain-rise {
+  0% { opacity:0; transform:translateY(8px); }
+  20%, 72% { opacity:1; transform:translateY(0); }
+  100% { opacity:0; transform:translateY(-10px); }
+}
 .val.off { color: var(--mute); text-decoration: line-through; }
 .val-note { font-size: 11px; color: var(--mute); margin-left: 4px; }
 .hearts { display: inline-flex; gap: 3px; }
