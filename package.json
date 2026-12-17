@@ -4,6 +4,7 @@
   "description": "A browser game about building a body and finding a way out.",
   "scripts": {
     "start": "python3 -m http.server 8079 --bind 127.0.0.1 --directory game",
+    "start:3d": "python3 -m http.server 8093 --bind 127.0.0.1 --directory game",
     "start:resume": "python3 -m http.server 8078 --bind 127.0.0.1 --directory game",
     "test": "node --test tests/*.test.js",
     "design": "python3 -m http.server 8072 --bind 127.0.0.1 --directory design",

@@ -3,7 +3,7 @@
   'use strict';
   const D = typeof module !== 'undefined' ? require('./data.js') : root.PLEB_DATA;
   // Keep the original storage keys so version 50 saves and logs still open.
-  const PREFIX = 'plebtown-pt050-';
+  const PREFIX = root.PLEB_JOURNEY ? 'journey-pt050-' : 'plebtown-pt050-';
   const SAVE = PREFIX + 'run', KEY = PREFIX + 'big-results';
   const names = new Map(Object.entries(D.TESTS).map(([id, spec]) => [spec.name, id]));
   const doses = Object.values(D.DOSES).map(d => 'You take ' + d.name + '.');

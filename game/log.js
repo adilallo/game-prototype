@@ -37,7 +37,7 @@
       const ratio = x => x.scored ? x.passes + '/' + x.scored : '—';
       const split = depth ? [] : [1,2,3].map(d => ratio(L.summary(group.filter(r => r.depth === d))));
       const rate = m.scored ? ratio(m) + ' · ' + Math.round(100*m.passes/m.scored) + '%' : '—';
-      const link = './?try=' + id + (practice && deal ? '&amp;deal=' + deal : '');
+      const link = (window.PLEB_JOURNEY ? 'journey.html' : './') + '?try=' + id + (practice && deal ? '&amp;deal=' + deal : '');
       return '<tr><th scope="row"><a href="' + link + '" target="_blank" rel="noopener">' + spec.name + ' ↗</a></th>' +
         [...split, rate, signed(m.margin), signed(m.change), avg(m.hits), avg(m.doses), m.bills, m.stopped].map(x => '<td>' + x + '</td>').join('') + '</tr>';
     });

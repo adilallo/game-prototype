@@ -2,6 +2,12 @@
 
 A browser game about building a body, wearing it out and meeting it again on the road. Prepare at each stop, survive two different big tests, then finish the four-turn Harvest with at least 25 value to escape. Escape requires no key, boon, minimum run number or five-place body. Losing a body or leaving it after the first test leaves a tag you can read once at that step. Only a loss can trigger a question about falling.
 
+## 3D experiment
+
+Run `npm run start:3d` and open [Harvest · The Descent](http://127.0.0.1:8093/journey.html). The eye button or **H** hides the HUD. Drag to turn the body and scroll to zoom. Sound starts with the speaker button.
+
+The [3D presentation guide](docs/journey.md) covers the three Depths, camera, writing, asset replacement and checks. The merged 2D baseline is commit `5c218c4`. Its normal address, rules, saves and log remain independent of the experiment.
+
 ## Play locally
 
 Use Python 3.9+ and Node.js 22 with npm. The game is plain HTML, CSS and JavaScript. There are no packages to install or assets to build.

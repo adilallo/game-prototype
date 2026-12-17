@@ -1,0 +1,19 @@
+/* Loaded only by log.html?view=journey */
+:root {
+  --world: url("still.jpg");
+  --ink: #291c27;
+  --mute: #624b55;
+  --line: #bda797;
+  --dark: #301c2a;
+  --paper: #f1dfcc;
+  --panel: #fff5e3;
+  --sheet: linear-gradient(115deg,#fff9ede8,#f9e1d1f5);
+}
+body::before { background: linear-gradient(#160f23a8,#100913cd), var(--world) center / cover; }
+.top { background: #180d1fec; color: var(--panel); padding: 16px 3%; }
+.top .brand { font: 21px "Iowan Old Style", "Times New Roman", serif; letter-spacing: .14em; color: var(--panel); text-shadow: none; }
+.top .sub { display: none; }
+main { border-radius: 12px; backdrop-filter: blur(20px); }
+h1 { font: 36px "Iowan Old Style", "Times New Roman", serif; }
+.scroll { border-radius: 8px; }
+#summary th:first-child { background: var(--panel); }

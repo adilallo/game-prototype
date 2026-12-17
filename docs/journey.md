@@ -1,0 +1,46 @@
+# Harvest · The Descent
+
+This is a presentation experiment on `codex/third-depth`. The 2D playtest baseline is the December 17 merge at `5c218c4`. Both entry points use the same engine and action handlers. No model downloads, package installation or build step are required.
+
+Run `npm run start:3d` and visit [the passage](http://127.0.0.1:8093/journey.html). Use a browser with hardware-accelerated WebGL 2. The page at the server root is the ordinary 2D game. Its usual server still starts with `npm start` on 8079.
+
+## A first visit
+
+1. Turn the speaker on if you want sound. Inspect the opening body and compare its value with the target. The three satellites correspond to the parts in view. Their frames use the family signs. At the heap, take a part and see whether it enters view. Hover over an active part or focus its action to locate it in the assembly.
+2. Move on and begin a test. The instrument closes with each turn. Compare the effect of Hold and using a part. Read **Messages** and unfold **What you know**. The route waits for you.
+3. Press **H** or the eye to hide the controls. Drag horizontally or use the left and right arrow keys to turn. Scroll or use up and down to zoom. Press **H**, Escape or the eye to return. This view never commits a turn.
+4. After a fall, leave a reply half finished and wake again. Look for the remnant on the road and finish your reply later. An abandoned run follows the existing departure rules.
+5. Open [practice](http://127.0.0.1:8093/journey.html?try=stress) to compare the six big tests, or jump straight to [Harvest](http://127.0.0.1:8093/journey.html?try=harvest). Practice omits conversations and keeps an independent record in the [journey log](http://127.0.0.1:8093/log.html?view=journey). Escape in the real game keeps the body and the System’s last price in view.
+
+Hardware rendering runs the passage continuously. Reduced motion and detected software rendering draw a fresh perspective on changes and camera input. Without WebGL 2 the game remains playable over a still from the opening scene. Sound is optional per visit. The log is the existing diagnostic table.
+
+## Design choices
+
+- The automatic journey follows the original GDD sections 7, 8 and 20 and the later decision about the clock. The operator can spend time with a message while the body hangs in the current. Only a change of location, test or turn advances the camera. Ambience consumes no encounter or game draws.
+- A single environment changes as the operator goes deeper. The warm passage gathers a second skin of floating readouts. By the third Depth, cold light and repeated market patterns cover the ribs. The gate shows a price assembled from the same information as the HUD. No future aim, price or unopened message is used to drive it.
+- The project notes on Trevor Paglen and *Non-Playable Characters* informed the distinction between the public assessment and the other voice. The System’s career notices survive intact. The body’s surface registers damage, and replying to a message can wait beyond a body's lifetime. The new responses and naming fragments are provisional writing for this branch. No new outcome or reward depends on them.
+- The drawing and the measured thing meet in a ring, taking a cue from the wheel in *Unplayable* and the organic framing in *Terminal Sequence*. The flooded passage and reflective seed are made from geometry. On escape the measuring frame drops away and the last valuation survives, following the cave reading of *Gamer Theory* in [development notes](development.md).
+- The October 3 continuity document and later pt050 record give historical context. The [merged rules](playtesting.md) and [channel](body-channel.md) govern play. There is no new balance pass, movement challenge, timer, extra key or return loop.
+
+## Replace the art
+
+All paths below are relative to [game/journey](../game/journey/). [journey.html](../game/journey.html) loads the catalogues before the shared consumers. [journey.js](../game/journey/journey.js) wires the scene factories to one renderer.
+
+| Layer | Entry point | Replacement contract |
+| --- | --- | --- |
+| World | `passage.js` | `passage(scene, mirrorTexture, drawingBufferSize)` adds the scenery and returns a reflective `pool` mesh plus `update(camera, seconds, depthIndex, escapeFraction)`. The waterline is y = 0 and travel is toward negative z. Hide the surface in the mirror pass. |
+| Materials | `materials.js` | The first three palettes set sky, dusk, haze, stone and light. The fourth is the exit. Custom shaders use display RGB and a private procedural texture. |
+| Body | `vessel.js` | `vessel(scene)` returns an update function. Return a group centered on the local origin, roughly three units across. The director sets its position, scale and inspection angle. The satellite loop receives only the exposed parts. |
+| Gate and stops | `apparatus.js` | Replace the station meshes or the `layouts` entries. Each row sets the number of arms, concentric sets and reach. Use the current public test ID. |
+| Drawings | `glyphs.js` | Replace an entry by ID with trusted inline SVG contents in a 48-unit square. The same drawing follows an object into the notebook and messages. Unspecified secondary marks use the shared icon library. |
+| Sound | `sound.js` | The speaker imports `score.toggle(currentView)`. Return the enabled state and use the journey event to follow public changes. The current instrument uses Web Audio oscillators. |
+| Text | `voices.js` | Change draft strings while retaining IDs, interpolation keys, and persona row lengths. Branching and assignment remain in the shared dialogue system. Saved menus, old tags and transcripts retain their original words. |
+| Controls | `hud.css`, `hud.js`, `camera.js` | Replace palette, layout, instruments and view controls here. Preserve the engine’s action keys, buttons and dialog behavior. `still.jpg` is the static fallback. |
+
+Three.js 0.182.0 is bundled locally under [vendor](../game/journey/vendor/). The two minified ES modules come from the same release of the npm package. Replace them together and keep its MIT license.
+
+## State boundary and verification
+
+`ui.js` calls the optional presentation after rendering. It passes fresh scalar fields and an array of visible parts, never the engine state. Input still goes through the shared UI. The 3D page and its log use `journey-pt050-` for all saves and records. The baseline uses `plebtown-pt050-`. There is no import, migration or cross-write. Keep the URL and browser profile consistent to resume.
+
+Run `env -u PLEB_RULES npm test` under Node 22. [Journey checks](../tests/journey.test.js) compare a fixed deal, check the projection and exercise the draft and icon catalogues. For browser checks use isolated storage, including on the 3D port. Compare desktop and phone widths, the practice log, a mid-turn reload, a fall with a waiting reply and a final score. Avoid running campaigns.

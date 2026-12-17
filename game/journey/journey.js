@@ -1,0 +1,165 @@
+import * as T from './vendor/three.module.min.js';
+import {uniforms, atmosphere} from './materials.js';
+import {passage} from './passage.js';
+import {apparatus} from './apparatus.js';
+import {vessel} from './vessel.js';
+import {cameraControls} from './camera.js';
+
+const hud = window.PLEB_VIEW;
+const canvas = document.querySelector('#world');
+const context = canvas.getContext('webgl2', {alpha: false, antialias: true});
+canvas.addEventListener('webglcontextlost', () => document.body.classList.add('offline'));
+if (context) start();
+else document.body.classList.add('offline');
+
+function start() {
+  const renderer = new T.WebGLRenderer({canvas, context});
+  const debug = context.getExtension('WEBGL_debug_renderer_info');
+  const software = debug && /swiftshader|llvmpipe/i.test(context.getParameter(debug.UNMASKED_RENDERER_WEBGL));
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(50, 1, 0.1, 165);
+  const below = camera.clone(),
+    mirror = new T.WebGLRenderTarget(1, 1);
+  const size = new T.Vector2();
+  const cave = passage(scene, mirror.texture, size);
+  const body = vessel(scene);
+  const station = apparatus(scene);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const controls = cameraControls(canvas, hud, schedule);
+  let focused = null;
+  let view = hud.current,
+    last = 0,
+    elapsed = 0,
+    frame = 0,
+    hit = 0;
+  let distance = position(view),
+    level = Math.floor(view.step / 2);
+  let open = Number(view.intro === 'parts'),
+    free = Number(view.ending === 'escape');
+  let magnify = 1,
+    lift = 0,
+    yaw = 0,
+    zoom = 1;
+  function position(s) {
+    if (s.intro === 'wake') return -4;
+    if (s.intro === 'parts') return -3;
+    if (s.phase === 'body') return s.step * 19 - 1.5;
+    const test =
+      s.phase === 'setup'
+        ? 5
+        : s.phase === 'act'
+          ? 6 + (9 * (s.turn - 1)) / s.turns
+          : s.phase === 'result'
+            ? 16
+            : 0;
+    return s.step * 19 + test + (s.ending === 'escape' ? 16 : 0);
+  }
+  function schedule() {
+    if (!frame && !document.hidden && !context.isContextLost()) frame = requestAnimationFrame(draw);
+  }
+  function resize() {
+    const ratio = Math.min(
+      devicePixelRatio,
+      1.75,
+      Math.sqrt((software ? 640000 : 2400000) / innerWidth / innerHeight)
+    );
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(innerWidth, innerHeight, false);
+    renderer.getDrawingBufferSize(size);
+    mirror.setSize(Math.round(size.x * 0.55), Math.round(size.y * 0.55));
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    schedule();
+  }
+  addEventListener('resize', resize);
+  addEventListener('journey', () => {
+    const next = hud.current;
+    if (next.step < view.step || next.run !== view.run) distance = position(next);
+    if (view.turn !== next.turn || view.score !== next.score || next.ending !== view.ending) hit = 1;
+    view = next;
+    focused = null;
+    schedule();
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    document.body.classList.remove('offline');
+    resize();
+  });
+  function inspectCard(target) {
+    const next = target?.closest?.('[data-part]')?.dataset.part ?? null;
+    if (next !== focused) {
+      focused = next;
+      schedule();
+    }
+  }
+  for (const type of ['pointerover', 'focusin']) addEventListener(type, (e) => inspectCard(e.target));
+  for (const type of ['pointerout', 'focusout']) addEventListener(type, (e) => inspectCard(e.relatedTarget));
+  reduce.addEventListener('change', schedule);
+  document.addEventListener('visibilitychange', () => {
+    last = 0;
+    schedule();
+  });
+  function draw(stamp) {
+    frame = 0;
+    // A software rasterizer can tie up the browser rendering idle frames.
+    // There, draw one frame on each change or explicit camera movement.
+    const still = reduce.matches || software;
+    if (!still && last && stamp - last < 20) {
+      schedule();
+      return;
+    }
+    const dt = still ? 0 : Math.min(0.1, (stamp - (last || stamp)) / 1000);
+    elapsed += dt;
+    last = stamp;
+    const ease = (a, b, k = 3) => (still || !dt || Math.abs(a - b) < 0.001 ? b : T.MathUtils.damp(a, b, k, dt));
+    const wake = view.intro === 'wake',
+      inspect = view.intro === 'parts';
+    const mobile = innerWidth < 940,
+      look = hud.look,
+      exit = view.ending === 'escape';
+    const fallen = view.ending && !exit;
+    open = ease(open, Number(inspect));
+    distance = ease(distance, position(view), 2.25);
+    level = ease(level, Math.floor(view.step / 2));
+    free = ease(free, Number(exit), 1.45);
+    hit = still ? 0 : ease(hit, 0, 4);
+    const bottom = mobile && !wake && !inspect && !look && !exit;
+    const scale = look ? 0.85 : wake ? 0.95 : inspect ? 0.65 : bottom ? 0.4 : exit ? 0.52 : 0.74;
+    const widthLimit = camera.aspect * (wake || inspect || look ? 1.65 : mobile ? 1.1 : 0.49);
+    magnify = ease(magnify, Math.min(scale, widthLimit));
+    const center = look ? 0.19 : wake ? 0.91 : inspect ? 1.79 : exit ? 1.04 : -0.26;
+    // A phone has its own viewport between the status line and the controls.
+    const mobileY = bottom ? hud.mobileLift : null;
+    lift = ease(lift, mobileY ?? (fallen ? -1.6 : center));
+    yaw = ease(yaw, look ? controls.yaw : 0);
+    zoom = ease(zoom, look ? controls.zoom : 1);
+    const sway = still || look ? 0 : controls.sway;
+    camera.position.set(0, 2.2 + Math.sin(elapsed * 0.3) * 0.04, -distance);
+    const z = camera.position.z - 8;
+    // The orbit stays inside the canal even with the lens zoomed in.
+    camera.position.x = Math.sin(yaw) * 1.65 + sway;
+    camera.position.z = z + 8 + (Math.cos(yaw) - 1) * 1.65;
+    camera.rotation.y = Math.atan2(camera.position.x, camera.position.z - z) - sway * 0.065;
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+    below.copy(camera);
+    below.position.y *= -1;
+    const axis = body(elapsed, view, open, hit, free, look ? null : focused);
+    station(view, z, elapsed, hit, mobileY);
+    axis.rotation.y = -yaw * 0.75;
+    axis.position.set(0, camera.position.y + lift, z);
+    axis.scale.setScalar(magnify);
+    uniforms.tm.value = elapsed;
+    uniforms.pulse.value = hit;
+    if (exit) atmosphere(2, 3, free);
+    else atmosphere(Math.floor(level), Math.ceil(level), level % 1);
+    cave.update(camera, elapsed, Math.round(level), free);
+    cave.pool.visible = false;
+    renderer.setRenderTarget(mirror);
+    renderer.render(scene, below);
+    cave.pool.visible = true;
+    renderer.setRenderTarget(null);
+    renderer.render(scene, camera);
+    if (!still) schedule();
+  }
+  resize();
+}

@@ -930,6 +930,22 @@
     if (lines.length) main.insertAdjacentHTML('beforeend', `<svg class="bonds" width="${box.width}" height="${main.scrollHeight}" aria-hidden="true">${lines.join('')}</svg>`);
   }
   let rolling = false;
+  // Optional presentation receives a projection of the visible body only.
+  // Never pass the deal, schedule, pending questions or hidden turn information.
+  function present() {
+    if (!window.PLEB_VIEW) return;
+    const t = state.test;
+    window.PLEB_VIEW.show(app, {
+      run: state.run, step: state.step, phase: state.phase, intro: state.intro,
+      ending: state.over?.win ? 'escape' : state.over?.kind,
+      score: t?.result?.quote ?? E.quote(state), target: t?.target ?? E.targetOf(state.step),
+      stop: state.phase === 'stop' ? state.stop.thing.id : null,
+      test: t?.variant, turn: t?.turn || 0, turns: t?.turns, pass: t?.result?.pass,
+      parts: state.parts.filter(E.isShown).map(p => ({
+        id: p.id, uid: p.uid, condition: p.cond, max: p.max, value: cardValue(p), boon: p.boon
+      }))
+    });
+  }
   // Animate a move once. Opening a sheet or reloading skips the animation.
   function render(moved, resumeReply = false) {
     // A redraw replaces the animated dice with their settled faces.
@@ -940,6 +956,7 @@
     current = {};
     if (state.intro === 'wake' || state.intro === 'parts') {
       app.innerHTML = waking();
+      present();
       return;
     }
     if (!after) for (const a of E.legalActions(state)) (current[a.key] = current[a.key] || []).push(a);
@@ -966,6 +983,7 @@
     else app.innerHTML = header() + (dev && !state.intro ? devBar() : '') + outlook() + (away ? '' : status()) + (SHOW ? showLine() : '') +
       `<div class="cols road"><div class="scene">${away ? nameRow() : ''}<section class="stage${away ? ' voice' : ''}">${stage}${firstHeap || away ? '' : log()}</section></div>` +
       `<main>${pickBar}${body()}${hand()}</main></div>` + sheet + bodyChannel();
+    present();
     const map = app.querySelector?.('.knowledge');
     if (map) knowledge.mount(map, closeMap, keys => {
       if (changedElsewhere()) return;

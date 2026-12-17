@@ -66,7 +66,18 @@
     <p class="hint">Bill limits and stopped runs are listed separately. Parts taken counts removals. A bound part loses Condition instead. Dashes mark missing data. Boon filters exclude older results without a recorded boon count.</p>
   </main>
   <script src="data.js?v=50.6"></script>
-  <script src="testlog.js?v=50.6"></script>
-  <script src="log.js?v=50.6"></script>
+  <script>
+    if (new URLSearchParams(location.search).get('view') === 'journey') {
+      window.PLEB_JOURNEY = true;
+      document.title = 'Harvest · Journey log';
+      const theme = document.createElement('link');
+      theme.rel = 'stylesheet';
+      theme.href = 'journey/log.css';
+      document.head.append(theme);
+      document.querySelector('.brand').textContent = 'Harvest · Journey';
+    }
+  </script>
+  <script src="testlog.js?v=50.7"></script>
+  <script src="log.js?v=50.7"></script>
 </body>
 </html>
