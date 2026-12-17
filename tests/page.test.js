@@ -426,7 +426,7 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   A.ok(has(/class="chat-button can-reply new-question"[^>]*>[\s\S]*?<\/svg>Reply/));
   A.ok(has(/aria-label="Reply to new message · 3 unread system notices"/));
   A.ok(has(/aria-expanded="false"/));
-  A.ok(!has(/Choose a track|Channel interrupted|id="thread"/));
+  A.ok(!has(/Choose a track|Message from an unknown sender|id="thread"/));
   reload(false);
   A.equal(state().way.channel.pending.read,false);
   const choose = (type,id) => press(E.legalActions(state()).find(a=>a.type===type && a.id===id));
@@ -435,7 +435,7 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   A.ok(has(/aria-label="Close messages"/));
   A.ok(has(/role="log" aria-label="Messages"/));
   A.ok(!has(/class="badge unread"/));
-  A.equal(app.innerHTML.match(/Channel interrupted/g).length,1);
+  A.equal(app.innerHTML.match(/Message from an unknown sender/g).length,1);
   A.ok(has(/Choose a track/));
   A.ok(has(/Only the final reply advances a track/));
   choose('reply',2);
@@ -478,7 +478,7 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   A.ok(!has(/Unrecognized communication/));
   click({ui:'chat'});
   A.ok(has(/Unrecognized communication/));
-  A.ok(!has(/Channel interrupted/));
+  A.ok(!has(/Message from an unknown sender/));
   A.ok(!has(/A turning/));
   A.ok(!has(/First time/));
   A.ok(!has(/Entity/));
@@ -602,7 +602,7 @@ test('message order follows opening and reply bodies with no duplicated question
   store={'plebtown-pt050-run':JSON.stringify(second)};
   load('');
   click({ui:'chat'});
-  A.match(strip(app.innerHTML),/Body 2[\s\S]*Sent in Body 1[\s\S]*Choose a track[\s\S]*Glitch[\s\S]*Body closed[\s\S]*Mask/);
+  A.match(strip(app.innerHTML),/Body 2[\s\S]*Sent in Body 1[\s\S]*Choose a track[\s\S]*Glitch[\s\S]*Start a new run with a fresh body[\s\S]*Mask/);
   const third=E.newRun(7,{way:second.way,runs:2});
   store={'plebtown-pt050-run':JSON.stringify(third)};
   load('');
@@ -611,7 +611,7 @@ test('message order follows opening and reply bodies with no duplicated question
   reload(false);
   click({ui:'chat'});
   A.match(strip(app.innerHTML),/Body 2[\s\S]*Glitch[\s\S]*Mask[\s\S]*Body 3[\s\S]*Ghost · Start/);
-  A.doesNotMatch(app.innerHTML,/Body closed/);
+  A.doesNotMatch(app.innerHTML,/Start a new run with a fresh body/);
   A.equal(app.innerHTML.match(/Ghost · Start/g).length,1);
   A.equal(app.innerHTML.match(/Choose a track/g).length,1);
 });
@@ -674,14 +674,14 @@ test('first-time guidance arrives in chat and leaves the game layout free of ban
   A.ok(has(/aria-label="Open messages · 1 unread system notice"/));
   A.ok(has(/class="chat-button system-notice"/));
   A.ok(!has(/can-reply/));
-  A.ok(!has(/First time|Working parts contribute|data-ui="dismiss"/));
+  A.ok(!has(/First time|Keep working parts in view|data-ui="dismiss"/));
   click({ui:'chat'});
-  A.ok(has(/<dialog class="chat-window"[\s\S]*System assistant[\s\S]*Working parts contribute/));
+  A.ok(has(/<dialog class="chat-window"[\s\S]*System assistant[\s\S]*Keep working parts in view/));
   click({ui:'chat'});
   reload(false);
-  A.ok(!has(/class="badge unread"|Working parts contribute/));
+  A.ok(!has(/class="badge unread"|Keep working parts in view/));
   click({ui:'chat'});
-  A.equal(app.innerHTML.match(/Working parts contribute/g).length,1);
+  A.equal(app.innerHTML.match(/Keep working parts in view/g).length,1);
   A.deepEqual(state().way.channel.transcript,[]);
   A.deepEqual(state().way.channel.talk,s.way.channel.talk);
 });
