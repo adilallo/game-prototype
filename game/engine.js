@@ -189,7 +189,9 @@
     const q = mate(s, p);
     return Boolean(q && !p.lapsed && q.shown && working(q));
   }
-  const partValue = (s, p) => (counts(s, p) ? Math.max(0, standing(p) + p.temp) : 0);
+  // Stops (including saved stops) may still hold the previous turn's
+  // adjustments. They belong only to that test and its result.
+  const partValue = (s, p) => counts(s, p) ? Math.max(0, standing(p) + (s.test ? p.temp : 0)) : 0;
   const quote = s => s.parts.reduce((n, p) => n + partValue(s, p), 0);
   // The System only learns from parts it can see doing something.
   const evidence = (s, p) => {

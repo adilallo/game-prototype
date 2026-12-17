@@ -67,6 +67,13 @@ p { margin: 6px 0; }
 .stat .k { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
 .stat .v { font-size: 20px; font-weight: 800; }
 .stat .n { font-size: 12px; }
+button.bill { font:inherit; color:inherit; padding:5px 6px; text-align:left; background:#fff8;
+  border:1px solid #a6c2cd; border-radius:4px; cursor:pointer; min-height:34px; }
+.bill .k::after { content:""; display:inline-block; margin:0 0 3px 6px; width:5px; height:5px;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+.bill[aria-expanded=true] .k::after { transform:rotate(225deg); margin-bottom:0; }
+button.bill:hover, .bill[aria-expanded=true] { border-color:#377483; background:white; }
+#bill-help { flex-basis:100%; background:#ffffffc9; color:var(--ink); border-left:3px solid #377483; padding:7px 10px; font-size:13px; }
 .stat .warn { font-size: 11px; color: var(--warn); max-width: 230px; }
 .pips { display: inline-flex; gap: 3px; }
 .pip { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #9d968a; background: transparent; display: inline-block; }
@@ -122,6 +129,12 @@ aside .identity { padding:0 0 12px; }
 .notes { margin: 8px 0; padding-left: 18px; }
 .notes li { margin: 2px 0; }
 .flow { margin-top: 10px; }
+.action-hint { font-size:13px; color:var(--mute); line-height:1.4; }
+.flow:has(.action-hint) { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.flow .action-hint { flex:1 1 245px; }
+.hand > .action-hint { display:block; margin:-4px 0 10px; color:#e5faff; text-shadow:0 1px 4px #071922; }
+.repeat-hint { padding:5px 0; color:#244663; border-top:1px solid #a3bdca; font-size:12px; line-height:1.35; }
+.turnbox[aria-busy] .eyebrow::after { content:" · Rolling…"; }
 .turns { display: flex; gap: 6px; margin: 10px 0; }
 .turn { flex: 1; max-width: 120px; border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; background: #edf4f8; }
 .turn .k { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); }
@@ -656,6 +669,7 @@ aside .logfold { padding-bottom:0; }
   .top [data-ui=panel] { margin-right:auto; }
   .status { gap:6px 12px; padding-block:6px; }
   .meters:has(.bill + .bill) { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; align-items:start; gap:8px; width:100%; }
+  button.bill { padding:5px; }
   .meters .bill:not(:only-child) .k, .meters .warn { width:100%; }
   .stat { gap:4px; flex-wrap:wrap; }
   .stat .k { font-size:10px; }

@@ -887,7 +887,7 @@ test('closing a conversation after a loss never triggers a second recap', () => 
 });
 
 function meterNames() {
-  return [...app.innerHTML.matchAll(/<div class="stat bill[^"]*"[^>]*><span class="k">([^<]+)/g)].map(m=>m[1]);
+  return [...app.innerHTML.matchAll(/<button class="stat bill[^"]*"[^>]*><span class="k">([^<]+)/g)].map(m=>m[1]);
 }
 
 test('the test previews working costs, then keeps only bills the player has incurred', () => {
@@ -960,4 +960,95 @@ test('only the paid stop actions preview a bill, and paying off a bill keeps its
   click({key:'leave'});
   reload(false);
   A.deepEqual(meterNames(),['Debt']);
+});
+
+test('the stop, map and setup agree after a swap with temporary value left on a save', () => {
+  const A = require('node:assert/strict');
+  const s = E.newRun(7);
+  s.step = 2;
+  s.parts = ['payroll','plate','cortex','furnace'].map((id,i) => ({
+    ...s.parts[i%3], id, uid:i+1, shown:i<3, temp:[5,0,-1,0][i]
+  }));
+  s.nextUid = 5;
+  store = {'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  const checkTotal = () => {
+    A.equal(E.quote(state()),12);
+    A.ok(has(/>Value<\/span><span class="v">12</));
+    click({ui:'panel'});
+    A.ok(has(/parts in view are worth 12/));
+    click({ui:'close'});
+  };
+  checkTotal();
+  press(E.legalActions(state()).find(a=>a.type==='swap' && a.target===1));
+  reload(false);
+  checkTotal();
+  click({key:'leave'});
+  A.ok(has(/data-q="12" data-target="17"/));
+  A.ok(state().parts.every(p=>p.temp===0));
+  s.parts[1].bonus=3;
+  A.equal(E.quote(s),15);
+  s.parts[0].cond=0;
+  A.equal(E.quote(s),11);
+});
+
+test('the first use explains repeat wear even when the part cannot be used twice', () => {
+  const A = require('node:assert/strict');
+  const s = E.newRun(7);
+  s.parts[0].id='furnace';
+  s.parts[0].max=4;
+  s.parts[0].cond=3;
+  s.parts[1].id='plate';
+  E.apply(s,{type:'leave'});
+  E.apply(s,{type:'begin'});
+  s.test.face=0;
+  s.test.aim=2;
+  store = {'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  A.ok(has(/\+3 value this test/));
+  A.ok(!has(/repeat-hint/));
+  click({key:'work:1'});
+  reload(false);
+  A.equal(state().parts[0].cond,2);
+  A.ok(has(/2 Condition \(1 extra\). Leave at least 1/));
+  A.ok(has(/Too worn to use again/));
+  A.ok(!has(/data-key="work:1"/));
+  A.ok(!state().seen.includes('again'));
+});
+
+test('stop and dose costs are explained before commitment and the dose leaves Hold available', () => {
+  const A = require('node:assert/strict');
+  const s=E.newRun(7);
+  s.step=2;
+  s.stop.thing={kind:'supply',id:'dispensary',offers:['insulation','redline','recovery']};
+  store={'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  A.ok(has(/Looking again leaves this stop. You may find nothing/));
+  A.ok(has(/A dose doesn’t use your action/));
+  A.ok(!state().seen.includes('look'));
+  click({key:'buy:0'});
+  click({key:'leave'});
+  A.ok(has(/data-ui="meter" aria-expanded="false" aria-controls="bill-help"/));
+  A.ok(has(/Pay off 1 Load at the Dispensary/));
+  click({key:'begin'});
+  const aim=E.byUid(state(),state().test.aim);
+  A.ok(app.innerHTML.includes('The roll goes to '+E.def(aim).name+'. The check still happens.'));
+  click({key:'dose:0'});
+  A.ok(has(/The check is blocked/));
+  A.ok(has(/data-key="hold"/));
+  A.equal(state().test.played,false);
+});
+
+test('Hold respects Open Market and concealed targets', () => {
+  const A = require('node:assert/strict');
+  for (const blind of [true,false]) {
+    const s=E.newRun(7);
+    if (blind) s.bills.offload=2;
+    else { s.step=1; s.schedule[0]='open'; }
+    E.apply(s,{type:'leave'});
+    E.apply(s,{type:'begin'});
+    store={'plebtown-pt050-run':JSON.stringify(s)};
+    load('');
+    A.ok(blind ? has(/roll goes to the first target, if any/) : has(/Each working part in view takes its roll/));
+  }
 });

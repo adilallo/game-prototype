@@ -6,11 +6,13 @@ Start the game with `npm start` and open [the road](http://127.0.0.1:8079/). Use
 
 Use a fresh browser profile or a separate port to see the introduction without clearing progress. At first you know only that you have a body. Look at its three parts and compare their total with the target. Walk to the heap. **What you know** should contain just You, Parts and Stops. Can you tell how taking a part differs from putting it in view?
 
-The opening heap starts without meters. At a test, check the costs on working parts in view and any doses in hand. The matching meters should appear before the first turn. An offer, a broken part or a part in reserve cannot introduce a meter. At stops, borrowing previews Debt and the paid route previews Offload. Transit Joint’s free route introduces neither. Once a bill goes up, its meter stays visible even after repayment or a change of body.
+The opening heap starts without meters. At a test, check the costs on working parts in view and any doses in hand. The matching meters should appear before the first turn. An offer, a broken part or a part in reserve cannot introduce a meter. At stops, borrowing previews Debt and the paid route previews Offload. Transit Joint’s free route introduces neither. Select a meter to check its threshold, limit and repayment terms. This should leave the turn and map untouched. Once a bill goes up, its meter stays visible even after repayment or a change of body.
 
 Moving on reveals the first test, the System and its name for you. Beginning the test reveals the market and checks. **Skip intro** keeps the same deal and shows the upcoming big test cue. Practice, seeded links and existing games open as usual.
 
-Finish the first test without opening the map. After the last check the portrait returns with the result and three basics, **Tests**, **Market** and **Checks**. If a bill ends the test early, the review focuses on that bill. Other observations stay on the map. Check that using a part once leaves the repeat cost undiscovered. Try using it twice in one test.
+Finish the first test without opening the map. After the last check the portrait returns with the result and three basics, **Tests**, **Market** and **Checks**. If a bill ends the test early, the review focuses on that bill. Other observations stay on the map. After the first use of a part, check the card for the cost of using it again. A worn Furnace should explain why another use is unavailable. The repeat rule joins the map when you actually reuse a part.
+
+Compare the hint beside **Hold** with the recorded result. A hidden roll must keep its target hidden until commitment. While visible dice are spinning, try to use a part or dose. The controls should become available once the numbers settle. With reduced motion there is no wait.
 
 Later tests gather new rules from the stop and the test. A preview waits until its own test. **Continue** clears the dots for the listed rules. **Later** or Escape keeps their dots on the map without repeating the cut. Read a drawing before the test ends and its rules drop out of the recap. With nothing new, play goes straight to the result.
 
@@ -40,7 +42,7 @@ The [matched pt050 study](run-history.md) used an earlier schedule and ending.
 
 The first two Depths draw two distinct tests from six, giving 30 possible orders. The final Depth always ends in the Harvest. The same order may recur on a different body. The shuffle uses a separate stream seeded with the run seed XOR 0x5054050. The schedule lives on the run. A normal reload preserves it. Opening a seeded link starts a run.
 
-The stop shows the current step, value and target. The next big test has one preview with its symbol, name, target and short cue. On the guided opening it waits until the second stop. Later bodies see the preview on entering each Depth, even at an old body. The symbol returns in the big test heading. The map records the length of the road and the escape condition when Harvest comes into view.
+The stop shows the current step, value and target. Add the values of the counted parts and compare the total with the stop and the map. Gains and losses for the previous test expire. Bonuses for this body remain. The next big test has one preview with its symbol, name, target and short cue. On the guided opening it waits until the second stop. Later bodies see the preview on entering each Depth, even at an old body. The symbol returns in the big test heading. The map records the length of the road and the escape condition when Harvest comes into view.
 
 The ordinary targets remain 12, 17, 23 and the big targets 13, 19, 25. The first five tests last three turns. Step 6 lasts four.
 

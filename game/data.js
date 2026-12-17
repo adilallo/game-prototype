@@ -110,19 +110,19 @@
   // late: one of the six parts that arrive later (RULES.thirdPartsFromBody).
   const PARTS = {
     eye:      {name: 'Leveraged Eye', word: '[word for Leveraged Eye]',      family: 'Yield',       role: 'producer', value: 4, cond: 2, market: 1,
-               work: {gain: 3, cost: {debt: 1}}, text: '+3 value.'},
+               work: {gain: 3, cost: {debt: 1}}, text: '+3 value this test.'},
     payroll:  {name: 'Payroll Spool', word: '[word for Payroll Spool]',      family: 'Exit',        role: 'producer', value: 4, cond: 2, market: 0,
-               work: {gain: 3, cost: {credit: 1}}, text: '+3 value.'},
+               work: {gain: 3, cost: {credit: 1}}, text: '+3 value this test.'},
     furnace:  {name: 'Subsistence Furnace', word: '[word for Subsistence Furnace]', family: 'Habitat',    role: 'producer', value: 4, cond: 4, market: 0,
-               work: {gain: 3, cost: {cond: 1}}, text: '+3 value.'},
+               work: {gain: 3, cost: {cond: 1}}, text: '+3 value this test.'},
     cortex:   {name: 'Compliance Cortex', word: '[word for Compliance Cortex]',  family: 'Mandate',     role: 'support',  value: 4, cond: 2, market: 0,
-               act: {type: 'name', gain: 1, cost: {offload: 1}}, text: '+1 value. Sets its market roll to +2 before it lands.'},
+               act: {type: 'name', gain: 1, cost: {offload: 1}}, text: '+1 value this test. Sets its market roll to +2 before it lands.'},
     governor: {name: 'Continuity Governor', word: '[word for Continuity Governor]', family: 'Mandate',    role: 'defender', value: 4, cond: 2, market: 0,
-               act: {type: 'guard', gain: 1, cost: {}}, text: 'Stops this turn’s check. +1 value.'},
+               act: {type: 'guard', gain: 1, cost: {}}, text: 'Stops this turn’s check. +1 value this test.'},
     membrane: {name: 'Reciprocal Membrane', word: '[word for Reciprocal Membrane]', family: 'Mutual',     role: 'defender', value: 3, cond: 4, market: 0,
-               act: {type: 'shield', gain: 2, cost: {}}, text: 'Takes this turn’s check itself. +2 value.'},
+               act: {type: 'shield', gain: 2, cost: {}}, text: 'Takes this turn’s check itself. +2 value this test.'},
     relay:    {name: 'Reciprocal Relay', word: '[word for Reciprocal Relay]',   family: 'Mutual',      role: 'support',  value: 4, cond: 2, market: 0, late: true,
-               act: {type: 'share', gain: 1, cost: {offload: 1}}, text: '+1 value on each other working part in view.'},
+               act: {type: 'share', gain: 1, cost: {offload: 1}}, text: 'Each other working part in view gains 1 value this test.'},
     lung:     {name: 'Reciprocal Lung', word: '[word for Reciprocal Lung]',    family: 'Mutual',      role: 'support',  value: 3, cond: 3, market: 0,
                free: {type: 'prime', cost: {load: 1}}, passive: {type: 'echo', gain: 1, max: 3},
                text: 'Once each test, before you act: start it. For the rest of the test, +1 value each time you use another part (up to 3).'},
@@ -146,7 +146,7 @@
                passive: {type: 'route'}, text: 'Choose the next service for free. Any guaranteed scrap heap comes first.'},
     // The gain lasts the run, not across runs: +3 a use would never stop growing.
     testament: {name: 'Testament Gland', word: '[word for Testament Gland]',   family: 'Inheritance', role: 'support',  value: 3, cond: 2, market: 0,
-               act: {type: 'inherit', gain: 3, cost: {}}, text: 'Destroy another of your parts. This part gains 3 value until the run ends.'},
+               act: {type: 'inherit', gain: 3, cost: {}}, text: 'Destroy another part in view or in reserve. This part gains 3 value for this body.'},
   };
   applyPartVariants();
 
@@ -194,7 +194,7 @@
   // The one change a part can take: certified, at the Certifier. It lasts this body only (RULES.certifiedKept).
   const C = {certified: 2};
   const CHANGES = {
-    certified:  {name: 'Certified',  verb: 'Certify',  text: `Worth ${C.certified} more this run. Ordinary checks aim at certified parts first.`, gain: C.certified},
+    certified:  {name: 'Certified',  verb: 'Certify',  text: `Worth ${C.certified} more for this body. Ordinary checks aim at certified parts first.`, gain: C.certified},
   };
 
   // The four boons in dialogue order. Assign each to a family sign permanently.
@@ -410,7 +410,7 @@
     }
     if (!RULES.rollOnUsedPart) {
       PARTS.eye.market = 2;
-      PARTS.eye.text = '+3 value. The market roll moves it double.';
+      PARTS.eye.text = '+3 value this test. The market roll moves it double.';
       for (const id of ['cortex', 'tender']) {
         PARTS[id].market = 1;
         PARTS[id].text += ' The market roll moves it too.';
@@ -419,7 +419,7 @@
       PARTS.valve.text += ' The market roll moves it the opposite way.';
     } else if (RULES.eyeDouble) {
       PARTS.eye.market = 2;
-      PARTS.eye.text = '+3 value. The market roll counts double on it.';
+      PARTS.eye.text = '+3 value this test. The market roll counts double on it.';
     }
   }
 
