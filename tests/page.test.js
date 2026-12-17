@@ -422,10 +422,10 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   click({key:'begin'});
   const frozen = state();
   A.equal(frozen.over.kind,'fall');
-  // Intro, fall, interruption warning and the unopened question.
-  A.ok(has(/class="badge unread" aria-hidden="true">4</));
+  // Welcome, fall and the unopened question.
+  A.ok(has(/class="badge unread" aria-hidden="true">3</));
   A.ok(has(/class="chat-button can-reply new-question"[^>]*>[\s\S]*?<\/svg>Reply/));
-  A.ok(has(/aria-label="Reply to new message · 3 unread system notices"/));
+  A.ok(has(/aria-label="Reply to new message · 2 unread system notices"/));
   A.ok(has(/aria-expanded="false"/));
   A.ok(!has(/Choose a track|Message from an unknown sender|id="thread"/));
   reload(false);
@@ -436,7 +436,7 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   A.ok(has(/aria-label="Close messages"/));
   A.ok(has(/role="log" aria-label="Messages"/));
   A.ok(!has(/class="badge unread"/));
-  A.equal(app.innerHTML.match(/Message from an unknown sender/g).length,1);
+  A.ok(!has(/Message from an unknown sender/));
   A.ok(has(/Choose a track/));
   A.ok(has(/Only the final reply advances a track/));
   choose('reply',2);
@@ -585,7 +585,7 @@ test('the conversation starts quietly, including when resuming a saved wake noti
   A.ok(!has(/Three places open|Ask the assistant|System assistant/));
   click({ui:'chat'});
   click({ui:'panel'});
-  A.ok(has(/Pass tests 2 and 4/));
+  A.ok(!has(/Pass tests 2 and 4|A fourth place|A fifth place/));
   A.deepEqual(state(),s);
 });
 test('message order follows opening and reply bodies with no duplicated question or receipt',()=>{
@@ -603,7 +603,7 @@ test('message order follows opening and reply bodies with no duplicated question
   store={'plebtown-pt050-run':JSON.stringify(second)};
   load('');
   click({ui:'chat'});
-  A.match(strip(app.innerHTML),/Body 2[\s\S]*Sent in Body 1[\s\S]*Choose a track[\s\S]*Glitch[\s\S]*Start a new run with a fresh body[\s\S]*Mask/);
+  A.match(strip(app.innerHTML),/Body 2[\s\S]*Sent in Body 1[\s\S]*Choose a track[\s\S]*Glitch[\s\S]*You gave it everything you had[\s\S]*Mask/);
   const third=E.newRun(7,{way:second.way,runs:2});
   store={'plebtown-pt050-run':JSON.stringify(third)};
   load('');
@@ -612,7 +612,7 @@ test('message order follows opening and reply bodies with no duplicated question
   reload(false);
   click({ui:'chat'});
   A.match(strip(app.innerHTML),/Body 2[\s\S]*Glitch[\s\S]*Mask[\s\S]*Body 3[\s\S]*Ghost · Start/);
-  A.doesNotMatch(app.innerHTML,/Start a new run with a fresh body/);
+  A.doesNotMatch(app.innerHTML,/You gave it everything you had/);
   A.equal(app.innerHTML.match(/Ghost · Start/g).length,1);
   A.equal(app.innerHTML.match(/Choose a track/g).length,1);
 });
@@ -654,18 +654,18 @@ test('an assistant notice lights the chat icon once, then stays read across relo
   const before=state();
   A.ok(before.test.result.pass);
   A.ok(has(/class="badge unread" aria-hidden="true">2</));
-  A.ok(!has(/Pass test 2 in your next body to open a fourth place/));
+  A.ok(!has(/Congratulations on your promotion/));
   click({ui:'chat'});
-  A.ok(has(/Pass test 2 in your next body to open a fourth place/));
+  A.ok(has(/Congratulations on your promotion/));
   A.deepEqual(state().test,before.test);
   A.equal(state().rng,before.rng);
   click({ui:'chat'});
   reload(false);
-  A.ok(!has(/class="badge unread"|Pass test 2 in your next body to open a fourth place/));
+  A.ok(!has(/class="badge unread"|Congratulations on your promotion/));
   A.ok(has(/data-ui="chat"/));
 });
 
-test('first-time guidance arrives in chat and leaves the game layout free of banners',()=>{
+test('the System welcomes the player without repeating rules',()=>{
   const A=require('node:assert/strict');
   const s=E.newRun(7);
   store={'plebtown-pt050-run':JSON.stringify(s)};
@@ -675,14 +675,14 @@ test('first-time guidance arrives in chat and leaves the game layout free of ban
   A.ok(has(/aria-label="Open messages · 1 unread system notice"/));
   A.ok(has(/class="chat-button system-notice"/));
   A.ok(!has(/can-reply/));
-  A.ok(!has(/First time|Keep working parts in view|data-ui="dismiss"/));
+  A.ok(!has(/First time|Thrilled to have you on board|data-ui="dismiss"/));
   click({ui:'chat'});
-  A.ok(has(/<dialog class="chat-window"[\s\S]*System assistant[\s\S]*Keep working parts in view/));
+  A.ok(has(/<dialog class="chat-window"[\s\S]*The System[\s\S]*Thrilled to have you on board/));
   click({ui:'chat'});
   reload(false);
-  A.ok(!has(/class="badge unread"|Keep working parts in view/));
+  A.ok(!has(/class="badge unread"|Thrilled to have you on board/));
   click({ui:'chat'});
-  A.equal(app.innerHTML.match(/Keep working parts in view/g).length,1);
+  A.equal(app.innerHTML.match(/Thrilled to have you on board/g).length,1);
   A.deepEqual(state().way.channel.transcript,[]);
   A.deepEqual(state().way.channel.talk,s.way.channel.talk);
 });
@@ -834,17 +834,36 @@ test('only a new game replays the introduction, even with Dev remembered', () =>
   A.ok(has(/class="devbar"/));
 });
 
-test('a discovery waits for the heap choice and for the player to close Messages', () => {
+test('the heap, test and first actions produce a single recap after the final check', () => {
   const A = require('node:assert/strict');
-  store = {};
+  const s = E.newRun(7);
+  s.intro = 'play';
+  for (const p of s.parts) p.bonus=20;
+  store = {'plebtown-pt050-run':JSON.stringify(s),'plebtown-pt050-known':JSON.stringify({
+    seen:{'stop:heap':true},recent:['stop:heap'],arrivals:['stop:heap'],fresh:1
+  })};
   load('');
-  click({ui:'inspect'});
-  click({ui:'heap'});
-  A.ok(!has(/class="discoveries"/));
-  click({key:'get:0'});
-  A.ok(has(/data-clue="stop:heap"/) && has(/data-clue="carry"/));
+  for (const key of ['get:0','leave','begin','work:1']) {
+    click({key});
+    A.ok(!has(/class="discoveries"/));
+  }
   reload(false);
+  A.ok(!has(/class="discoveries"/));
+  for (let i=0; i<6 && !state().test.result; i++) {
+    A.ok(!has(/class="discoveries"/));
+    click({key:has(/data-key="end"/) ? 'end' : 'hold'});
+  }
+  A.ok(state().test.result.pass);
   A.equal((app.innerHTML.match(/class="discoveries"/g) || []).length,1);
+  for (const key of ['stop:heap','carry','tests','system','market','checks','bill:debt','again','pay'])
+    A.equal((app.innerHTML.match(new RegExp('data-clue="'+key+'"','g')) || []).length,1,key);
+  A.ok(!has(/data-clue="big:/));
+  reload(false);
+  A.ok(has(/class="discoveries"/));
+});
+
+test('closing a conversation after a loss never triggers a second recap', () => {
+  const A = require('node:assert/strict');
   const s = E.newRun(7,{layout:24});
   fall(s);
   store = {'plebtown-pt050-run':JSON.stringify(s)};
@@ -853,6 +872,6 @@ test('a discovery waits for the heap choice and for the player to close Messages
   click({ui:'chat'});
   A.ok(has(/id="question"/) && !has(/class="discoveries"/));
   click({ui:'chat'});
-  A.ok(has(/data-clue="signal"/));
+  A.ok(!has(/class="discoveries"/));
   A.ok(!has(/id="question"/));
 });

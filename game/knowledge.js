@@ -62,6 +62,7 @@
       keys.add('system');
       if (s.phase === 'act') { keys.add('market'); keys.add('checks'); }
     }
+    if (s.step > 0 || s.test?.result?.pass) keys.add('pay');
     if (s.parts.some(p => p.played)) keys.add('again');
     if (s.parts.some(p => !p.shown)) keys.add('carry');
     if (s.bodies.length) keys.add('fallen');
@@ -74,16 +75,20 @@
     if (c.talk.held.length) keys.add('boons');
     for (const i of c.talk.held) keys.add('gift'+i);
     if (c.unlocked > 3) keys.add('places');
+    if (c.unlocked > 4) keys.add('fifth');
     return keys;
   }
 
+  // The map also holds personal memories. Keep the transcript and the
+  // sender's identity out of rules recaps, even when a reply is pending.
+  const memories = new Set(['signal','reply','memory']);
   function remember(k, s, announce = false) {
     for (const key of evidence(s)) {
       if (k.seen[key]) continue;
       k.seen[key] = true;
       if (s.seen.includes(key) && !entry(key)) continue;
       (k.recent ??= []).push(key);
-      if (announce) (k.arrivals ??= []).push(key);
+      if (announce && !memories.has(key)) (k.arrivals ??= []).push(key);
       k.fresh = k.recent.length;
     }
   }
@@ -92,6 +97,7 @@
   // the individual clue on either surface retires it from both.
   function dismiss(k, keys) {
     if (k.arrivals) k.arrivals = k.arrivals.filter(key => !keys.includes(key));
+    if (k.recap) k.recap.keys = k.recap.keys.filter(key => !keys.includes(key));
   }
   function readClues(k, keys) {
     dismiss(k, keys);
@@ -146,9 +152,10 @@
       fact('parts','overflow','Reserve full','A boon moved extra parts into reserve. They stay yours. New parts must fit straight into view.');
     }
     if (!opening) {
-      fact('parts','places','Growth', help('places') + (last ? '' : ' This body can reach ' + c.eligible + '. The next can reach ' + c.unlocked + '.'));
+      if (seen.has('places')) fact('parts','places','A fourth place',help('places'));
+      if (seen.has('fifth')) fact('parts','fifth','A fifth place',help('fifth'));
       add('tests', R.turns + ' turns per test, except the four-turn final. ' + help('test'));
-      fact('tests','pay','Payout', 'Each of the first five passes pays ' + R.payout + ' Credit before deductions. ' +
+      if (seen.has('pay')) fact('tests','pay','Payout', 'Each of the first five passes pays ' + R.payout + ' Credit before deductions. ' +
         (R.missEnds ? 'Miss and the run ends.' : 'A miss costs ' + R.failDebt + ' Debt.'));
     }
     if (opening && s.test) add('tests', 'After ' + s.test.turns + ' turns, you need at least ' + s.test.target + ' value to pass. Use a part or Hold each turn.');
@@ -221,7 +228,7 @@
   // Reuse the object that introduced the clue on the road or in Messages.
   const sketches = {
     pay:'market', runs:'fallen', finish:'road', loss:'fallen', limits:'bills',
-    places:'parts', carry:'parts', grow:'stops', collection:'harvest', aim:'system', reply:'signal',
+    places:'parts', fifth:'parts', carry:'parts', grow:'stops', collection:'harvest', aim:'system', reply:'signal',
     memory:'signal', 'bill:debt':'market', 'bill:offload':'system', 'bill:load':'checks',
     'change:certified':'stop:certifier', ...Object.fromEntries(E.TRACK_IDS.map((id,i) => ['gift'+i,id]))
   };
@@ -232,17 +239,33 @@
     return sketches[key] || id;
   }
 
-  // Resolve only the clues earned since the last cut. Use the same text,
-  // questions and icon as the map, including its privacy rules for Messages.
-  function arrivals(s, k) {
-    if (!k.arrivals?.length) return [];
+  // Freeze the batch at settlement. Future previews belong to their own
+  // test. An empty batch is still settled, even if Messages adds a fact later.
+  const testId = s => [s.run,s.seed,s.step].join('-');
+  function settle(k, s) {
+    if (!s.test || (!s.test.result && s.over?.kind !== 'fall') || s.over?.kind === 'left') return;
+    const id = testId(s);
+    if (k.recap?.id === id) return;
+    const keys = (k.arrivals || []).filter(key => !memories.has(key) &&
+      (!key.startsWith('big:') || key === 'big:' + s.test.variant));
+    k.recap = {id, keys};
+  }
+
+  function recap(s,k) {
+    if (!k.recap?.keys.length || k.recap.id !== testId(s)) return [];
+    return arrivals(s, k, k.recap.keys);
+  }
+
+  // Same text and icons as the map. Only report the rule itself.
+  function arrivals(s, k, keys = k.arrivals) {
+    if (!keys?.length) return [];
     const items = new Map();
     for (const [id, clues] of build(s,k)) {
-      for (const clue of clues) if (k.arrivals.includes(clue.key)) {
+      for (const clue of clues) if (keys.includes(clue.key)) {
         items.set(clue.key, {...clue, icon:iconFor(id, clue.key)});
       }
     }
-    return k.arrivals.map(key => items.get(key)).filter(Boolean);
+    return keys.map(key => items.get(key)).filter(Boolean);
   }
 
   function branches(id, items, recent, esc, emblem) {
@@ -399,7 +422,7 @@
     };
     dialog.showModal();
   }
-  const api = {build, remember, arrivals, dismiss, readClues, html, mount, ink};
+  const api = {build, remember, settle, recap, arrivals, dismiss, readClues, html, mount, ink};
   if (typeof module !== 'undefined') module.exports = api;
   else root.PLEB_KNOWLEDGE = api;
 })(globalThis);

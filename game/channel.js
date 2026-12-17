@@ -13,10 +13,10 @@
     c.notice=line(id,values);
     c.assistant.push({...c.notice,position:c.transcript.length});
   }
-  function guidance(c,key){
+  function celebrate(c,key,values){
     if(c.tips[key])return;
     c.tips[key]=true;
-    c.assistant.push({...line('tip.'+key),position:c.transcript.length});
+    c.assistant.push({...line('tip.'+key,values),position:c.transcript.length});
   }
 
   // Old offers were irrevocable. Preserve them without inventing a route,
@@ -73,7 +73,7 @@
       w.inbox.push({run:s.run,text:data.TALK.news.harvest,you:false});
       w.mail=w.mail.filter(x=>x!=='harvest');
     }
-    if(!s.over && !s.step && !s.test)guidance(c,'intro');
+    if(!s.over && !s.step && !s.test)celebrate(c,'intro');
   }
   const qualification=passed=>passed>=4?5:passed>=2?4:3;
   function migrate(s){
@@ -115,11 +115,6 @@
     c.pending={kind,test,layout:c.layout,reference,source:line('source.'+kind,context),
       prompt:line('prompt.'+prompt,context),sent:body(c),intro:opening.map(topic).join(' + '),
       read:false,open:false,fresh:true,plan:D.deal(c.talk,c.layout),steps:[],replies:[],replyBodies:[]};
-    if(!c.warned){
-      c.warned=true;
-      c.assistant.push({...line('interrupted'),position:c.transcript.length});
-      c.pending.warning=true;
-    }
   }
   function between(c,test){
     const prior=c.previousFall;
@@ -145,13 +140,12 @@
     if(c.pending)c.pending.fresh=false;
     if(kind==='fall'){
       c.fall={body:body(c),test};
-      notice(c,c.unlocked===3?'fall.initial':'fall',{limit:c.unlocked});
+      notice(c,c.unlocked===3?'fall.initial':'fall');
       return contact(c,test,'fall');
     }
     // A voluntary departure leaves a record, never a fall or a new
     // question. Leave any pending exchange available on the result screen.
-    if(kind==='win' || kind==='left')return;
-    if(kind==='retry')return notice(c,'retry');
+    if(kind==='win' || kind==='left' || kind==='retry')return;
     if(test===2 || test===4){
       const places=test===2?4:5;
       if(c.eligible>=places){
@@ -164,12 +158,8 @@
         c.unlocked=Math.max(c.unlocked,places);
         notice(c,'qualify.'+places);
       }
-    }else if(test===1)guidance(c,'big');
-    else if(test===3 && c.eligible===3)notice(c,'advice.second');
-    else if(test===5){
-      guidance(c,'harvest');
-      notice(c,'advice.harvest');
-    }
+    }else if(test===1)celebrate(c,'big',{value:s.test.result.quote});
+    else if(test===5)celebrate(c,'harvest');
     between(c,test);
   }
 
@@ -229,7 +219,7 @@
     if(h.offer!==null)w.held[tracks[h.offer]]=true;
     c.pending=null;
   }
-  const api={wake,migrate,importAwards,event,guidance,actions,apply,line};
+  const api={wake,migrate,importAwards,event,actions,apply,line};
   if(typeof module!=='undefined')module.exports=api;
   else root.PLEB_CHANNEL=api;
 })(globalThis);

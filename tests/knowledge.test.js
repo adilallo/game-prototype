@@ -181,6 +181,58 @@ test('a discovery on a fall cannot expose a question until it has been read', ()
   move(s,'reply',2);
   const snapshot = structuredClone(s);
   K.remember(k,s,true);
-  assert.deepEqual(K.arrivals(s,k).map(n=>n.key),['signal','reply']);
+  assert.ok(k.recent.includes('signal') && k.recent.includes('reply'));
+  assert.deepEqual(K.arrivals(s,k),[]);
   assert.deepEqual(s,snapshot);
+});
+
+test('a preview waits for its big test and a settled result cannot cut back twice', () => {
+  const k = blank(), s = E.newRun(7);
+  const preview = 'big:' + s.schedule[0];
+  K.remember(k,s,true);
+  K.readClues(k,['stop:heap']);
+  K.settle(k,s);
+  assert.deepEqual(K.recap(s,k),[]);
+  // The first payout is already familiar on this body.
+  k.seen.pay = true;
+  s.test = {variant:null,result:{pass:true,quote:15}};
+  K.settle(k,s);
+  assert.deepEqual(K.recap(s,k),[]);
+  assert.ok(k.arrivals.includes(preview));
+  s.seen.push('bill:debt');
+  K.remember(k,s,true);
+  K.settle(k,s);
+  assert.deepEqual(K.recap(s,k),[]);
+  s.step = 1;
+  s.test.variant = s.schedule[0];
+  s.way.channel.unlocked = 4;
+  K.remember(k,s,true);
+  K.settle(k,s);
+  assert.deepEqual(K.recap(s,k).map(c => c.key),[preview,'bill:debt','places']);
+  assert.ok(!keys(s,k).includes('fifth'));
+  K.dismiss(k,k.recap.keys);
+  K.settle(k,s);
+  assert.deepEqual(K.recap(s,k),[]);
+  s.step = 3;
+  s.way.channel.unlocked = 5;
+  K.remember(k,s,true);
+  K.settle(k,s);
+  assert.deepEqual(K.recap(s,k).map(c => c.key),['fifth']);
+});
+
+test('a fatal bill ends a test for the recap, leaving voluntarily does not', () => {
+  const k = blank(), s = E.newRun(7);
+  K.remember(k,s);
+  E.apply(s,{type:'leave'});
+  E.apply(s,{type:'begin'});
+  const left = E.giveUp(s);
+  K.remember(k,left,true);
+  K.settle(k,left);
+  assert.equal(k.recap,undefined);
+  const next = E.newRun(7);
+  fall(next);
+  K.remember(k,next,true);
+  K.settle(k,next);
+  assert.ok(K.recap(next,k).some(c => c.key === 'bill:load'));
+  assert.ok(!K.recap(next,k).some(c => c.key === 'signal'));
 });

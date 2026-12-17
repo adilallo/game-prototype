@@ -8,7 +8,9 @@ Use a fresh browser profile or a separate port to see the introduction without c
 
 Moving on reveals the first test, the System and its name for you. Beginning the test reveals the market and checks. The full road and map return when the first test resolves, whether you pass or fall. **Skip intro** and **Show full road** expose the usual interface and the next big test preview immediately. Both keep the same deal. Practice, seeded links and existing games open as usual.
 
-When a new clue appears, the game cuts back to the opening portrait. The first heap waits until you choose a part or move on. Related discoveries appear together. Finish a turn or close Messages to see pending discoveries. **Continue** clears the dots for just those clues. **Later** or Escape keeps the dots for the map without repeating the cut. A new run can teach you something new without repeating the introduction.
+Finish a test without opening the map. The last check settles before the portrait returns with the result and the new rules you encountered at the stop and during the test. A fatal bill also ends a test. A preview waits until its own test. **Continue** clears the dots for the listed rules. **Later** or Escape keeps their dots on the map without repeating the cut. Read a drawing before the test ends and its rules drop out of the recap. With nothing new, play goes straight to the result.
+
+Compare the recap with **Messages**. What did the test cost your body? What does the System praise? Open a question, reply or leave it waiting. Closing the thread should never trigger a second recap. Start another run and check that discoveries persist and the introduction stays finished.
 
 ## Practice
 

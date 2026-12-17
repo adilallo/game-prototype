@@ -545,7 +545,6 @@
   function reachStop(s) {
     s.meet = null;
     makeStop(s);
-    if (s.step && heapAt(s, s.step)) C.guidance(s.way.channel, 'heap');
   }
   const bodyHere = s => (s.meet ? s.bodies.find(b => b.id === s.meet.id) || null : null);
   function meetActions(s) {

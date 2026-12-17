@@ -92,7 +92,7 @@ test('two qualifications together, first heaps only on expansion, escape with or
   A.equal(channel(s).unlocked,4);
   A.notEqual(s.stop.thing.id,'heap');
   s=play(passes,s);
-  A.equal(channel(s).notice.text,'Pass test 4 in your next body to open a fifth place.');
+  A.equal(channel(s).notice.id,'qualify.5');
   A.equal(E.slotsOf(s),3);
   s=play(['fall','wake'],s);
   A.equal(channel(s).eligible,5);
@@ -104,11 +104,11 @@ test('two qualifications together, first heaps only on expansion, escape with or
     A.equal(E.slotsOf(s),places);
     A.equal(s.stop.thing.id,'heap');
     A.equal(channel(s).largestUsed,places);
-    A.deepEqual(tips(),['tip.heap']);
+    A.deepEqual(tips(),[]);
     A.equal(channel(s).sent,0);
   }
   s=play(['pass'],s);
-  A.deepEqual(tips(),['tip.heap','tip.harvest']);
+  A.deepEqual(tips(),['tip.harvest']);
   A.notEqual(s.stop.thing.id,'heap');
   s=play(['pass'],s);
   A.equal(s.over.win,true);
@@ -116,7 +116,7 @@ test('two qualifications together, first heaps only on expansion, escape with or
   A.equal(channel(s).pending.read,false);
   A.equal(s.bodies.length,1);
   A.deepEqual(channel(s).transcript,[]);
-  A.deepEqual(channel(s).tips,{intro:true,big:true,heap:true,harvest:true});
+  A.deepEqual(channel(s).tips,{intro:true,big:true,harvest:true});
   A.deepEqual(E.legalActions(s),[]);
   A.equal(E.slotsOf(E.practice(7,'harvest',7)),5);
 });
@@ -477,4 +477,20 @@ test('a partial reply survives leaving and can finish without a new question',()
   A.equal(channel(next).talk.history.length,1);
   A.equal(channel(next).pending,null);
   A.equal(channel(next).talk.counts[1],1);
+});
+
+test('the System celebrates the settled value and lets the other sender speak for itself',()=>{
+  const s=fresh(24);
+  go(s,'leave');
+  go(s,'begin');
+  s.test.turn=s.test.turns;
+  for(const part of s.parts)part.bonus=50;
+  go(s,'hold');
+  go(s,'end-turn');
+  const c=channel(s);
+  A.ok(c.assistant.at(-1).text.includes('closed at '+s.test.result.quote+'.'));
+  go(s,'continue');
+  finish(s,false);
+  A.ok(c.pending && !c.pending.read);
+  A.deepEqual(c.assistant.map(m=>m.id),['tip.intro','tip.big','fall.initial']);
 });

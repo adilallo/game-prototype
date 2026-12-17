@@ -77,6 +77,7 @@
     if (state.over || state.test?.result || state.step > 0) delete state.intro;
     const k = readKnown();
     knowledge.remember(k, state, announce);
+    knowledge.settle(k, state);
     k.met = Math.max(k.met, state.met);
     if (state.over && !state.counted) { if (!state.over.nobody) k.runs = Math.max(k.runs, state.run); state.counted = true; }
     write(KNOWN, k);
@@ -317,22 +318,21 @@
     </main>`;
   }
   function discoveryWindow() {
-    if (trial || panel || chatOpen || picking || after || state.over?.win || state.turning || state.sign) return '';
-    // Let the player reach the first heap and start a real turn. A bill
-    // learned while playing a part can wait for its check to settle.
-    if (state.intro && state.phase === 'stop' && !state.stop.thing.done) return '';
-    if (!state.over && state.phase === 'act' && state.test.played) return '';
-    const clues = knowledge.arrivals(state, readKnown());
+    if (trial || panel || chatOpen || after || !state.test ||
+        (!state.test.result && state.over?.kind !== 'fall')) return '';
+    const clues = knowledge.recap(state, readKnown());
     if (!clues.length) return '';
+    const result = state.test.result;
+    const outcome = result ? (result.pass ? 'Passed' : 'Missed') + ' · ' + result.quote + ' / ' + result.target : state.over.why;
     const notes = clues.map(item => `<section data-clue="${esc(item.key)}">
-      ${mark(item.icon)}<div><h2>${esc(item.name)}</h2><p>${esc(item.text)}</p>
-      ${item.question ? `<p class="wonder">${esc(item.question)}</p>` : ''}</div></section>`).join('');
+      ${mark(item.icon)}<div><h2>${esc(item.name)}</h2><p>${esc(item.text)}</p></div></section>`).join('');
     return `<dialog class="discoveries" aria-labelledby="discovery-title">
       <div class="waking inspecting">
         <div class="wake-top"><span id="discovery-title">${mark('map')}What you know</span>
           <button data-ui="defer-clues">Later</button></div>
         <div class="wake-center">
           <div class="wake-you">${mark('you')}<span>You</span></div>
+          <p class="recap-score">Test ${state.step + 1} · ${esc(outcome)}</p>
           <div class="learned">${notes}</div>
           <button class="wake-next" data-ui="read-clues" autofocus>Continue <span aria-hidden="true">→</span></button>
         </div>
@@ -700,7 +700,7 @@
         lastBody = body;
         lastSpeaker = null;
       }
-      const label = speaker === 'you' ? 'You' : mark(speaker) + (speaker === 'system' ? 'System assistant' : wording('sender'));
+      const label = speaker === 'you' ? 'You' : mark(speaker) + (speaker === 'system' ? 'The System' : wording('sender'));
       const grouped = speaker === lastSpeaker && !source;
       rows.push(`<div class="message ${speaker}${grouped ? ' grouped' : ''}"${active ? ' id="question"' : ''}>
         ${grouped ? '' : '<b>'+label+'</b>'}
@@ -998,9 +998,8 @@
       discovery.scrollTop = 0;
     };
     if (app.classList) app.classList.remove('late', 'rolled');
-    // A new render detaches this dialog, cancelling the old callback.
-    const animating = fresh && showMoves(discovery ? reveal : null);
-    if (!animating && discovery) reveal();
+    if (fresh) showMoves();
+    if (discovery) reveal();
     fresh = false;
   }
   if (app.style) app.style.setProperty('--fx', `${R.acceptMs}ms`);
@@ -1090,7 +1089,7 @@
     }
   }
   // After a move: the roll goes to the part it landed on, then the check to the part it hit, then the next roll is rolled.
-  function showMoves(onSettled) {
+  function showMoves() {
     if (!canShow() || !inTest() && !(state.test && state.test.result)) return;
     const rolls = fx('roll'), checks = fx('check'), turned = fx('turn').length > 0, reroll = fx('reroll').length > 0;
     if (!rolls.length && !checks.length && !turned && !reroll) return;
@@ -1139,18 +1138,11 @@
     app.classList.add('late');
     // Roll the visible dice together. The real faces live in the engine, never in the animation.
     const t = state.test;
-    // Offload can hide the next roll. The preceding check still animates.
-    function finishWithoutSpin() {
-      app.classList.add('rolled');
-      if (!wait || !onSettled) return false;
-      setTimeout(onSettled, wait);
-      return true;
-    }
-    if (!(turned || reroll) || !showing()) return finishWithoutSpin();
+    if (!(turned || reroll) || !showing()) { app.classList.add('rolled'); return; }
     const selector = t.variant === 'open' ? '.card .field' : t.pair || t.previous !== null ? '.turnbox .draw' : '.turnbox .rolltoken';
     const dice = [...app.querySelectorAll(selector)];
     if (t.variant === 'stress' && turned) dice.push(...app.querySelectorAll('.turnbox .checktoken'));
-    if (!dice.length) return finishWithoutSpin();
+    if (!dice.length) { app.classList.add('rolled'); return; }
     const ends = dice.map(el => ({el, html: el.innerHTML, cls: el.className, hit: el.classList.contains('checktoken')}));
     let frame = 0;
     const spin = () => {
@@ -1163,11 +1155,10 @@
         el.innerHTML = hit ? `−${v}<i class="heart on"></i>` : signed(v);
         el.className = hit ? 'checktoken spin' : 'rolltoken spin ' + (v > 0 ? 'up' : v < 0 ? 'down' : 'flat');
       }
-      if (done) { app.classList.add('rolled'); onSettled?.(); }
+      if (done) app.classList.add('rolled');
       else setTimeout(spin, 60 + frame * 9);
     };
     setTimeout(spin, wait);
-    return true;
   }
   if (typeof app.addEventListener === 'function') { app.addEventListener('mouseover', rollPoint); app.addEventListener('focusin', rollPoint); }
 

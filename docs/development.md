@@ -5,7 +5,7 @@
 1. [data.js](../game/data.js) defines parts, stops, legacy dialogue, big tests and rule settings. See the [Body channel guide](body-channel.md) for current dialogue, provisional lines, traces and migration.
 2. [engine.js](../game/engine.js) creates a body with `newRun`. The interface asks `legalActions` for choices and passes one to `apply`. The engine also runs in Node.
 3. [ui.js](../game/ui.js) draws the resulting state, handles input and saves progress. [style.css](../game/style.css) handles layout and motion.
-4. [knowledge.js](../game/knowledge.js) builds the map from encountered facts. New clues wait in `arrivals` until presented. The separate `recent` list keeps map dots until the player confirms those clues or unfolds their pin. [knowledge.css](../game/knowledge.css) shares the palette of the road and Messages.
+4. [knowledge.js](../game/knowledge.js) builds the map from encountered facts. New rules wait in `arrivals`. When a test ends, `settle` saves one `recap` for that run, seed and step, even if empty. Reloading preserves an open recap. Later messages cannot reopen it. The separate `recent` list keeps map dots until the player confirms those clues or unfolds their pin. [knowledge.css](../game/knowledge.css) shares the palette of the road and Messages.
 5. [testlog.js](../game/testlog.js) records completed attempts from observed state and public events. [log.js](../game/log.js) filters and exports those records. The browser keeps this information locally.
 
 ## Temporary art direction

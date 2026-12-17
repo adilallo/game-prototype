@@ -49,8 +49,8 @@ Debt cuts a future payout. Load threatens wear at a future test entry. Harvest h
 ## Keep the boundaries clear
 
 - **Road** — Value, Condition, cost and the next threat belong here. A player should be able to make a move without opening either other view.
-- **Messages** — The System can report an event and the other voice can ask a question. Opening a conversation, postponing it or looking through history must not roll the market, change a result or consume a turn.
-- **What you know** — Record what can be learned from play. Keep questions distinct from rules. The map should never expose the next hidden test, an unopened reply or a future branch. Keep the detailed conversation in Messages.
+- **Messages** — The System praises performance. The other voice asks questions and remembers replies. Opening a conversation, postponing it or looking through history must not roll the market, change a result or consume a turn.
+- **What you know** — Record what can be learned from play and gather new rules once at the end of the test. Keep questions distinct from rules. The map should never expose the next hidden test, an unopened reply or a future branch. Keep the detailed conversation in Messages.
 - **Progress** — Tests qualify future bodies. Replies earn boons. Passing Harvest ends the game even if no question was read. Body 3 still introduces six late parts independently. That is the one remaining unlock based purely on body number. Keep it under observation before tying it to another milestone.
 
 ## Short playtest
