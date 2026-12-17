@@ -16,7 +16,7 @@ html:has(.knowledge[open]) { overflow:hidden; }
 .knowledge .map-close { margin-left:auto; width:38px; height:38px; border-radius:50%; font:26px/1 Arial,sans-serif; }
 .map-close:hover { background:#312e2810; }
 .knowledge .canvas {
-  position:relative; isolation:isolate; height:clamp(340px,calc(96dvh - 245px),510px);
+  position:relative; isolation:isolate; --board-height:clamp(465px,calc(96dvh - 100px),630px); min-height:var(--board-height);
   background:radial-gradient(#78623e35 .85px,transparent 1px) center / 17px 17px,
     radial-gradient(ellipse at center,#fffdf450,transparent 80%),#ede7d9;
   border-block:8px solid transparent; background-origin:border-box;
@@ -35,7 +35,6 @@ html:has(.knowledge[open]) { overflow:hidden; }
 .plate {
   position:relative; width:100%; height:100%; border-radius:50%; display:grid; place-items:center;
   border:1.4px solid #726854; background:#fffaf0; box-shadow:0 2px 0 #b6ad9b,0 4px 8px #41281718;
-
 }
 .plate svg { width:70%; height:70%; fill:none; stroke:currentColor; stroke-width:1.85; stroke-linecap:round; stroke-linejoin:round; }
 .plate .ink-red { fill:#c63d2c; stroke:none; }
@@ -50,34 +49,83 @@ html:has(.knowledge[open]) { overflow:hidden; }
 }
 .pin-name small { font-size:10px; margin-left:5px; color:var(--pencil); vertical-align:1px; }
 .pin:hover .plate { transform:translateY(-3px); }
-.pin:hover .pin-name, .pin[aria-pressed=true] .pin-name small { color:var(--red); }
-.pin[aria-pressed=true] .pin-name { color:white; background:var(--red); }
-.pin[aria-pressed=true] .pin-name small { color:#fff; }
-.pin[aria-pressed=true] .plate::before,.pin[aria-pressed=true] .plate::after {
+.pin:hover .pin-name, .pin[aria-expanded=true] .pin-name small { color:var(--red); }
+.pin[aria-expanded=true] .pin-name { color:white; background:var(--red); }
+.pin[aria-expanded=true] .pin-name small { color:#fff; }
+.pin[aria-expanded=true] .plate::before,.pin[aria-expanded=true] .plate::after {
   content:''; position:absolute; inset:-6px -8px; border:2px solid var(--red);
   border-radius:53% 47% 52% 48%; transform:rotate(-13deg);
 }
-.pin[aria-pressed=true] .plate::after { inset:-7px -5px -4px -9px; transform:rotate(19deg); border-width:1px; }
-.discovered .plate::after, .fact-row .discovered::before {
+.pin[aria-expanded=true] .plate::after { inset:-7px -5px -4px -9px; transform:rotate(19deg); border-width:1px; }
+.discovered:not([aria-expanded=true]) .plate::after {
+  position:absolute; right:3%; top:6%;
   content:''; width:8px; height:8px; background:#d04429; border-radius:50%; box-shadow:0 0 0 2px #fffaf0;
 }
-.discovered:not([aria-pressed=true]) .plate::after { position:absolute; right:3%; top:6%; }
-.pin.discovered[aria-pressed=true] .plate::after { width:auto; height:auto; box-shadow:none; background:none; }
 .pin-unknown .plate { border:0; box-shadow:none; background:none; color:var(--red); }
 .pin-unknown .plate svg { background:#efe9dd; border-radius:50%; transform:rotate(8deg); }
 .pin-unknown .pin-name { display:none; }
-.readout { padding:12px 22px; background:var(--panel); border-block:1px solid #cfc7b8; min-height:130px; }
-.fact-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:7px; min-height:34px; }
-.fact-row b { font:bold 18px Georgia,serif; }
-.fact-row button { display:inline-flex; gap:6px; align-items:center; padding:6px 10px; border:1px solid #c9bfae; border-radius:5px; font-size:13px; }
-.fact-row .emblem { width:16px; height:16px; color:inherit; }
-.fact-row .emblem + span { display:none; }
-.fact-row button:has(.emblem) { min-width:36px; justify-content:center; }
-.fact-row button:hover { border-color:var(--pen); }
-.fact-row button[aria-pressed=true] { background:var(--pen); color:white; border-color:var(--pen); }
-.fact-row .discovered::before { width:6px; height:6px; box-shadow:none; }
-.caption { font-size:15px; line-height:1.45; text-wrap:pretty; overflow-wrap:anywhere; }
-.caption em { display:block; margin-top:4px; color:var(--red); font:italic 18px/1.2 Georgia,serif; }
+/* Zoom one drawing to the middle of the same board. Leave the other
+   landmarks just visible through the new threads. */
+.knowledge .map-back { margin-left:auto; padding:7px 12px; border-radius:5px; border:1px solid #bfb5a1; }
+.map-back:hover { background:#fffaf0; }
+.map-back:not([hidden]) + .map-close { margin-left:0; }
+.canvas.expanded > .threads, .canvas.expanded .pin[inert] { opacity:.085; pointer-events:none; }
+.knowledge .canvas.expanded .pin[aria-expanded=true] {
+  left:50%; top:44%; z-index:3; --size:clamp(74px,9vw,96px);
+}
+.canvas.expanded .pin-name { display:block; font-size:15px; }
+.canvas.expanded .pin-name small { display:none; }
+.branch:not([hidden]) {
+  position:relative; display:grid; grid-template-columns:1fr .94fr 1fr;
+  padding:0 3%; gap:4%; pointer-events:none; min-height:calc(var(--board-height) - 16px);
+  isolation:isolate; z-index:1;
+}
+.branch .threads { z-index:-1; }
+.branch .threads path { stroke:var(--red); opacity:.87; stroke-width:1.75; }
+.fan, .hub {
+  position:relative; display:flex; flex-direction:column; align-items:center;
+  justify-content:space-evenly; gap:24px; padding:24px 0; min-width:0;
+}
+.hub { justify-content:flex-start; padding:0; }
+.hub::before { content:''; flex:0 0 calc(44% + 76px); }
+.fan:first-of-type:has(> :only-child) { padding-bottom:calc(var(--board-height) * .34); }
+.fan:last-of-type:has(> :only-child) { padding-top:calc(var(--board-height) * .16); }
+.branch:has(.hub .scrap) .fan:last-child:has(> :only-child) { padding:24px 0 calc(var(--board-height) * .25); }
+.scrap {
+  --pin:#ae392a;
+  position:relative; pointer-events:auto; box-sizing:border-box; width:98%;
+  padding:16px 16px 14px; background:linear-gradient(170deg,#fffdf6 72%,#f9f2e1);
+  border:1px solid #d6cebb; border-radius:2px 4px 2px 1px; color:var(--pen);
+  box-shadow:0 2px 2px #34200614,0 6px 10px -5px #34200640;
+  font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  overflow-wrap:anywhere; text-wrap:pretty; transform:rotate(var(--tilt));
+}
+.scrap b {
+  display:flex; align-items:center; gap:9px; margin-bottom:5px;
+  font:700 14px/1.2 ui-monospace,Menlo,monospace;
+}
+.scrap svg { flex:none; width:25px; height:25px; color:var(--pen); }
+.scrap svg:not(.emblem) { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.scrap .ink-red { fill:var(--red); stroke:none; }
+.scrap::before {
+  content:''; position:absolute; top:-5px; left:calc(50% - 5px);
+  width:10px; height:10px; border-radius:50%; background:radial-gradient(circle at 36% 25%,#fc907b 0%,var(--pin) 41%,#74190e 100%);
+  box-shadow:1px 2px 2px #43291c60;
+}
+.scrap.discovered::before { box-shadow:0 0 0 4px #c7432b35,0 0 0 5px #c7432b88; }
+.scrap.question {
+  color:var(--red); background:#fff2d4; padding:21px 18px;
+  font:italic 21px/1.25 Georgia,serif; text-align:center;
+}
+.fan:has(> :nth-child(3)) .scrap:is(:first-child,:last-child) { left:8%; }
+.fan:last-child:has(> :nth-child(3)) .scrap:is(:first-child,:last-child) { left:-8%; }
+.scrap:hover { z-index:1; transform:rotate(0); box-shadow:0 5px 16px #3420062b; }
+@media (max-width:870px) {
+  .branch:not([hidden]) { gap:3%; padding:0 2%; }
+  .scrap { padding:13px 11px; font-size:14px; }
+  .scrap b { font-size:13px; }
+  .scrap.question { font-size:18px; }
+}
 .map-foot { min-height:40px; }
 .thread-key::before { content:''; display:inline-block; width:24px; vertical-align:middle; border-top:2px dashed var(--red); margin-right:6px; }
 .map-foot button { margin-left:auto; text-decoration:underline; text-underline-offset:3px; }
@@ -88,23 +136,23 @@ html:has(.knowledge[open]) { overflow:hidden; }
   .map-head h2 { font-size:20px; }
   .map-head span, .map-foot { font-size:11px; }
   .map-foot > span:first-child { display:none; }
-  .knowledge .canvas { height:clamp(405px,calc(100dvh - 245px),620px); border-block-width:5px; }
+  .knowledge .canvas { --board-height:clamp(450px,calc(100dvh - 100px),650px); border-block-width:5px; }
   .threads.wide { display:none; }
   .threads.narrow { display:block; }
   .knowledge .pin { left:var(--sx); top:var(--sy); --size:clamp(44px,6vh,56px); }
   .knowledge .pin-you { --size:clamp(55px,8vh,72px); }
   .pin-name { font-size:11px; top:calc(100% + 4px); padding-inline:4px; }
   .pin-name small { font-size:9px; margin-left:3px; }
-  .readout { padding:9px 12px; min-height:145px; }
-  .fact-row button:has(.emblem) { min-width:34px; }
-  .caption { font-size:14px; }
-  .caption em { font-size:16px; }
-  .fact-row { gap:5px; }
-  .fact-row button { font-size:12px; padding:7px; }
+  .knowledge .canvas.expanded { min-width:650px; }
 }
 @media (prefers-reduced-motion:no-preference) {
   .plate { transition:transform .16s ease; }
   .pin.discovered .plate { animation:unfold .32s ease-out; }
-  .clue:not([hidden]) { animation:unfold .18s ease-out; }
+  .knowledge .pin { transition:left .3s ease,top .3s ease,opacity .2s,width .3s,height .3s; }
+  .canvas > .threads { transition:opacity .2s; }
+  .branch .threads { animation:spread .32s .16s both; transform-origin:50% 44%; }
+  .scrap { animation:pin-up .26s calc(.25s + var(--delay)) both; transition:transform .16s; }
+  @keyframes spread { from { opacity:0; transform:scale(.04); } }
+  @keyframes pin-up { from { opacity:0; transform:translateY(-8px) scale(.92); } }
   @keyframes unfold { from { opacity:0; transform:translateY(5px); } }
 }

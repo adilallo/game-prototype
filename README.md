@@ -10,7 +10,7 @@ Use Python 3.9+ and Node.js 22 with npm. The game is plain HTML, CSS and JavaScr
 npm start
 ```
 
-Open [the game](http://127.0.0.1:8079/). Open **What you know** and choose a drawing to inspect a clue. Solid lines connect rules. Dashed red threads trace open questions. Red dots mark new discoveries. You can [practice a big test](http://127.0.0.1:8079/?try=stress) separately, [try the Harvest](http://127.0.0.1:8079/?try=harvest) with or without a boon, or [review the log](http://127.0.0.1:8079/log.html). Press Ctrl+C in the terminal to stop the server.
+Open [the game](http://127.0.0.1:8079/). Open **What you know** and choose a drawing to unfold its notes. Click the center drawing or press Escape to return to the map. Solid lines connect rules. Dashed red threads trace open questions. Red dots mark new discoveries. You can [practice a big test](http://127.0.0.1:8079/?try=stress) separately, [try the Harvest](http://127.0.0.1:8079/?try=harvest) with or without a boon, or [review the log](http://127.0.0.1:8079/log.html). Press Ctrl+C in the terminal to stop the server.
 
 **Resuming a pt050 save?** Browser storage belongs to the exact address and browser profile. If you played at `http://127.0.0.1:8078/`, stop the old preview, run `npm run start:resume` here and return to [that address](http://127.0.0.1:8078/) in the same browser. Port 8079 has separate progress. There is no automatic transfer between addresses.
 

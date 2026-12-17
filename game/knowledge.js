@@ -110,8 +110,10 @@
     const bills = 'Bills take effect at ' + R.billActsAt + '. Any bill at ' + R.billMax + ' ends the run.';
     if ([...seen].some(key => key.startsWith('bill:'))) add('bills', bills);
     else fact('road','limits','Bills',bills);
-    add('market','The first part you use normally gets the roll. Hold puts the roll on the first target, if any. It settles once per turn.');
-    add('checks','An ordinary check takes 1 Condition from a working part in view. At 0 it breaks.');
+    add('market','The roll normally lands on the first part you use, once per turn.');
+    fact('market','hold','Hold','Hold puts the roll on the first target, if any.');
+    add('checks','An ordinary check takes 1 Condition from a working part in view.');
+    fact('checks','break','Breakage','At 0 the part breaks. It still takes a place.');
     add('system','The System gives you a name and measures your value.',
       seen.has('big:harvest') ? 'Why help me build what it takes away?' : 'What does it want me to be worth?');
     add('name', tag.title ? '“' + tag.title + '”' : 'The System has left the name blank.',
@@ -127,7 +129,8 @@
       const aim = s.test?.variant === 'harvest' && !s.over ? value + ' / ' + target + ' value. ' : '';
       add('harvest', aim + 'Finish turn four with ' + target + ' or more to escape. ' + help('harvest'),
         'Why does it take the best part first?', 'big:harvest');
-      fact('harvest','collection','Collection',D.TESTS.harvest.cue);
+      fact('harvest','aim','Target','After actions and the market, the System aims for the most valuable working part in view it can hit. Certified parts win ties.');
+      fact('harvest','collection','Collection','An unblocked hit takes the whole part. A bound part drops to 0 Condition instead.');
     }
     if (seen.has('signal')) {
       const first = c.transcript.find(m => !m.you);
@@ -184,7 +187,57 @@
     boons: '<path d="M24 3Q26 22 44 24 26 26 24 45 22 26 4 24 22 22 24 3ZM11 11l5 5m16 16 5 5M37 11l-5 5M11 37l5-5"/><circle cx="24" cy="24" r="4"/>'
   };
   const ink = id => '<svg aria-hidden="true" viewBox="0 0 48 48">' + drawings[id] + '</svg>';
-  const pressed = on => ' aria-pressed="' + on + '"';
+  // A question gets its own scrap of paper, joined with the same broken
+  // thread as the questions in the overview. Facts are readable in place.
+  const sketches = {
+    pay:'market', runs:'fallen', finish:'road', loss:'fallen', limits:'bills',
+    places:'parts', carry:'parts', grow:'stops', collection:'harvest', aim:'system', reply:'signal',
+    memory:'signal', 'bill:debt':'market', 'bill:offload':'system', 'bill:load':'checks',
+    'stop:heap':'parts', 'stop:lender':'market', 'stop:desk':'road',
+    'stop:certifier':'name', 'change:certified':'name'
+  };
+  const detailInk = {
+    'stop:clinic':'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z',
+    'stop:dispensary':'M4 12l8-8a5.6 5.6 0 0 1 8 8l-8 8a5.6 5.6 0 0 1-8-8Zm4-4 8 8',
+    look:'M16 16l6 6M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM6 10q0-4 4-4',
+    again:'M3 11a9 9 0 1 1 2 7M3 4v7h7',
+    hold:'M7 5v14M17 5v14',
+    break:'M12 2 4 12l8 10 8-10ZM13 4l-3 7h4l-3 9'
+  };
+  function branches(id, items, recent, esc, emblem) {
+    const scraps = [];
+    for (const item of items) {
+      scraps.push({...item, heading:item === items[0] ? '' : item.name});
+      if (item.question) scraps.push({text:item.question, open:true});
+    }
+    const note = (item, i) => {
+      const {key, heading, text, open} = item;
+      let icon = '';
+      if (heading) {
+        if (key.startsWith('big:')) icon = emblem(key.slice(4));
+        else if (detailInk[key]) icon = `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${detailInk[key]}"/></svg>`;
+        else icon = ink(sketches[key] || id);
+      }
+      const turn = [-1.5,1.4,-.7,1.2,-1,1.8][i%6];
+      return `<div class="scrap${open ? ' question' : ''}${recent.has(key) ? ' discovered' : ''}" style="--tilt:${turn}deg;--delay:${i*32}ms">
+        ${heading ? '<b>' + icon + esc(heading) + '</b>' : ''}${esc(text)}</div>`;
+    };
+    // The main observation hangs from the hub on busy branches. Stagger
+    // the remaining notes on either side and let their text set the height.
+    const center = scraps.length !== 2;
+    const sides = ['', ''];
+    scraps.forEach((item,i) => {
+      if (center && i === 0) return;
+      const side = (i - Number(center)) % 2;
+      sides[side] += note(item,i);
+    });
+    return `<div class="branch" id="clue-${id}" hidden role="group" aria-label="${esc(items[0].name)}">
+      <svg class="threads" aria-hidden="true"></svg>
+      <div class="fan">${sides[0]}</div>
+      <div class="hub">${center ? note(scraps[0],0) : ''}</div>
+      <div class="fan">${sides[1]}</div>
+    </div>`;
+  }
   function html(s, k, esc, emblem) {
     const nodes = build(s,k), recent = new Set(k.recent);
     const start = s.over ? 'you' : s.step === 5 && nodes.has('harvest') ? 'harvest' :
@@ -214,46 +267,80 @@
     for (const [id, items] of nodes) {
       const [name,x,y,sx,sy] = points[id];
       const isNew = items.some(i => recent.has(i.key));
-      const count = items.length > 1 ? `<small aria-hidden="true">${items.length}</small>` : '';
+      const size = items.length + items.filter(item => item.question).length;
+      const count = size > 1 ? `<small aria-hidden="true">${size}</small>` : '';
       board += `<button class="pin pin-${id}${isNew ? ' discovered' : ''}" style="--x:${x}%;--y:${y}%;--sx:${sx}%;--sy:${sy}%"
-        data-pin="${id}" aria-controls="clue-${id}"${pressed(id === start)} aria-label="${name}${isNew ? ', new' : ''}">
+        data-pin="${id}" aria-controls="clue-${id}" aria-expanded="false" aria-label="${name}${isNew ? ', new' : ''}">
         <span class="plate">${ink(id)}</span><span class="pin-name">${name}${count}</span></button>`;
-      const choices = items.map(({key,name},i) => {
-        const icon = key.startsWith('big:') ? emblem(key.slice(4)) : '';
-        return `<button data-fact="${i}"${pressed(i === 0)} class="${recent.has(key) ? 'discovered' : ''}" aria-label="${esc(name)}" title="${esc(name)}">${icon}<span>${esc(name)}</span></button>`;
-      }).join('');
-      const captions = items.map(({key,name,text,question},i) =>
-        `<div class="caption"${i ? ' hidden' : ''}>${key.startsWith('big:') && i ? '<strong>' + esc(name) + ' · </strong>' : ''}${esc(text)}${question ? '<em>' + esc(question) + '</em>' : ''}</div>`).join('');
-      details += `<div id="clue-${id}" class="clue"${id === start ? '' : ' hidden'}>
-        <div class="fact-row">${items.length > 1 ? choices : '<b>' + name + '</b>'}</div>${captions}</div>`;
+      details += branches(id,items,recent,esc,emblem);
     }
     return `<dialog class="knowledge" aria-labelledby="map-title"><div class="notebook">
       <div class="map-head"><h2 id="map-title">What you know</h2><span>Body ${esc(s.run)} · Step ${esc(s.step+1)}</span>
+        <button class="map-back" hidden>← All clues</button>
         <button class="map-close" aria-label="Close map" data-ui="close" autofocus>×</button></div>
-      <div class="canvas">${lines(1)}${lines(3)}${board}
-
-      </div>
-      <div class="readout" aria-live="polite">${details}</div>
+      <div class="canvas">${lines(1)}${lines(3)}${board}${details}</div>
       <div class="map-foot"><span>Choose a clue</span><span class="thread-key">Open question</span>
         <button data-ui="forget">Forget everything</button></div>
     </div></dialog>`;
   }
 
+  // Measure the paper, not the animated pin. The pin and the threads
+  // share a destination even when the map is resized mid-transition.
+  function drawBranch(branch) {
+    const svg = branch.querySelector('svg.threads');
+    const x = branch.clientWidth / 2, y = branch.clientHeight * .44;
+    const paths = [];
+    for (const paper of branch.querySelectorAll('.scrap')) {
+      const column = paper.parentElement;
+      const u = column.offsetLeft + paper.offsetLeft + paper.offsetWidth / 2;
+      const v = column.offsetTop + paper.offsetTop + paper.offsetHeight / 2;
+      const loose = paper.classList.contains('question');
+      paths.push(`<path class="${loose ? 'loose' : ''}" d="M${x} ${y} Q${(x+u)/2} ${(y+v)/2+8} ${u} ${v}"/>`);
+    }
+    svg.innerHTML = paths.join('');
+  }
+
   function mount(dialog, close) {
-    dialog.oncancel = e => { e.preventDefault(); close(); };
+    const board = dialog.querySelector('.canvas');
+    const back = dialog.querySelector('.map-back');
+    const pins = board.querySelectorAll('[data-pin]');
+    const hint = dialog.querySelector('.map-foot span');
+    let active, branch;
+    const observer = new ResizeObserver(() => {
+      if (!dialog.isConnected) observer.disconnect();
+      else if (branch) drawBranch(branch);
+    });
+    function collapse() {
+      observer.disconnect();
+      branch.hidden = true;
+      active.setAttribute('aria-expanded','false');
+      board.classList.remove('expanded');
+      back.hidden = true;
+      hint.textContent = 'Choose a clue';
+      for (const pin of pins) pin.inert = false;
+      active.focus({preventScroll:true});
+      active = branch = null;
+    }
+    function expand(pin) {
+      active = pin;
+      branch = board.querySelector('#' + pin.getAttribute('aria-controls'));
+      pin.setAttribute('aria-expanded','true');
+      for (const other of pins) other.inert = other !== pin;
+      board.classList.add('expanded');
+      back.hidden = branch.hidden = false;
+      hint.textContent = 'Click the center to return';
+      observer.observe(branch);
+    }
+    dialog.oncancel = e => {
+      e.preventDefault();
+      if (active) collapse();
+      else close();
+    };
     dialog.onclick = e => {
       if (e.target === dialog) return close();
-      const pin = e.target.closest('[data-pin]'), fact = e.target.closest('[data-fact]');
-      if (pin) {
-        const id = pin.dataset.pin;
-        for (const p of dialog.querySelectorAll('[data-pin]')) p.setAttribute('aria-pressed', p === pin);
-        for (const line of dialog.querySelectorAll('[data-link]')) line.classList.toggle('lit', line.dataset.link.split(' ').includes(id));
-        for (const row of dialog.querySelectorAll('.clue')) row.hidden = row.id !== 'clue-' + id;
-      } else if (fact) {
-        const row = fact.closest('.clue');
-        for (const button of row.querySelectorAll('[data-fact]')) button.setAttribute('aria-pressed', button === fact);
-        row.querySelectorAll('.caption').forEach((caption,i) => caption.hidden = i !== Number(fact.dataset.fact));
-      }
+      const pin = e.target.closest('[data-pin]');
+      if (active && (pin || e.target === back || e.target === board)) collapse();
+      else if (pin) expand(pin);
     };
     dialog.showModal();
   }

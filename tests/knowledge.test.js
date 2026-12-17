@@ -69,3 +69,24 @@ test('prior discoveries persist across bodies and each new bill or boon appears 
   for (const id of ['stop:clinic','change:certified','bill:offload','body','big:harvest','gift1','gift2'])
     assert.equal(clues.filter(key => key === id).length,1);
 });
+
+test('each discovery branches from its own pin inside the map, including unanswered questions', () => {
+  const s = E.newRun(7), k = blank();
+  k.seen = {'big:harvest':true,'stop:clinic':true,'bill:debt':true};
+  const snapshot = structuredClone(s);
+  const markup = K.html(s,k,String,() => '');
+  const board = markup.split('<div class="canvas">')[1].split('<div class="map-foot">')[0];
+  const groups = [...board.matchAll(/<div class="branch" id="clue-(\w+)"([^]*?)(?=<div class="branch"|$)/g)];
+  const expected = K.build(s,k);
+  assert.equal(groups.length, expected.size);
+  for (const [,id,branch] of groups) {
+    assert.ok(board.includes('aria-controls="clue-'+id+'" aria-expanded="false"'));
+    const facts = expected.get(id);
+    const questions = facts.filter(item => item.question);
+    assert.equal((branch.match(/class="scrap/g) || []).length, facts.length + questions.length);
+    assert.equal((branch.match(/class="scrap question/g) || []).length, questions.length);
+    for (const item of facts) assert.ok(branch.includes(item.text));
+  }
+  assert.doesNotMatch(markup,/fact-row|data-fact|class="readout"/);
+  assert.deepEqual(s,snapshot);
+});
