@@ -342,10 +342,34 @@ a.btn { display:inline-block; text-decoration:none; }
 .road main { grid-column:1; }
 .road > * { min-width:0; }
 .guidance { margin:0 0 12px; border-left:3px solid var(--defender); background:#e7eef4; padding:10px 12px; }
-.guidance b { color:#244b72; margin-right:6px; }
-.guidance .btn { float:right; margin:-4px -5px 0 6px; }
-.channel { font-size:14px; overflow-wrap:anywhere; }
-aside .channel { border-top:1px solid var(--line); padding-top:10px; }
+/* Keep the game in place while the conversation is in the top layer. */
+html { scrollbar-gutter:stable; }
+html:has(.chat-window[open]) { overflow:hidden; }
+.chat-window {
+  position:fixed; inset:0; margin:16px 16px auto auto;
+  width:min(380px,calc(100vw - 24px)); max-width:calc(100% - 24px);
+  max-height:calc(100dvh - 32px); padding:0; border:0; border-radius:16px;
+  background:var(--panel); color:var(--ink); box-shadow:0 14px 56px #20152d33,0 3px 10px #20152d18;
+  overscroll-behavior:contain;
+}
+.chat-window::backdrop { background:rgba(30,25,37,.18); }
+.channel {
+  display:flex; flex-direction:column; max-height:inherit; overflow:auto;
+  overscroll-behavior:contain; font-size:14px; overflow-wrap:anywhere;
+}
+.channel > * { flex:none; margin-inline:14px; }
+.channel .channel-title {
+  position:sticky; top:0; z-index:1; margin:0 0 10px; padding:8px 10px 8px 16px;
+  border-bottom:1px solid var(--line); background:var(--panel);
+  font-size:16px; color:var(--ink);
+}
+.chat-close { display:grid; place-items:center; margin-left:auto; border:0; background:transparent; color:#544b61; width:40px; height:40px; border-radius:50%; cursor:pointer; }
+.chat-close:hover { background:#eee6fa; }
+.channel-title .chat-close .channel-icon { margin:0; width:21px; height:21px; }
+.channel-title .latest:not([hidden]) + .chat-close { margin-left:0; }
+@media(max-width:600px) {
+  .chat-window { margin:auto auto 12px; max-height:calc(100dvh - 24px); }
+}
 .channel details, aside .logfold { border-top:1px solid var(--line); padding:9px 0; }
 aside .logfold { padding-bottom:0; }
 .channel summary, .trace summary { cursor:pointer; font-weight:600; }
@@ -370,15 +394,14 @@ aside .logfold { padding-bottom:0; }
 .chat-button .ready { background:var(--good); }
 .winscreen .chat-button { border-radius:24px; padding:0 16px; font:inherit; font-size:14px; font-weight:600; }
 .channel-title, .reply-head, .message-actions { display:flex; align-items:center; gap:6px; }
-.channel-title { font-size:16px; font-weight:700; min-height:38px; padding:0 2px 7px; }
 .channel-title .channel-icon { margin:0 2px 0 0; }
 .channel-title span { margin-left:auto; font-size:11px; color:white; background:var(--accent); border-radius:12px; padding:3px 9px; }
 .message-note { text-align:center; font-size:13px; margin:4px 0 14px; color:#696259; }
-#thread { position:relative; overflow-y:auto; max-height:clamp(225px,38vh,420px); padding:0 4px 10px; scrollbar-width:thin; }
+#thread { position:relative; overflow-y:auto; flex-shrink:1; min-height:min(120px,24dvh); max-height:min(48dvh,440px); padding:0 4px 14px; scrollbar-width:thin; overscroll-behavior:contain; }
+.channel:has(.composer) #thread { max-height:clamp(172px,31dvh,276px); }
 #thread.earlier { mask-image:linear-gradient(transparent,black 17px); }
 .latest { font:inherit; font-size:12px; color:var(--accent); background:transparent; cursor:pointer; padding:6px; border:0; margin-left:auto; }
 .latest:hover { text-decoration:underline; }
-.winscreen #thread { max-height:42vh; }
 .body-divider { display:flex; align-items:center; gap:10px; color:#736d63; font-size:11px; font-weight:600; margin:10px 0; }
 .body-divider:first-child { margin-top:0; }
 .body-divider::before, .body-divider::after { content:""; flex:1; height:1px; background:var(--line); }
@@ -412,7 +435,6 @@ aside .logfold { padding-bottom:0; }
 .composer small { display:block; color:#665e71; margin:7px 2px 0; }
 @media(max-width:900px) {
   .message-actions .btn, .composer .btn { min-height:44px; }
-  .road #thread { max-height:clamp(230px,35vh,320px); }
 }
 .tracks { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:10px 0; border-top:1px solid var(--line); }
 .track { display:grid; justify-items:center; align-content:start; color:#5c4675; gap:2px; font-size:12px; font-weight:600; }
@@ -425,5 +447,4 @@ aside .logfold { padding-bottom:0; }
 .winscreen > p { font-size:32px; font-weight:750; margin:0; }
 .final-value { display:flex; align-items:center; gap:18px; color:var(--good); font-size:16px; }
 .final-value strong { font-variant-numeric:tabular-nums; font-size:24px; }
-.winscreen .channel { width:min(100%,390px); max-width:none; background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:14px 16px 5px; }
 .run-log { font-size:14px; color:var(--defender); }

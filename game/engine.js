@@ -724,7 +724,7 @@
 
   function leaveStop(s) {
     s.stop = null;
-    s.way.channel.notice = s.way.channel.tip = s.way.channel.receipt = null;
+    s.way.channel.notice = s.way.channel.receipt = null;
     startTest(s);
   }
 

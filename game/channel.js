@@ -14,8 +14,9 @@
     c.assistant.push({...c.notice,position:c.transcript.length});
   }
   function guidance(c,key){
-    c.tip=c.tips[key]?null:line('tip.'+key);
+    if(c.tips[key])return;
     c.tips[key]=true;
+    c.assistant.push({...line('tip.'+key),position:c.transcript.length});
   }
 
   // Old offers were irrevocable. Preserve them without inventing a route,
@@ -64,7 +65,8 @@
     // may use the additional qualifications proved by those old tags.
     c.eligible=resuming ? oldLimit(s.run) : c.unlocked;
     c.assistant=[];
-    c.notice=c.tip=c.receipt=null;
+    delete c.tip; // A carried legacy banner belongs to the previous attempt.
+    c.notice=c.receipt=null;
     if(c.pending)c.pending.fresh=false;
     importAwards(s);
     if(w.mail.includes('harvest') && !s.turning){
@@ -75,7 +77,16 @@
   }
   const qualification=passed=>passed>=4?5:passed>=2?4:3;
   function migrate(s){
-    if(s.way.channel)return;
+    const saved=s.way.channel;
+    if(saved){
+      // Older saves kept one active tip outside the thread. Preserve its
+      // actual wording, without replaying previously dismissed tips.
+      if(saved.tip){
+        saved.assistant.push({...saved.tip,position:saved.transcript.length});
+        delete saved.tip;
+      }
+      return;
+    }
     wake(s,s.seed,{legacy:true,resuming:true});
     const c=s.way.channel;
     // Reaching a later step or a settled pass is evidence. A drawn test isn't.
@@ -130,7 +141,7 @@
   function event(s,kind){
     if(s.practice)return;
     const c=s.way.channel,test=s.step+1;
-    c.notice=c.tip=c.receipt=null;
+    c.notice=c.receipt=null;
     if(c.pending)c.pending.fresh=false;
     if(kind==='fall'){
       c.fall={body:body(c),test};

@@ -86,7 +86,6 @@
       return;
     }
     if (state.over?.win) chatOpen = false;
-    if (chatOpen) state.noticesSeen = state.way.channel.assistant.length;
     const k = readKnown();
     for (const key of state.seen) if (!k.seen[key]) { k.seen[key] = true; if (entryOf(key)) k.fresh += 1; }
     k.met = Math.max(k.met, state.met);
@@ -577,10 +576,6 @@
       `<div class="signs">${g.signs.map(f => `<button class="btn sign-btn" data-key="sign:${E.FAMILY_IDS.indexOf(f)}" data-n="0">${glyph(f, 64)}</button>`).join('')}</div>`;
   }
   const wording = id => esc(E.line(id).text);
-  function guidance() {
-    const tip = state.way.channel.tip;
-    return trial || !tip ? '' : `<div class="guidance"><button class="btn small" data-ui="dismiss" aria-label="Dismiss guidance">×</button><b>First time</b> ${esc(tip.text)}</div>`;
-  }
   // Separate symbols for the two senders and four tracks. Family signs
   // stay on the cards and assignment controls.
   const symbols = {
@@ -698,7 +693,7 @@
   function chatButton() {
     if (!canChat()) return '';
     const c = state.way.channel, won = state.over?.win;
-    let badge = '', label = chatOpen ? 'Close messages' : 'Open messages';
+    let badge = '', label = 'Open messages';
     if (!won && !chatOpen) {
       if ((c.pending && !c.pending.read) || newNotice(c)) {
         badge = 'unread';
@@ -711,8 +706,8 @@
         label += ' · Boon available';
       }
     }
-    return `<button class="chat-button" data-ui="chat" aria-expanded="${chatOpen}" aria-controls="channel" aria-label="${label}" title="${label}">
-      ${symbol(chatOpen ? 'close' : 'chat')}${badge ? '<i class="badge '+badge+'" aria-hidden="true"></i>' : ''}${won ? 'Messages' : ''}</button>`;
+    return `<button class="chat-button" data-ui="chat" aria-haspopup="dialog" aria-expanded="${chatOpen}" aria-controls="channel" aria-label="${label}" title="${label}">
+      ${symbol('chat')}${badge ? '<i class="badge '+badge+'" aria-hidden="true"></i>' : ''}${won ? 'Messages' : ''}</button>`;
   }
   // Opening the panel is the read action. Collapsing it leaves a draft
   // intact, independently of whether the player explicitly chose Later.
@@ -731,21 +726,20 @@
       if (readAction || unseen) write(SAVE, state);
     }
     render(false, chatOpen);
-    const button = app.querySelector?.('.chat-button');
-    button?.focus({preventScroll:true});
-    if (chatOpen) button?.closest('aside, .winscreen')?.scrollIntoView({block:'nearest'});
   }
   function bodyChannel() {
     if (!canChat()) return '';
-    if (!chatOpen) return '<section id="channel" hidden></section>';
+    if (!chatOpen) return '<dialog id="channel"></dialog>';
     const c = state.way.channel, p = c.pending, won = state.over?.win;
     const status = p && !won && !p.open ? (p.read ? 'Reply pending' : '1 unread') : '';
-    return `<section class="channel" id="channel" aria-label="Body channel">
-      <div class="channel-title">${symbol('chat')}Messages
+    return `<dialog class="chat-window" id="channel" aria-labelledby="chat-title">
+      <section class="channel">
+      <div class="channel-title">${symbol('chat')}<b id="chat-title">Messages</b>
         ${status ? '<span>'+status+'</span>' : ''}
-        <button class="latest" data-ui="latest" hidden>Latest ↓</button></div>
+        <button class="latest" data-ui="latest" hidden>Latest ↓</button>
+        <button class="chat-close" data-ui="chat" aria-label="Close messages" autofocus>${symbol('close')}</button></div>
       ${messages(c, won)}${p && !won ? replies(p) : ''}
-      ${progress(c)}${won ? '' : awards(c)}</section>`;
+      ${progress(c)}${won ? '' : awards(c)}</section></dialog>`;
   }
   function stopStage() {
     const st = state.stop, th = st.thing;
@@ -783,7 +777,7 @@
   }
   const winStage = () => `<div class="winscreen"><p>You are out.</p>
     ${state.test?.result ? `<div class="final-value">${esc(D.TESTS[state.test.variant]?.name ?? "Final value")} <strong>${state.test.result.quote} / ${state.test.result.target}</strong></div>` : ''}
-    ${chatButton()}${bodyChannel()}<button class="btn primary" data-ui="newgame">New game</button>
+    ${chatButton()}<button class="btn primary" data-ui="newgame">New game</button>
     <a class="run-log" href="log.html" target="_blank" rel="noopener">Review run ↗</a>${trace()}</div>`;
   function endStage() {
     const o = state.over, result = state.test && state.test.result ? resultLines(state.test.result) : '';
@@ -854,6 +848,7 @@
   // moved: straight after a move, so what it did may be animated once. A reload or a sheet opening animates nothing.
   function render(moved, resumeReply = false) {
     const previous = app.querySelector?.('#thread'), reading = previous?.scrollTop;
+    const wasOpen = app.querySelector?.('.chat-window[open]');
     fresh = Boolean(moved);
     current = {};
     if (!after) for (const a of E.legalActions(state)) (current[a.key] = current[a.key] || []).push(a);
@@ -874,10 +869,18 @@
     const sheet = panel ? `<div class="overlay" data-ui="close"><div class="sheet">${knowSheet()}<p><button class="btn primary" data-ui="close">Close</button></p></div></div>` : '';
     // The sign screen is a screen of its own: the signs and your body, and nothing of the road, the System or the log.
     // It comes in after a yes with a short animation.
-    if (!trial && state.over && state.over.win) app.innerHTML = winStage();
+    if (!trial && state.over && state.over.win) app.innerHTML = winStage() + bodyChannel();
     else if (signing) app.innerHTML = header() + (dev ? devBar() : '') + (SHOW ? showLine() : '') + `<div class="cols solo"><main>${nameRow(fx('look').length > 0 && Boolean(state.name.own))}<section class="stage sign${fx('accept').length ? ' arrive' : ''}">${stage}</section>${pickBar}${body()}</main></div>` + sheet;
     else app.innerHTML = header() + (dev ? devBar() : '') + path() + (away ? '' : status()) + (SHOW ? showLine() : '') +
-      `<div class="cols road"><div class="scene">${state.phase === 'result' ? '' : guidance()}<section class="stage${away ? ' voice' : ''}">${stage}</section>${state.phase === 'result' ? guidance() : ''}</div><aside><div class="identity">${chatButton()}${nameRow()}</div>${bodyChannel()}${log()}</aside><main>${pickBar}${body()}${hand()}</main></div>` + sheet;
+      `<div class="cols road"><div class="scene"><section class="stage${away ? ' voice' : ''}">${stage}</section></div><aside><div class="identity">${chatButton()}${nameRow()}</div>${log()}</aside><main>${pickBar}${body()}${hand()}</main></div>` + sheet + bodyChannel();
+    const chat = app.querySelector?.('.chat-window');
+    if (chat) {
+      chat.oncancel = e => {
+        e.preventDefault();
+        if (!changedElsewhere()) toggleChat();
+      };
+      chat.showModal();
+    } else if (wasOpen) app.querySelector('.chat-button')?.focus({preventScroll:true});
     const thread = app.querySelector?.('#thread');
     if (thread) {
       // Keep the reader's place on unrelated game moves. New messages
@@ -894,7 +897,7 @@
       const latest = app.querySelector('.latest');
       thread.onscroll = () => {
         thread.classList.toggle('earlier', thread.scrollTop > 4);
-        latest.hidden = thread.scrollHeight - thread.clientHeight - thread.scrollTop < 48;
+        latest.hidden = thread.scrollHeight - thread.clientHeight - thread.scrollTop < 12;
       };
       thread.onscroll();
     }
@@ -1031,12 +1034,11 @@
 
   if (typeof app.addEventListener === 'function') app.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('logfold')) { logOpen = e.target.open; const box = document.getElementById('log'); if (box) box.scrollTop = box.scrollHeight; } }, true);
 
-  document.addEventListener?.('keydown', e => {
-    if (e.key === 'Escape' && chatOpen && !after && !panel && !changedElsewhere()) toggleChat();
-  });
   const FATAL = 'That would end the run. Do it anyway?';
   app.addEventListener('click', e => {
     if (after || changedElsewhere()) return;
+    // The dialog has no padding. Only a click on its backdrop targets it directly.
+    if (chatOpen && e.target.id === 'channel') return toggleChat();
     const ui = e.target.closest('[data-ui]'), key = e.target.closest('[data-key]'), pk = e.target.closest('[data-pick]');
     if (key && current[key.dataset.key]) {
       const g = current[key.dataset.key];
@@ -1087,11 +1089,6 @@
         return start();
       }
       if (cmd === 'panel') { panel = 'know'; const k = readKnown(); k.fresh = 0; write(KNOWN, k); }
-      if (cmd === 'dismiss') {
-        state.way.channel.tip = null;
-        write(WAY, state.way);
-        write(SAVE, state);
-      }
       if (cmd === 'close') panel = false;
       if (cmd === 'cancel') { picking = null; picked = null; }
       if (cmd === 'dev') { dev = !dev; try { localStorage.setItem(DEVKEY, dev ? 'on' : 'off'); } catch (e) { /* blocked storage: the setting lasts until reload */ } }
@@ -1116,7 +1113,7 @@
   } else if (seeded || GIVEN) start(seeded ? Number(asked) : undefined, GIVEN);
   else if (saved && saved.version === 50) {
     saved.way ??= read(WAY, null);
-    const legacy = !saved.way?.channel;
+    const legacy = !saved.way?.channel || Boolean(saved.way.channel.tip);
     state = E.resume(saved);
     if (legacy) {
       write(WAY, state.way);

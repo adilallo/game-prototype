@@ -84,26 +84,28 @@ test('live six-body example, exact sibling order, references, signs and escape',
 test('two qualifications together, first heaps only on expansion, escape with original message unread',()=>{
   let s=fresh();
   const passes=['pass','pass'];
-  A.equal(channel(s).tip.id,'tip.intro');
+  const tips=()=>channel(s).assistant.map(m=>m.id).filter(id=>id.startsWith('tip.'));
+  A.deepEqual(tips(),['tip.intro']);
   s=play(passes,s);
   A.equal(E.slotsOf(s),3);
+  A.deepEqual(tips(),['tip.intro','tip.big']);
   A.equal(channel(s).unlocked,4);
   A.notEqual(s.stop.thing.id,'heap');
   s=play([...passes,'fall','wake'],s);
   A.equal(channel(s).eligible,5);
   A.equal(E.slotsOf(s),3);
   A.equal(s.stop.thing.id,'heap');
-  A.equal(channel(s).tip,null);
+  A.deepEqual(tips(),[]);
   for(const places of [4,5]){
     s=play(passes,s);
     A.equal(E.slotsOf(s),places);
     A.equal(s.stop.thing.id,'heap');
     A.equal(channel(s).largestUsed,places);
-    A.equal(channel(s).tip?.id,places===4?'tip.heap':undefined);
+    A.deepEqual(tips(),['tip.heap']);
     A.equal(channel(s).sent,0);
   }
   s=play(['pass'],s);
-  A.equal(channel(s).tip.id,'tip.harvest');
+  A.deepEqual(tips(),['tip.heap','tip.harvest']);
   A.notEqual(s.stop.thing.id,'heap');
   s=play(['pass'],s);
   A.equal(s.over.win,true);

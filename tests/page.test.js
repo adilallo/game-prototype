@@ -428,6 +428,8 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   A.equal(state().way.channel.pending.read,false);
   const choose = (type,id) => press(E.legalActions(state()).find(a=>a.type===type && a.id===id));
   click({ui:'chat'});
+  A.ok(has(/<dialog class="chat-window" id="channel"/));
+  A.ok(has(/aria-label="Close messages"/));
   A.ok(has(/role="log" aria-label="Messages"/));
   A.ok(!has(/class="badge unread"/));
   A.equal(app.innerHTML.match(/Channel interrupted/g).length,1);
@@ -565,7 +567,6 @@ test('older wins retain the saved result but hide the obsolete reward and permis
 test('the conversation starts quietly, including when resuming a saved wake notice',()=>{
   const A=require('node:assert/strict');
   const s=E.newRun(7);
-  A.deepEqual(s.way.channel.assistant,[]);
   const old={id:'wake.3',text:'Three places open.',position:0};
   s.way.channel.notice=old;
   s.way.channel.assistant=[old];
@@ -576,6 +577,7 @@ test('the conversation starts quietly, including when resuming a saved wake noti
   click({ui:'chat'});
   A.ok(has(/No messages yet/));
   A.ok(!has(/Three places open|Ask the assistant|System assistant/));
+  click({ui:'chat'});
   click({ui:'panel'});
   A.ok(has(/Pass tests 2 and 4/));
   A.deepEqual(state(),s);
@@ -633,4 +635,47 @@ test('an assistant notice lights the chat icon once, then stays read across relo
   reload(false);
   A.ok(!has(/class="badge unread"|The next body qualifies/));
   A.ok(has(/data-ui="chat"/));
+});
+
+test('first-time guidance arrives in chat and leaves the game layout free of banners',()=>{
+  const A=require('node:assert/strict');
+  const s=E.newRun(7);
+  store={'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  A.ok(has(/aria-haspopup="dialog"/));
+  A.ok(has(/class="badge unread"/));
+  A.ok(!has(/First time|Working parts contribute|data-ui="dismiss"/));
+  click({ui:'chat'});
+  A.ok(has(/<dialog class="chat-window"[\s\S]*System assistant[\s\S]*Working parts contribute/));
+  click({ui:'chat'});
+  reload(false);
+  A.ok(!has(/class="badge unread"|Working parts contribute/));
+  click({ui:'chat'});
+  A.equal(app.innerHTML.match(/Working parts contribute/g).length,1);
+  A.deepEqual(state().way.channel.transcript,[]);
+  A.deepEqual(state().way.channel.talk,s.way.channel.talk);
+});
+
+test('an active version 50 banner moves to assistant history once with its saved text',()=>{
+  const A=require('node:assert/strict');
+  const s=E.newRun(7);
+  s.step=1;
+  const c=s.way.channel;
+  c.assistant=[];
+  c.tips.big=true;
+  c.tip={id:'tip.big',text:'Original big test tip.'};
+  store={'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  reload(false);
+  A.ok(has(/class="badge unread"/));
+  A.ok(!has(/Original big test tip|First time|data-ui="dismiss"/));
+  click({ui:'chat'});
+  A.equal(app.innerHTML.match(/Original big test tip/g).length,1);
+  A.deepEqual(state().way.channel.assistant,[{...c.tip,position:0}]);
+  A.equal(state().way.channel.tip,undefined);
+  A.equal(state().rng,s.rng);
+  reload(false);
+  A.ok(!has(/class="badge unread"/));
+  click({ui:'chat'});
+  A.equal(app.innerHTML.match(/Original big test tip/g).length,1);
 });
