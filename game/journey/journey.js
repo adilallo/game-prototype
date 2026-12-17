@@ -167,7 +167,7 @@ function start() {
     const axis = body(elapsed, view, open, hit, free, look ? null : ui.selection?.element.dataset.part);
     test(view, z, elapsed, hit, mobileY);
     camera.updateMatrixWorld();
-    const building = quay(view, camera, course, ui.controls);
+    const building = quay(view, camera, course, ui.controls, elapsed, mounts.repair(dt));
     axis.rotation.y = -yaw * 0.75 + drive.x * 0.29;
     axis.rotation.z = drive.bank;
     axis.position.set(

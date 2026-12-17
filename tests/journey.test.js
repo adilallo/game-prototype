@@ -304,10 +304,11 @@ test('each stop stays on its own site through approach and docking, then clears 
     assert.equal(model.position.z, -stride - 9);
     camera.position.z = -stride;
     assert.equal(show(view, camera, null), model);
-    for (const mesh of model.children) {
+    model.traverse((mesh) => {
+      if (!mesh.isMesh) return;
       mesh.geometry.computeBoundingSphere();
       assert.ok(Number.isFinite(mesh.geometry.boundingSphere.radius) && mesh.geometry.boundingSphere.radius > 0);
-    }
+    });
     if (place.offers) {
       const mounts = Array.from({length: place.offers}, (_, i) =>
         socket(model, stop, i, place.offers, new T.Vector3())
@@ -320,4 +321,26 @@ test('each stop stays on its own site through approach and docking, then clears 
   }
   assert.equal(scene.children.length, Object.keys(data.STOPS).length);
   assert.equal(show({phase: 'result', stop: 'heap'}, camera, null), null);
+});
+
+test('the heart contracts around its sutures without moving the clinic or its control', async () => {
+  const T = await import('../game/journey/vendor/three.module.min.js');
+  const {stations} = await import('../game/journey/stations.js');
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(50, 1.6, 0.1, 165);
+  const show = stations(scene);
+  const view = Object.freeze({step: 0, phase: 'stop', stop: 'clinic', intro: 'play'});
+  const control = {style: {}, classList: {contains: () => false}};
+  const site = show(view, camera, null, control, 0.5);
+  const heart = site.children.find((node) => node.isGroup);
+  const position = site.position.clone(),
+    resting = heart.scale.clone(),
+    anchor = {...control.style};
+  show(view, camera, null, control, 0.5, 1);
+  assert.ok(heart.scale.x < resting.x);
+  assert.deepEqual(site.position, position);
+  assert.deepEqual(control.style, anchor);
+  show(view, camera, null, control, 0.5);
+  assert.deepEqual(heart.scale, resting);
+  assert.equal(scene.children.length, 1);
 });

@@ -1,4 +1,4 @@
-// Bind only controls already offered by the shared UI. The service device
+// Bind only controls already offered by the shared UI. The selected organ
 // selects a target and delegates to the original action (including its price,
 // confirmation and cross-tab checks). No independent eligibility calculations.
 export function service(id, road, slots, redraw) {
@@ -13,7 +13,11 @@ export function service(id, road, slots, redraw) {
   function toggle(value) {
     armed = value;
     controls.classList.toggle('aiming', value);
-    opener?.setAttribute('aria-pressed', String(value));
+    if (routes) {
+      routes.hidden = !value;
+      opener.textContent = value ? 'Cancel' : 'Choose stop';
+      opener.setAttribute('aria-expanded', String(value));
+    } else opener?.setAttribute('aria-pressed', String(value));
     for (const [slot, action] of targets) {
       slot.element.classList.toggle('eligible', value);
       slot.hit.setAttribute(
@@ -48,6 +52,16 @@ export function service(id, road, slots, redraw) {
   // Borrow, pay off or route. The last flow row belongs to travel.
   const rows = stage.querySelectorAll(':scope > .flow');
   if (rows.length > 1) controls.append(rows[0]);
+  const routes = controls.querySelector('.routes');
+  if (id === 'desk' && routes) {
+    opener = document.createElement('button');
+    opener.className = 'operate';
+    opener.textContent = 'Choose stop';
+    opener.setAttribute('aria-expanded', 'false');
+    opener.onclick = () => toggle(!armed);
+    routes.before(opener);
+    routes.hidden = true;
+  }
   if (!controls.childElementCount) return null;
   road.parentElement.append(controls);
   return {

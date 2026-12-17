@@ -31,7 +31,8 @@ export function rig(scene, hud, ui, redraw) {
   scene.add(objects);
   const band = new T.Group();
   foreground.add(band);
-  let items = [],
+  let treatment,
+    items = [],
     dirty = true;
   function invalidate() {
     dirty = true;
@@ -59,6 +60,22 @@ export function rig(scene, hud, ui, redraw) {
         )
     );
     const before = new Set(items.map((item) => item.slot.element.dataset.part));
+    // An actual change to the targeted part starts the return pulse. Compare
+    // the visible condition, including carried parts absent from the orbit.
+    const condition = (slot) => slot.element.querySelector('.hearts')?.getAttribute('aria-label');
+    const patient =
+      hud.current.stop === 'clinic' &&
+      slots.find(
+        (next) =>
+          next.element.dataset.part &&
+          items.some(
+            ({slot}) =>
+              slot.element.dataset.part === next.element.dataset.part &&
+              slot.info.querySelector('[data-key^="heal:"]') &&
+              condition(next) !== condition(slot)
+          )
+      );
+    treatment = patient ? {slot: patient, t: 0} : null;
     items = slots.map(mount);
     if (source) {
       const received = items.find(
@@ -105,11 +122,12 @@ export function rig(scene, hud, ui, redraw) {
   function locate(e) {
     return satellites.find((o) => Math.hypot(e.clientX - o.x, e.clientY - o.y) < o.radius)?.index;
   }
-  function project(axis, camera, time) {
+  function project(axis, camera, time, building) {
     satellites.length = 0;
     wire.visible = bead.visible = false;
     if (!ui.active()) return;
-    const choice = items.find((i) => i.slot === ui.selection);
+    const healing = treatment && building && !ui.selection;
+    const choice = items.find((i) => i.slot === (healing ? treatment.slot : ui.selection));
     const local = choice?.slot.place === 'active';
     for (const orb of axis.children) {
       if (!orb.visible || orb.userData.slot === undefined) continue;
@@ -122,8 +140,9 @@ export function rig(scene, hud, ui, redraw) {
       });
       if (local && choice.slot.index === orb.userData.slot) path.v0.copy(at);
     }
-    if (!choice || (!local && !choice.offer)) return;
-    if (!local) path.v0.copy(axis.position).project(camera);
+    if (!choice || (!local && !choice.offer && !healing)) return;
+    if (healing) path.v0.set(0.04, 2.84, 1.2).applyMatrix4(building.matrixWorld).project(camera);
+    else if (!local) path.v0.copy(axis.position).project(camera);
     path.v1.copy(choice.group.position).project(choice.offer ? camera : lens);
     path.v0.z = path.v1.z = 0.97;
     path.v0.unproject(lens);
@@ -136,7 +155,10 @@ export function rig(scene, hud, ui, redraw) {
       samples.setXYZ(i, at.x, at.y, at.z);
     }
     samples.needsUpdate = true;
-    path.getPoint(1 - ((time * 0.61) % 1), bead.position);
+    wire.material.color.setHex(healing ? 0x80ffed : 0xffd498);
+    wire.material.opacity = healing ? 0.9 * (1 - Math.pow(treatment.t, 4)) : 0.88;
+    bead.scale.setScalar(healing ? 2.5 : 1);
+    path.getPoint(healing ? Math.min(1, treatment.t * 1.34) : 1 - ((time * 0.61) % 1), bead.position);
     wire.visible = bead.visible = true;
   }
   function update(time, camera, dt, axis, building) {
@@ -202,7 +224,7 @@ export function rig(scene, hud, ui, redraw) {
       gimbal.material = pick || selected || slot === ui.glance ? lit : targeted ? target : gold;
       collar.material = selected || pick ? lit : gold;
     }
-    project(axis, camera, time);
+    project(axis, camera, time, building);
   }
   function draw(renderer) {
     if (hud.look || !band.children.length) return;
@@ -211,5 +233,14 @@ export function rig(scene, hud, ui, redraw) {
     renderer.render(foreground, lens);
     renderer.autoClear = true;
   }
-  return {rebuild, update, draw, locate};
+  function repair(dt) {
+    if (!treatment) return 0;
+    if (dt) treatment.t += dt / 1.15;
+    if (!dt || treatment.t >= 1) {
+      treatment = null;
+      return 0;
+    }
+    return 1 - treatment.t;
+  }
+  return {rebuild, update, draw, locate, repair};
 }

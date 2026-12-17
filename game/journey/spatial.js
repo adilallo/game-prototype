@@ -182,6 +182,7 @@ export function spatialHUD(hud, redraw) {
       return;
     }
     const rig = make(road ? 'main' : 'div', 'rig');
+    if (s.stop) rig.dataset.stop = s.stop;
     app.append(rig);
     const source = signing || road?.querySelector('main');
     if (source) {

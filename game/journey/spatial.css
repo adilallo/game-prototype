@@ -1371,7 +1371,7 @@
   visibility: hidden;
 }
 
-/* A stop projects its real controls onto the machine. */
+/* Keep each action aligned with the organ it belongs to. */
 .sailing .service,
 .sailing .insight :is([data-key^='heal:'], [data-key^='change:']),
 .spatial #app:has(.pickbar, .reading) .service {
@@ -1561,4 +1561,62 @@
     flex: none;
     width: auto;
   }
+}
+
+/* Keep the middle of each organ clear and directly selectable. */
+@media (min-width: 940px) {
+  .spatial #app:has(.rig[data-stop]:not([data-stop='heap'])) .beacon:has([data-key='leave']) {
+    left: auto;
+    right: var(--margin);
+    transform: none;
+  }
+  .spatial #app:has(.rig[data-stop]:not([data-stop='heap'])) .beacon::after {
+    display: none;
+  }
+  .spatial #app:has(.rig[data-stop]):has(.insight:not([hidden])) .beacon {
+    visibility: hidden;
+  }
+}
+.service .routes[hidden] {
+  display: none;
+}
+.service[data-stop='desk'] .flow {
+  flex-direction: column-reverse;
+}
+.service[data-stop='desk'].aiming .flow {
+  flex-direction: column;
+}
+.service[data-stop='desk'].aiming .flow > .btn {
+  display: none;
+}
+.service[data-stop='desk'].aiming .operate::before {
+  display: none;
+}
+.service[data-stop='desk'] .operate::before {
+  height: min(24svh, 26vw);
+  width: min(24svh, 30vw);
+}
+.service[data-stop='clinic'] .operate::before,
+.service[data-stop='certifier'] .operate::before {
+  width: min(22svh, 28vw);
+  height: min(22svh, 28vw);
+}
+.service[data-stop='clinic'] .operate {
+  background: radial-gradient(ellipse, #071321e6 32%, transparent 71%);
+  border: 0;
+  border-radius: 0;
+  text-shadow: var(--shade);
+  color: #cafff6;
+  padding-inline: 24px;
+}
+.service[data-stop='clinic'] .operate::after {
+  content: '';
+  position: absolute;
+  inset: auto 12% 4px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #86ffe4, transparent);
+}
+.service[data-stop='clinic'] .operate:is(:hover, [aria-pressed='true']) {
+  color: white;
+  background: radial-gradient(ellipse, #00343df7 37%, transparent 71%);
 }
