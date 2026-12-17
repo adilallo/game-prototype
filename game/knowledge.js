@@ -40,6 +40,7 @@
   function entry(key) {
     if ((key === 'ask' && !R.nameAsks) || (key === 'level' && !R.grow)) return;
     if (Object.hasOwn(D.KNOW, key)) return D.KNOW[key];
+    if (key === 'stop:heap') return {group:'stops', name:D.STOPS.heap.name, text:'You can take one part from a heap or move on.'};
     const [kind, id] = key.split(':');
     const table = {big:D.TESTS, stop:D.STOPS, change:D.CHANGES}[kind];
     if (table && Object.hasOwn(table, id)) {
@@ -56,6 +57,11 @@
     // Keep their discovery dots out of the map until the player sees them.
     if (s.intro === 'wake' || s.intro === 'parts') return new Set();
     const keys = new Set(s.seen.filter(key => !s.intro || !key.startsWith('big:')));
+    if (s.intro && s.test) {
+      keys.add('tests');
+      keys.add('system');
+      if (s.phase === 'act') { keys.add('market'); keys.add('checks'); }
+    }
     if (s.parts.some(p => p.played)) keys.add('again');
     if (s.parts.some(p => !p.shown)) keys.add('carry');
     if (s.bodies.length) keys.add('fallen');
@@ -71,19 +77,24 @@
     return keys;
   }
 
-  function remember(k, s) {
+  function remember(k, s, announce = false) {
     for (const key of evidence(s)) {
       if (k.seen[key]) continue;
       k.seen[key] = true;
       if (s.seen.includes(key) && !entry(key)) continue;
       (k.recent ??= []).push(key);
+      if (announce) (k.arrivals ??= []).push(key);
       k.fresh = k.recent.length;
     }
   }
 
-  // Only the clues a player actually unfolded have been read. The map and
-  // message badges are independent, including when a question is waiting.
+  // Later dismisses this presentation but leaves the map dots. Reading
+  // the individual clue on either surface retires it from both.
+  function dismiss(k, keys) {
+    if (k.arrivals) k.arrivals = k.arrivals.filter(key => !keys.includes(key));
+  }
   function readClues(k, keys) {
+    dismiss(k, keys);
     k.recent = (k.recent || []).filter(key => !keys.includes(key));
     k.fresh = k.recent.length;
   }
@@ -215,6 +226,25 @@
     'change:certified':'stop:certifier', ...Object.fromEntries(E.TRACK_IDS.map((id,i) => ['gift'+i,id]))
   };
   const details = new Set(['look','again','hold','break']);
+  function iconFor(id, key) {
+    if (key.startsWith('big:')) return key.slice(4);
+    if (key.startsWith('stop:') || details.has(key)) return key;
+    return sketches[key] || id;
+  }
+
+  // Resolve only the clues earned since the last cut. Use the same text,
+  // questions and icon as the map, including its privacy rules for Messages.
+  function arrivals(s, k) {
+    if (!k.arrivals?.length) return [];
+    const items = new Map();
+    for (const [id, clues] of build(s,k)) {
+      for (const clue of clues) if (k.arrivals.includes(clue.key)) {
+        items.set(clue.key, {...clue, icon:iconFor(id, clue.key)});
+      }
+    }
+    return k.arrivals.map(key => items.get(key)).filter(Boolean);
+  }
+
   function branches(id, items, recent, esc, emblem) {
     const scraps = [];
     for (const item of items) {
@@ -225,9 +255,8 @@
       const {key, heading, text, open} = item;
       let icon = '';
       if (heading) {
-        if (key.startsWith('big:')) icon = emblem(key.slice(4));
-        else if (key.startsWith('stop:') || details.has(key)) icon = ink(key);
-        else icon = ink(sketches[key] || id);
+        const drawing = iconFor(id, key);
+        icon = key.startsWith('big:') ? emblem(drawing) : ink(drawing);
       }
       const turn = [-1.5,1.4,-.7,1.2,-1,1.8][i%6];
       return `<div class="scrap${open ? ' question' : ''}${recent.has(key) ? ' discovered' : ''}" style="--order:${i};--tilt:${turn}deg;--delay:${i*32}ms">
@@ -370,7 +399,7 @@
     };
     dialog.showModal();
   }
-  const api = {build, remember, readClues, html, mount, ink};
+  const api = {build, remember, arrivals, dismiss, readClues, html, mount, ink};
   if (typeof module !== 'undefined') module.exports = api;
   else root.PLEB_KNOWLEDGE = api;
 })(globalThis);

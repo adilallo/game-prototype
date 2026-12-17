@@ -5,7 +5,7 @@
 1. [data.js](../game/data.js) defines parts, stops, legacy dialogue, big tests and rule settings. See the [Body channel guide](body-channel.md) for current dialogue, provisional lines, traces and migration.
 2. [engine.js](../game/engine.js) creates a body with `newRun`. The interface asks `legalActions` for choices and passes one to `apply`. The engine also runs in Node.
 3. [ui.js](../game/ui.js) draws the resulting state, handles input and saves progress. [style.css](../game/style.css) handles layout and motion.
-4. [knowledge.js](../game/knowledge.js) builds the map from encountered facts. A discovery stays marked until the player unfolds its pin. [knowledge.css](../game/knowledge.css) uses the same grid and palette as the road and Messages.
+4. [knowledge.js](../game/knowledge.js) builds the map from encountered facts. New clues wait in `arrivals` until presented. The separate `recent` list keeps map dots until the player confirms those clues or unfolds their pin. [knowledge.css](../game/knowledge.css) shares the palette of the road and Messages.
 5. [testlog.js](../game/testlog.js) records completed attempts from observed state and public events. [log.js](../game/log.js) filters and exports those records. The browser keeps this information locally.
 
 ## Temporary art direction
@@ -14,7 +14,7 @@
 
 The backdrop in [game/art](../game/art/terminal-study.png) is the existing depth 3 Terminal Sequence reference study, copied unchanged from `depth-3-reference-v2-terminal-sequence.png`. It is a placeholder for the art pass. Replace `--world` in [style.css](../game/style.css) to swap the still. Keep text and controls out of the image. A centered crop must work in both portrait and landscape.
 
-On the road the System measures the body in public. Messages and What you know use the same grid for private evidence. On escape the frame falls away and the landscape comes forward. The grid and the last valuation remain. This is the visual cue for the cave in McKenzie Wark’s *Gamer Theory*, Agony §§006–007. There is no additional test or return loop.
+On the road the System measures the body in public. [Terminal Sequence](https://andydilallo.com/terminalsequence-game/) keeps its objects inside an organic frame. The [Unplayable](https://andydilallo.com/unplayable/) manual groups symbols around a central wheel. In this prototype the landscape surrounds the portrait and new discoveries gather around it. On escape the landscape comes forward. The last valuation remains beside the same portrait. This is the visual cue for the cave in McKenzie Wark’s *Gamer Theory*, Agony §§006–007. There is no additional test or return loop.
 
 ## Checks
 

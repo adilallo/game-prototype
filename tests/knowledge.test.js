@@ -143,3 +143,44 @@ test('the road, map and channel have art for every part, service, big test and t
   }
   assert.equal(new Set(icons).size,ids.length);
 });
+
+test('discovery cuts batch new facts and respect earlier unread or deferred pins', () => {
+  const k = blank(), s = E.newRun(7);
+  K.remember(k,s); // resume a deal with earlier unread dots
+  assert.deepEqual(K.arrivals(s,k),[]);
+  s.seen.push('stop:clinic','bill:debt');
+  K.remember(k,s,true);
+  const saved = structuredClone(k);
+  K.remember(k,s,true);
+  assert.deepEqual(k,saved);
+  const notes = K.arrivals(s,k);
+  assert.deepEqual(notes.map(n=>n.key),['stop:clinic','bill:debt']);
+  assert.equal(notes[0].text,D.STOPS.clinic.text);
+  K.dismiss(k,['stop:clinic']);
+  K.readClues(k,['bill:debt']);
+  assert.deepEqual(K.arrivals(s,k),[]);
+  assert.ok(k.recent.includes('stop:heap') && k.recent.includes('stop:clinic'));
+  assert.ok(!k.recent.includes('bill:debt'));
+  const next = E.newRun(7,{runs:1,way:s.way});
+  K.remember(k,next,true);
+  assert.deepEqual(K.arrivals(next,k),[]);
+  assert.equal(k.fresh,k.recent.length);
+});
+
+test('a discovery on a fall cannot expose a question until it has been read', () => {
+  const k = blank(), s = E.newRun(7,{layout:24});
+  K.remember(k,s);
+  fall(s);
+  K.remember(k,s,true);
+  const notes = K.arrivals(s,k);
+  assert.ok(notes.some(n => n.key === 'fallen'));
+  assert.ok(!notes.some(n => n.key === 'signal'));
+  assert.equal(s.way.channel.pending.read,false);
+  K.readClues(k,k.arrivals);
+  move(s,'read','');
+  move(s,'reply',2);
+  const snapshot = structuredClone(s);
+  K.remember(k,s,true);
+  assert.deepEqual(K.arrivals(s,k).map(n=>n.key),['signal','reply']);
+  assert.deepEqual(s,snapshot);
+});

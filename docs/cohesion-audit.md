@@ -14,7 +14,7 @@ The observations below describe the original audit. The branch now implements th
 - **Departure** — Before the first pass, retry the same body number. After that pass, leave a readable tag and advance to the next body. Neither choice creates a fall, a question or a later reference to a fall. Keep unfinished exchanges and earned qualifications.
 - **Harvest** — Keep the existing prices. The map explains why Debt and Load have less time to matter, with the fatal limit still in force.
 - **Body 3** — Keep the six later parts. The map records their arrival when they become available and distinguishes the larger pool from opening a place.
-- **Visual cue** — A chrome bust, System eye and unidentified signal recur across views. All 18 parts have distinct icons. The same measurement grid follows the player from the road into Messages and What you know. It remains visible beyond the ending. See the [art direction](development.md#temporary-art-direction) for the replaceable Terminal Sequence study.
+- **Visual cue** — A chrome bust, System eye and unidentified signal recur across views. All 18 parts have distinct icons. Discoveries return to the opening portrait. The same face and its final valuation remain visible after escape. See the [art direction](development.md#temporary-art-direction) for the replaceable Terminal Sequence study.
 
 ## Reserve overflow
 

@@ -8,6 +8,8 @@ Use a fresh browser profile or a separate port to see the introduction without c
 
 Moving on reveals the first test, the System and its name for you. Beginning the test reveals the market and checks. The full road and map return when the first test resolves, whether you pass or fall. **Skip intro** and **Show full road** expose the usual interface and the next big test preview immediately. Both keep the same deal. Practice, seeded links and existing games open as usual.
 
+When a new clue appears, the game cuts back to the opening portrait. The first heap waits until you choose a part or move on. Related discoveries appear together. Finish a turn or close Messages to see pending discoveries. **Continue** clears the dots for just those clues. **Later** or Escape keeps the dots for the map without repeating the cut. A new run can teach you something new without repeating the introduction.
+
 ## Practice
 
 [Pick a test](http://127.0.0.1:8079/?try=stress) to start at Depth 1 with three parts and target 13. Switching tests or retrying keeps the opening body and gives fresh rolls. **New body** deals another. Practice keeps the current run intact and logs completed attempts separately.

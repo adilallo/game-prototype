@@ -833,3 +833,26 @@ test('only a new game replays the introduction, even with Dev remembered', () =>
   click({ui:'full'});
   A.ok(has(/class="devbar"/));
 });
+
+test('a discovery waits for the heap choice and for the player to close Messages', () => {
+  const A = require('node:assert/strict');
+  store = {};
+  load('');
+  click({ui:'inspect'});
+  click({ui:'heap'});
+  A.ok(!has(/class="discoveries"/));
+  click({key:'get:0'});
+  A.ok(has(/data-clue="stop:heap"/) && has(/data-clue="carry"/));
+  reload(false);
+  A.equal((app.innerHTML.match(/class="discoveries"/g) || []).length,1);
+  const s = E.newRun(7,{layout:24});
+  fall(s);
+  store = {'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  A.ok(!has(/class="discoveries"/));
+  click({ui:'chat'});
+  A.ok(has(/id="question"/) && !has(/class="discoveries"/));
+  click({ui:'chat'});
+  A.ok(has(/data-clue="signal"/));
+  A.ok(!has(/id="question"/));
+});

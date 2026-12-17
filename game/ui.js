@@ -67,7 +67,7 @@
   }
   const readKnown = () => Object.assign({runs: 0, met: 0, fresh: 0, seen: {}}, read(KNOWN, {}));
   // The run in the browser is the one copy of the road: bodies, what has been met, and how many runs have ended.
-  function sync() {
+  function sync(announce = true) {
     L.observe(state);
     if (trial) {
       if (state.test?.result || state.over) L.record(state, practiceId);
@@ -76,7 +76,7 @@
     if (state.over?.win) chatOpen = false;
     if (state.over || state.test?.result || state.step > 0) delete state.intro;
     const k = readKnown();
-    knowledge.remember(k, state);
+    knowledge.remember(k, state, announce);
     k.met = Math.max(k.met, state.met);
     if (state.over && !state.counted) { if (!state.over.nobody) k.runs = Math.max(k.runs, state.run); state.counted = true; }
     write(KNOWN, k);
@@ -103,7 +103,7 @@
     // a retry, even if it is still called Body 1.
     if (intro && !previous && !way && !runs && !state.bodies.length && !Object.keys(k.seen).length) state.intro = 'wake';
     picking = null;
-    sync();
+    sync(Boolean(previous));
     render();
   }
   // A button for each boon not yet held, told apart by its sentence. Nothing here names a way.
@@ -123,7 +123,7 @@
   const cardValue = p => inTest() ? E.partValue(state, p) : E.baseValue(p);
   function saveChannel() {
     const k = readKnown();
-    knowledge.remember(k, state);
+    knowledge.remember(k, state, true);
     write(KNOWN, k);
     write(WAY, state.way);
     write(SAVE, state);
@@ -316,6 +316,44 @@
       </div>
     </main>`;
   }
+  function discoveryWindow() {
+    if (trial || panel || chatOpen || picking || after || state.over?.win || state.turning || state.sign) return '';
+    // Let the player reach the first heap and start a real turn. A bill
+    // learned while playing a part can wait for its check to settle.
+    if (state.intro && state.phase === 'stop' && !state.stop.thing.done) return '';
+    if (!state.over && state.phase === 'act' && state.test.played) return '';
+    const clues = knowledge.arrivals(state, readKnown());
+    if (!clues.length) return '';
+    const notes = clues.map(item => `<section data-clue="${esc(item.key)}">
+      ${mark(item.icon)}<div><h2>${esc(item.name)}</h2><p>${esc(item.text)}</p>
+      ${item.question ? `<p class="wonder">${esc(item.question)}</p>` : ''}</div></section>`).join('');
+    return `<dialog class="discoveries" aria-labelledby="discovery-title">
+      <div class="waking inspecting">
+        <div class="wake-top"><span id="discovery-title">${mark('map')}What you know</span>
+          <button data-ui="defer-clues">Later</button></div>
+        <div class="wake-center">
+          <div class="wake-you">${mark('you')}<span>You</span></div>
+          <div class="learned">${notes}</div>
+          <button class="wake-next" data-ui="read-clues" autofocus>Continue <span aria-hidden="true">→</span></button>
+        </div>
+      </div></dialog>`;
+  }
+
+  function closeDiscoveries(read) {
+    if (changedElsewhere()) return;
+    const dialog = app.querySelector('.discoveries');
+    const keys = [...dialog.querySelectorAll('[data-clue]')].map(el => el.dataset.clue);
+    const k = readKnown();
+    if (read) knowledge.readClues(k, keys);
+    else knowledge.dismiss(k, keys);
+    write(KNOWN, k);
+    dialog.close();
+    dialog.remove();
+    if (!k.fresh) app.querySelector('[data-ui=panel] .dot')?.remove();
+    const heading = app.querySelector('.stage h2');
+    if (heading) { heading.tabIndex = -1; heading.focus({preventScroll:true}); }
+  }
+
   function header() {
     if (trial) return `<header class="top"><div>${brand()} <span class="sub">Practice · same body</span></div><a href="log.html?practice=1&amp;deal=${state.seed}" target="_blank" rel="noopener">Practice log ↗</a><a href="./">Back to game</a></header>`;
     return `<header class="top"><div>${brand()} <span class="sub">Body ${state.run}</span></div>` +
@@ -901,7 +939,7 @@
     // At a turning the System's strip is not drawn: no Credit, no bills. Its name for you stays.
     const away = !state.over && state.phase === 'turning';
     const firstHeap = state.intro && state.phase === 'stop';
-    const sheet = panel ? knowledge.html(state, panel, esc, emblem) : '';
+    const sheet = panel ? knowledge.html(state, panel, esc, emblem) : discoveryWindow();
     // The sign screen is a screen of its own: the signs and your body, and nothing of the road, the System or the log.
     // It comes in after a yes with a short animation.
     if (!trial && state.over && state.over.win) app.innerHTML = winStage() + bodyChannel() + sheet;
@@ -952,7 +990,17 @@
     const road = app.querySelector?.('.path'), here = road?.querySelector('.here');
     if (here && road.scrollWidth > road.clientWidth) road.scrollLeft = Math.max(0, here.offsetLeft - road.offsetLeft - 12);
     drawBonds();
-    if (app.classList) { app.classList.remove('late', 'rolled'); if (fresh) showMoves(); }
+    const discovery = app.querySelector?.('.discoveries');
+    const reveal = () => {
+      if (!discovery?.isConnected || changedElsewhere()) return;
+      discovery.oncancel = e => { e.preventDefault(); closeDiscoveries(false); };
+      discovery.showModal();
+      discovery.scrollTop = 0;
+    };
+    if (app.classList) app.classList.remove('late', 'rolled');
+    // A new render detaches this dialog, cancelling the old callback.
+    const animating = fresh && showMoves(discovery ? reveal : null);
+    if (!animating && discovery) reveal();
     fresh = false;
   }
   if (app.style) app.style.setProperty('--fx', `${R.acceptMs}ms`);
@@ -1042,7 +1090,7 @@
     }
   }
   // After a move: the roll goes to the part it landed on, then the check to the part it hit, then the next roll is rolled.
-  function showMoves() {
+  function showMoves(onSettled) {
     if (!canShow() || !inTest() && !(state.test && state.test.result)) return;
     const rolls = fx('roll'), checks = fx('check'), turned = fx('turn').length > 0, reroll = fx('reroll').length > 0;
     if (!rolls.length && !checks.length && !turned && !reroll) return;
@@ -1091,11 +1139,18 @@
     app.classList.add('late');
     // Roll the visible dice together. The real faces live in the engine, never in the animation.
     const t = state.test;
-    if (!(turned || reroll) || !showing()) { app.classList.add('rolled'); return; }
+    // Offload can hide the next roll. The preceding check still animates.
+    function finishWithoutSpin() {
+      app.classList.add('rolled');
+      if (!wait || !onSettled) return false;
+      setTimeout(onSettled, wait);
+      return true;
+    }
+    if (!(turned || reroll) || !showing()) return finishWithoutSpin();
     const selector = t.variant === 'open' ? '.card .field' : t.pair || t.previous !== null ? '.turnbox .draw' : '.turnbox .rolltoken';
     const dice = [...app.querySelectorAll(selector)];
     if (t.variant === 'stress' && turned) dice.push(...app.querySelectorAll('.turnbox .checktoken'));
-    if (!dice.length) { app.classList.add('rolled'); return; }
+    if (!dice.length) return finishWithoutSpin();
     const ends = dice.map(el => ({el, html: el.innerHTML, cls: el.className, hit: el.classList.contains('checktoken')}));
     let frame = 0;
     const spin = () => {
@@ -1108,10 +1163,11 @@
         el.innerHTML = hit ? `−${v}<i class="heart on"></i>` : signed(v);
         el.className = hit ? 'checktoken spin' : 'rolltoken spin ' + (v > 0 ? 'up' : v < 0 ? 'down' : 'flat');
       }
-      if (done) app.classList.add('rolled');
+      if (done) { app.classList.add('rolled'); onSettled?.(); }
       else setTimeout(spin, 60 + frame * 9);
     };
     setTimeout(spin, wait);
+    return true;
   }
   if (typeof app.addEventListener === 'function') { app.addEventListener('mouseover', rollPoint); app.addEventListener('focusin', rollPoint); }
 
@@ -1139,10 +1195,16 @@
     }
     if (ui) {
       const cmd = ui.dataset.ui;
+      if (cmd === 'read-clues' || cmd === 'defer-clues') return closeDiscoveries(cmd === 'read-clues');
       if (state.intro && ['inspect','heap','full'].includes(cmd)) {
-        if (cmd === 'full') delete state.intro;
-        else state.intro = cmd === 'inspect' ? 'parts' : 'play';
-        sync();
+        if (cmd === 'full') {
+          // Going straight to the full road leaves the heap dot on the map.
+          const k = readKnown();
+          knowledge.dismiss(k, ['stop:heap']);
+          write(KNOWN, k);
+          delete state.intro;
+        } else state.intro = cmd === 'inspect' ? 'parts' : 'play';
+        sync(cmd !== 'full');
         render();
         const heading = app.querySelector?.('.waking h1, .stage h2');
         if (heading) { heading.tabIndex = -1; heading.focus({preventScroll:true}); }
@@ -1219,6 +1281,11 @@
       write(WAY, state.way);
       write(SAVE, state);
     }
+    // An old save may predate its map. Restore known facts without
+    // treating the whole current deal as discoveries made on this move.
+    const k = readKnown();
+    knowledge.remember(k, state);
+    write(KNOWN, k);
     L.record(state);
     render();
   } else start({intro:!ALL && !SHOW && params.get('dev') !== '1'});
