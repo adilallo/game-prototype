@@ -1262,25 +1262,18 @@
   background: var(--gold);
   position: relative;
 }
-.stream i::after,
-.stream b {
+.stream i::after {
   content: '';
   position: absolute;
   width: 8px;
   height: 8px;
   top: -3px;
   transform: translateX(-50%) rotate(45deg);
-  background: #261329;
   border: 1px solid var(--ice);
-}
-.stream i::after {
   left: 100%;
   background: white;
   box-shadow: 0 0 7px var(--ice);
   z-index: 1;
-}
-.stream b.seen {
-  background: var(--gold);
 }
 .helm {
   display: flex;
@@ -1309,48 +1302,6 @@
 .helm .land:hover {
   background: white;
   color: var(--ink);
-}
-.navigation .marker {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  width: var(--diameter);
-  height: var(--diameter);
-  border-radius: 50%;
-  padding: 0;
-}
-.marker span {
-  position: absolute;
-  left: 50%;
-  top: calc(100% + 6px);
-  transform: translateX(-50%);
-  white-space: nowrap;
-  font: 12px var(--mono);
-  letter-spacing: 0.03em;
-}
-.marker.near span,
-.marker:hover span {
-  color: var(--ice);
-  border-bottom: 1px solid var(--gold);
-  padding-bottom: 4px;
-}
-.marker.near::before {
-  content: '';
-  position: absolute;
-  inset: -5%;
-  border: 1px solid #fff1c993;
-  box-shadow: 0 0 14px #ffc18a66;
-  border-radius: 50%;
-}
-.transmission {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  text-align: center;
-  top: 19%;
-  width: 44vw;
-  text-wrap: balance;
-  font: clamp(19px, 1.8vw, 32px)/1.2 var(--serif);
-  color: var(--snow);
 }
 .sail-help {
   position: absolute;
@@ -1394,14 +1345,6 @@
     font-size: 12px;
     padding: 4px 10px;
   }
-  .transmission {
-    top: 30%;
-    width: 90%;
-    font-size: 17px;
-  }
-  .marker span {
-    font-size: 10px;
-  }
   .sail-help {
     font-size: 10px;
   }
@@ -1409,10 +1352,6 @@
 @media (max-height: 690px) and (orientation: portrait) {
   .course {
     top: 22svh;
-  }
-  .transmission {
-    top: 30%;
-    font-size: 14px;
   }
 }
 @media (max-height: 510px) and (orientation: landscape) {
@@ -1425,27 +1364,8 @@
   .course .stream {
     margin: 9px 0;
   }
-  .transmission {
-    width: 40%;
-    top: 18%;
-  }
 }
 
-.transmission small {
-  display: block;
-  font: 12px var(--mono);
-  margin-top: 8px;
-  color: var(--ice);
-}
 .sailing #app:has(.insight:not([hidden])) .sail-help {
   visibility: hidden;
-}
-@media (max-width: 939px) {
-  .sailing #app:has(.insight:not([hidden])) .transmission {
-    display: none;
-  }
-  .transmission small {
-    font-size: 10px;
-    margin-top: 3px;
-  }
 }

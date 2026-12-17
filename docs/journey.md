@@ -18,13 +18,12 @@ Hardware rendering runs the passage continuously. Reduced motion and detected so
 
 ## On the water
 
-Each of the six stops leads to a test. The first five tests also have an outbound passage to the next stop. These eleven named crossings reuse the canal and its instruments. The way back stays open until you confirm arrival.
+Each of the six stops leads to a test. The first five tests also have an outbound passage to the next stop. The way back stays open until you confirm arrival.
 
 - Hold **W/S** or up/down to go forward or reverse. **A/D** or left/right steers across the channel. On touch, hold the water ahead to advance and drag left or right to steer. Hold below the body to reverse.
-- **Cruise** or Space starts and pauses travel. The curved arrow sails back to the start. Choose **Return** there to revisit your departure point. With normal motion the body glides to the first instrument and waits. With reduced motion it waits at departure.
-- Click a distant object to approach. Tap it again or use **E** in range. At a lens or a bank of pipes, select parts on the HUD or press **1–5** to project their shapes or play their values. Turn on sound for the pipes. Open the shell to hear a chord and read a fragment specific to this stretch of water. The diamonds on the line fill as you find things.
+- **Cruise** or Space starts and pauses travel. The curved arrow sails back to the start. Choose **Return** there to revisit your departure point. With normal motion the body cruises to the arrival ring and waits for confirmation. With reduced motion it waits at departure.
 - Select **Enter test** or **Dock** at the ring, or press **E** with the part readout closed. Only that confirmation sends the original departure action to the shared UI. Inspecting a part pauses cruise. Explicit part actions still use normal rules and prices.
-- Position and discoveries for the current crossing resume after a same-tab refresh where session storage is available. They are separate from the body save, conversation, knowledge map and run log. These discoveries are optional and carry no rule rewards. Practice starts directly at a test.
+- Your position on the current crossing resumes after a same-tab refresh where session storage is available. This checkpoint is separate from the body save, conversation, knowledge map and run log. Practice starts directly at a test.
 
 ## Design choices
 
@@ -45,8 +44,8 @@ All paths below are relative to [game/journey](../game/journey/). [journey.html]
 | Body | `vessel.js` | `vessel(scene)` returns an update function. Return a group centered on the local origin, roughly three units across. The director sets its position, scale and inspection angle. The satellite loop receives only the exposed parts. |
 | Parts and doses | `organs.js` | `organ(id)` returns an independently movable group centered at the origin and two units across its longest axis. Replace an assembly by public ID. Meshes share geometry and materials across mounts. |
 | 3D controls | `rig.js`, `spatial.js`, `spatial.css` | Place offers in the mirrored world and project their hit targets. Draw the other models through a second perspective camera after clearing depth. Transparent buttons set their positions. Keep the original availability, preview, costs, target selection and action handlers. |
-| Crossings | `route.js`, `voyage.js` | The route table supplies names, optional fragments and positions. The voyage controller owns the projected controls and tab checkpoint. |
-| Instruments | `landmarks.js` | Each instrument returns a scene group and update function. The active part drives the lens and pipes. The camera projects the interaction targets from world positions. |
+| Crossings | `route.js`, `voyage.js` | The route sets the distance between encounters. The voyage controller owns the controls and tab checkpoint. |
+| Passage | `landmarks.js` | Draw the arrival ring and lights along the water. |
 | Gate and stops | `apparatus.js` | Replace the station meshes or the `layouts` entries. Each row sets the number of arms, concentric sets and reach. Use the current public test ID. |
 | Drawings | `glyphs.js` | Replace an entry by ID with trusted inline SVG contents in a 48-unit square. The same drawing follows an object into the notebook and messages. Unspecified secondary marks use the shared icon library. |
 | Sound | `sound.js` | The speaker imports `score.toggle(currentView)`. Return the enabled state and use the journey event to follow public changes. The current instrument uses Web Audio oscillators. |
@@ -59,4 +58,4 @@ Three.js 0.182.0 is bundled locally under [vendor](../game/journey/vendor/). The
 
 `ui.js` calls the optional presentation after rendering. It passes fresh scalar fields and an array of visible parts, never the engine state. Input still goes through the shared UI. The 3D page and its log use `journey-pt050-` for all saves and records. The baseline uses `plebtown-pt050-`. There is no import, migration or cross-write. Keep the URL and browser profile consistent to resume.
 
-Run `env -u PLEB_RULES npm test` under Node 22. [Journey checks](../tests/journey.test.js) compare a fixed deal, check the projection and exercise the draft, icon and 3D asset catalogues. They also check crossing endpoints, reversing and discovery checkpoints. For browser checks use isolated storage, including on the 3D port. Compare desktop and phone widths, the practice log, a mid-turn reload, a fall with a waiting reply and a final score. Avoid running campaigns.
+Run `env -u PLEB_RULES npm test` under Node 22. [Journey checks](../tests/journey.test.js) compare a fixed deal, check the projection and exercise the draft, icon and 3D asset catalogues. They also check crossing endpoints, reversing and position checkpoints. For browser checks use isolated storage, including on the 3D port. Compare desktop and phone widths, the practice log, a mid-turn reload, a fall with a waiting reply and a final score. Avoid running campaigns.

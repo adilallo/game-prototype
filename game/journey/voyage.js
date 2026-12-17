@@ -8,8 +8,6 @@ export function voyage(hud, ui, redraw) {
   let course,
     gate,
     panel,
-    markers = [],
-    reading = -1,
     committing = false,
     signature;
   function persist() {
@@ -34,7 +32,6 @@ export function voyage(hud, ui, redraw) {
   }
   function stop() {
     course = null;
-    reading = -1;
     document.body.classList.remove('sailing');
     panel?.remove();
     panel = null;
@@ -55,35 +52,13 @@ export function voyage(hud, ui, redraw) {
   function cruise() {
     if (!course || !ui.active() || app.querySelector('.pickbar')) return;
     if (course.moving) return pause();
-    reading = -1;
     course.sail();
-    update();
-    redraw();
-  }
-  function play(part) {
-    window.dispatchEvent(
-      new CustomEvent('resonate', {
-        detail: {kind: 'pipes', value: part?.value || 0, condition: part?.condition || 0}
-      })
-    );
-  }
-  function interact(i) {
-    if (!course || !ui.active() || app.querySelector('.pickbar')) return;
-    ui.release();
-    reading = -1;
-    if (course.examine(i)) {
-      reading = i;
-      if (course.stops[i].kind === 'pipes') play(course.subject);
-      else window.dispatchEvent(new CustomEvent('resonate', {detail: {kind: course.stops[i].kind}}));
-      persist();
-    } else course.approach(i);
     update();
     redraw();
   }
   function confirm() {
     if (app.querySelector('.pickbar')) return;
     if (course.arrived) finish();
-    else if (course.nearby !== -1 && reading === -1) interact(course.nearby);
     else cruise();
   }
   function mount() {
@@ -94,29 +69,21 @@ export function voyage(hud, ui, redraw) {
     panel.innerHTML = `
       <div class="course">
         <div class="heading"><span></span><span class="range"></span></div>
-        <div class="stream"><i></i><b></b><b></b></div>
+        <div class="stream"><i></i></div>
         <div class="helm"><button class="back" aria-label="Return to departure">↶</button>
           <button class="sail"></button><button class="land">Arrive</button></div>
       </div>
-      <button class="marker"><span></span></button><button class="marker"><span></span></button>
-      <div class="transmission" role="status"></div>
       <p class="sail-help"></p>`;
-    panel.querySelector('.heading span').textContent = course.name;
+    panel.querySelector('.heading span').textContent = course.destination;
     panel.querySelector('.sail').onclick = cruise;
     panel.querySelector('.land').onclick = finish;
     panel.querySelector('.back').onclick = () => {
       if (course.distance === 0) stop();
       else {
-        reading = -1;
         course.sail(0);
         redraw();
       }
     };
-    markers = [...panel.querySelectorAll('.marker')];
-    markers.forEach((m, i) => (m.onclick = () => interact(i)));
-    panel
-      .querySelectorAll('.stream b')
-      .forEach((b, i) => (b.style.left = (100 * course.stops[i].distance) / length + '%'));
     app.append(panel);
     signature = '';
     update();
@@ -124,58 +91,17 @@ export function voyage(hud, ui, redraw) {
   }
   function update() {
     if (!panel) return;
-    if (reading !== -1 && course.nearby !== reading) reading = -1;
     const remaining = Math.ceil(length - course.distance);
     panel.querySelector('.stream i').style.width = (100 * course.distance) / length + '%';
-    const view = hud.current;
-    const selected = ui.selection;
-    const subject = selected?.place === 'active' ? view.parts[selected.index] : null;
-    course.parts = view.parts;
-    if (reading === 0 && subject && course.subject !== subject) {
-      if (course.stops[0].kind === 'pipes') play(subject);
-      course.subject = subject;
-    }
-    if (!view.parts.includes(course.subject)) course.subject = view.parts[0];
-    const stamp = [
-      course.moving,
-      course.nearby,
-      remaining,
-      course.distance === 0,
-      reading,
-      course.found,
-      course.subject?.uid
-    ].join('/');
+    const stamp = [course.moving, remaining, course.distance === 0].join('/');
     if (signature === stamp) return;
     signature = stamp;
-    panel.querySelector('.range').textContent = course.destination + ' · ' + remaining + ' m';
+    panel.querySelector('.range').textContent = remaining + ' m';
     panel.querySelector('.sail').hidden = course.arrived && !course.moving;
     panel.querySelector('.land').hidden = !course.arrived || course.moving;
     panel.querySelector('.sail').textContent = course.moving ? 'Pause' : 'Cruise';
     panel.querySelector('.land').textContent = course.destination === 'Test' ? 'Enter test' : 'Dock';
     panel.querySelector('.back').textContent = course.distance === 0 ? 'Return' : '↶';
-    const near = course.nearby;
-    markers.forEach((marker, i) => {
-      const seen = Boolean(course.found & (1 << i));
-      marker.classList.toggle('near', near === i);
-      const name = near === i ? course.stops[i].verb : 'Approach';
-      marker.querySelector('span').textContent = (seen ? '✓ ' : '') + name;
-      marker.setAttribute('aria-label', name + ' · ' + course.stops[i].kind);
-    });
-    panel
-      .querySelectorAll('.stream b')
-      .forEach((b, i) => b.classList.toggle('seen', Boolean(course.found & (1 << i))));
-    const p = course.subject;
-    const detail = p
-      ? window.PLEB_DATA.PARTS[p.id].name + ' · ' + p.condition + ' of ' + p.max + ' Condition'
-      : 'No parts in view';
-    panel.querySelector('.transmission').textContent =
-      reading === 0 ? detail : reading === 1 ? '“' + course.line + '”' : '';
-    if (reading === 0) {
-      const cue = document.createElement('small');
-      cue.textContent =
-        course.stops[0].kind === 'pipes' ? 'Select a part to sound its value' : 'Select a part to project it';
-      panel.querySelector('.transmission').append(cue);
-    }
     if (course.arrived && !course.moving) {
       panel.querySelector('.sail-help').textContent = matchMedia('(pointer:coarse)').matches
         ? 'Tap to arrive or sail back'
@@ -184,14 +110,8 @@ export function voyage(hud, ui, redraw) {
     }
     const touch = matchMedia('(pointer:coarse)').matches;
     panel.querySelector('.sail-help').textContent = touch
-      ? 'Hold the water to move  ·  Tap an object to explore'
-      : (course.arrived
-          ? 'E to arrive'
-          : near !== -1 && reading < 0
-            ? 'E to ' + course.stops[near].verb.toLowerCase()
-            : 'W / S to travel  ·  A / D to steer') +
-        '  ·  Space to ' +
-        (course.moving ? 'pause' : 'cruise');
+      ? 'Hold the water to move  ·  Drag to steer'
+      : 'W / S to travel  ·  A / D to steer  ·  Space to ' + (course.moving ? 'pause' : 'cruise');
   }
   function bind() {
     gate = app.querySelector('.beacon [data-key=leave],.beacon [data-key=continue]');
@@ -219,7 +139,7 @@ export function voyage(hud, ui, redraw) {
       gate.blur();
       ui.release();
       course = crossing(view);
-      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) course.sail(course.stops[0].distance);
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) course.sail();
       mount();
       persist();
     });
@@ -247,9 +167,6 @@ export function voyage(hud, ui, redraw) {
     update,
     get course() {
       return course;
-    },
-    get markers() {
-      return markers;
     }
   };
 }

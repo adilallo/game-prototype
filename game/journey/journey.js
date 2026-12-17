@@ -168,7 +168,7 @@ function start() {
     );
     axis.scale.setScalar(magnify);
     mounts.update(elapsed, camera, z, dt, drive, axis);
-    scenery(course, elapsed, camera, dt, travel.markers);
+    scenery(course, elapsed);
     uniforms.tm.value = elapsed;
     uniforms.pulse.value = hit;
     if (exit) atmosphere(2, 3, free);
