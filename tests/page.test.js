@@ -653,14 +653,14 @@ test('an assistant notice lights the chat icon once, then stays read across relo
   const before=state();
   A.ok(before.test.result.pass);
   A.ok(has(/class="badge unread" aria-hidden="true">2</));
-  A.ok(!has(/The next body qualifies/));
+  A.ok(!has(/Pass test 2 in your next body to open a fourth place/));
   click({ui:'chat'});
-  A.ok(has(/The next body qualifies/));
+  A.ok(has(/Pass test 2 in your next body to open a fourth place/));
   A.deepEqual(state().test,before.test);
   A.equal(state().rng,before.rng);
   click({ui:'chat'});
   reload(false);
-  A.ok(!has(/class="badge unread"|The next body qualifies/));
+  A.ok(!has(/class="badge unread"|Pass test 2 in your next body to open a fourth place/));
   A.ok(has(/data-ui="chat"/));
 });
 

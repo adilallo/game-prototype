@@ -91,7 +91,10 @@ test('two qualifications together, first heaps only on expansion, escape with or
   A.deepEqual(tips(),['tip.intro','tip.big']);
   A.equal(channel(s).unlocked,4);
   A.notEqual(s.stop.thing.id,'heap');
-  s=play([...passes,'fall','wake'],s);
+  s=play(passes,s);
+  A.equal(channel(s).notice.text,'Pass test 4 in your next body to open a fifth place.');
+  A.equal(E.slotsOf(s),3);
+  s=play(['fall','wake'],s);
   A.equal(channel(s).eligible,5);
   A.equal(E.slotsOf(s),3);
   A.equal(s.stop.thing.id,'heap');

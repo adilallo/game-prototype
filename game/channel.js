@@ -160,7 +160,7 @@
         }
       }else{
         c.unlocked=Math.max(c.unlocked,places);
-        notice(c,'qualify.'+places,{places:Math.min(c.eligible,places-1)});
+        notice(c,'qualify.'+places);
       }
     }else if(test===1)guidance(c,'big');
     else if(test===3 && c.eligible===3)notice(c,'advice.second');

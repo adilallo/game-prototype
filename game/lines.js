@@ -5,8 +5,8 @@
   const lines = {
     sender: 'Unrecognized communication',
     interrupted: 'Channel interrupted. Unable to identify sender.',
-    'qualify.4': 'The next body qualifies for a fourth place. This body keeps {places}.',
-    'qualify.5': 'The next body qualifies for a fifth place. This body keeps {places}.',
+    'qualify.4': 'Pass test 2 in your next body to open a fourth place.',
+    'qualify.5': 'Pass test 4 in your next body to open a fifth place.',
     'growth.4': 'Fourth place open. A scrap heap is available at the next stop.',
     'growth.5': 'Fifth place open. A scrap heap is available at the next stop.',
     'fall.initial': 'Body closed.',
