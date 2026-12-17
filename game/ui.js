@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   const D = window.PLEB_DATA, E = window.PLEB_ENGINE, L = window.PLEB_LOG, R = D.RULES;
+  const knowledge = typeof module !== 'undefined' ? require('./knowledge.js') : window.PLEB_KNOWLEDGE;
   const SAVE = L.SAVE, KNOWN = L.PREFIX + 'known', BODIES = L.PREFIX + 'bodies', KEPT = L.PREFIX + 'kept', WAY = L.PREFIX + 'way';
   const params = new URLSearchParams(location.search);
   // For testing. ?all=1: looking again from the first stop, old bodies open on the first visit.
@@ -65,19 +66,6 @@
     return true;
   }
   const readKnown = () => Object.assign({runs: 0, met: 0, fresh: 0, seen: {}}, read(KNOWN, {}));
-  // What a "seen" key from the engine says in "What you know". Anything without an entry is not listed.
-  function entryOf(key) {
-    if (key.startsWith('big:')) {
-      const id = key.slice(4), spec = D.TESTS[id];
-      if (spec) return {group: 'test', name: spec.name, text: spec.cue};
-    }
-    if ((key === 'ask' && !R.nameAsks) || (key === 'level' && !R.grow)) return null;
-    if (D.KNOW[key]) return D.KNOW[key];
-    const at = key.indexOf(':'), kind = key.slice(0, at), id = key.slice(at + 1);
-    if (kind === 'stop' && D.STOPS[id]) return {group: 'stops', name: D.STOPS[id].name, text: D.STOPS[id].text};
-    if (kind === 'change' && D.CHANGES[id]) return {group: 'changes', name: D.CHANGES[id].name, text: D.CHANGES[id].text};
-    return null;
-  }
   // The run in the browser is the one copy of the road: bodies, what has been met, and how many runs have ended.
   function sync() {
     L.observe(state);
@@ -87,7 +75,7 @@
     }
     if (state.over?.win) chatOpen = false;
     const k = readKnown();
-    for (const key of state.seen) if (!k.seen[key]) { k.seen[key] = true; if (entryOf(key)) k.fresh += 1; }
+    knowledge.remember(k, state);
     k.met = Math.max(k.met, state.met);
     if (state.over && !state.counted) { if (!state.over.nobody) k.runs = Math.max(k.runs, state.run); state.counted = true; }
     write(KNOWN, k);
@@ -741,6 +729,9 @@
       if (unseen) state.noticesSeen = c.assistant.length;
       if (readAction) {
         E.apply(state, readAction);
+        const k = readKnown();
+        knowledge.remember(k, state);
+        write(KNOWN, k);
         write(WAY, state.way);
       }
       if (readAction || unseen) write(SAVE, state);
@@ -797,7 +788,7 @@
   }
   const winStage = () => `<div class="winscreen"><p>You are out.</p>
     ${state.test?.result ? `<div class="final-value">${esc(D.TESTS[state.test.variant]?.name ?? "Final value")} <strong>${state.test.result.quote} / ${state.test.result.target}</strong></div>` : ''}
-    ${chatButton()}<button class="btn primary" data-ui="newgame">New game</button>
+    ${chatButton()}<button class="btn quiet" data-ui="panel">What you know</button><button class="btn primary" data-ui="newgame">New game</button>
     <a class="run-log" href="log.html" target="_blank" rel="noopener">Review run ↗</a>${trace()}</div>`;
   function endStage() {
     const o = state.over, result = state.test && state.test.result ? resultLines(state.test.result) : '';
@@ -817,35 +808,11 @@
     const lines = state.log.slice(-80);
     return `<details class="logfold"${logOpen ? ' open' : ''}><summary>What happened</summary><div class="log" id="log">${lines.map(l => `<div class="line ${esc(l.kind)}">${esc(l.text)}</div>`).join('')}</div></details>`;
   }
-  // One sheet. It opens with the basics and grows a line each time you meet something new.
-  function knowSheet() {
-    const k = readKnown(), groups = {stops: [], changes: [], bodies: [], test: [], body: [], bills: []};
-    for (const key of Object.keys(k.seen)) { const e = entryOf(key); if (e && groups[e.group]) groups[e.group].push(e); }
-    if (!k.seen.again && state.parts.some(p => p.played)) groups.test.push(D.KNOW.again);
-    if (!k.seen.carry && state.parts.some(p => !p.shown)) groups.body.push(D.KNOW.carry);
-    const TITLES = {stops: 'Stops', changes: 'Changes to a part', bodies: 'Your old bodies', test: 'In a test', body: 'Your body', bills: 'Bills'};
-    const help = state.over ? 'fall' : state.step === 5 || state.way.channel.notice?.id === 'advice.harvest' ? 'harvest' : inTest() ? 'test' : 'places';
-    let html = `<h2>What you know</h2>
-      <p class="guidance">${wording('help.'+help)}</p>
-      <ul><li>Each of the ${E.STEPS} steps has a stop and a test. Every second test has a special rule.</li>
-      <li>Use a part or Hold. The market settles once per turn. Usually the first part you use gets the roll. Hold puts the roll on the first target, if any.</li>
-      <li>An ordinary check costs 1 Condition. At 0 the part breaks. Working parts in view count toward your target.</li>
-      <li>Meet the target after the last check. The first five passes pay ${R.payout} Credit before deductions. ${R.missEnds ? 'Miss and the run ends.' : `A miss costs ${R.failDebt} Debt.`}</li>
-      <li>Each bill takes effect at ${R.billActsAt}. Any bill at ${R.billMax} ends the run.</li>
-      <li>Tests last ${R.turns} turns until the four-turn Harvest. Finish it with ${E.targetOf(E.STEPS - 1)} or more to escape.</li>
-      <li>A loss leaves a body. Escape leaves none. Stopping by choice leaves one only after the first test.</li></ul>`;
-    for (const g of Object.keys(groups)) {
-      if (!groups[g].length) continue;
-      html += `<h3>${TITLES[g]}</h3>` + groups[g].map(e => `<div class="note"><b>${esc(e.name)}.</b> ${esc(e.text)}</div>`).join('');
-    }
-    const lying = state.bodies.length;
-    html += `<h3>So far</h3><p>Runs ended: ${k.runs}. Bodies of yours on the road: ${lying}.</p>`;
-    const mine = Object.keys(state.kept).filter(id => D.PARTS[id] && (E.level(state, id) || E.keptChanges(state, id).length));
-    if (mine.length) html += '<h3>What you keep</h3>' + mine.map(id => {
-      const lv = E.level(state, id), list = (lv ? ['level ' + (lv + 1)] : []).concat(E.keptChanges(state, id).map(c => D.CHANGES[c].name.toLowerCase()));
-      return `<div class="note"><b>${esc(D.PARTS[id].name)}.</b> ${esc(list.join(', '))}</div>`; }).join('');
-    html += '<p><button class="btn quiet" data-ui="forget">Forget everything and start over</button></p>';
-    return html;
+  function closeMap() {
+    if (changedElsewhere()) return;
+    panel = false;
+    render();
+    app.querySelector?.('[data-ui="panel"]')?.focus({preventScroll:true});
   }
 
   // The bond is drawn, not written: a line over the row from one bound card to the other.
@@ -886,13 +853,15 @@
     const pickBar = picking ? `<div class="pickbar">${picked !== null ? 'Choose the second part.' : PICK[current[picking][0].type] || 'Choose a part.'} <button class="btn quiet" data-ui="cancel">Cancel</button></div>` : '';
     // At a turning the System's strip is not drawn: no Credit, no bills. Its name for you stays.
     const away = !state.over && state.phase === 'turning';
-    const sheet = panel ? `<div class="overlay" data-ui="close"><div class="sheet">${knowSheet()}<p><button class="btn primary" data-ui="close">Close</button></p></div></div>` : '';
+    const sheet = panel ? knowledge.html(state, panel, esc, emblem) : '';
     // The sign screen is a screen of its own: the signs and your body, and nothing of the road, the System or the log.
     // It comes in after a yes with a short animation.
-    if (!trial && state.over && state.over.win) app.innerHTML = winStage() + bodyChannel();
+    if (!trial && state.over && state.over.win) app.innerHTML = winStage() + bodyChannel() + sheet;
     else if (signing) app.innerHTML = header() + (dev ? devBar() : '') + (SHOW ? showLine() : '') + `<div class="cols solo"><main>${nameRow(fx('look').length > 0 && Boolean(state.name.own))}<section class="stage sign${fx('accept').length ? ' arrive' : ''}">${stage}</section>${pickBar}${body()}</main></div>` + sheet;
     else app.innerHTML = header() + (dev ? devBar() : '') + path() + (away ? '' : status()) + (SHOW ? showLine() : '') +
       `<div class="cols road"><div class="scene"><section class="stage${away ? ' voice' : ''}">${stage}</section></div><aside><div class="identity">${chatButton()}${nameRow()}</div>${log()}</aside><main>${pickBar}${body()}${hand()}</main></div>` + sheet + bodyChannel();
+    const map = app.querySelector?.('.knowledge');
+    if (map) knowledge.mount(map, closeMap);
     updateMessageAlert();
     const chat = app.querySelector?.('.chat-window');
     if (chat) {
@@ -1077,7 +1046,7 @@
     }
     if (ui) {
       const cmd = ui.dataset.ui;
-      if (cmd === 'close' && e.target.closest('.sheet') && !e.target.closest('button')) return;
+      if (cmd === 'close') return closeMap();
       if (cmd === 'chat') return toggleChat();
       if (cmd === 'latest') {
         const thread = app.querySelector?.('#thread');
@@ -1109,8 +1078,11 @@
         panel = false;
         return start();
       }
-      if (cmd === 'panel') { panel = 'know'; const k = readKnown(); k.fresh = 0; write(KNOWN, k); }
-      if (cmd === 'close') panel = false;
+      if (cmd === 'panel') {
+        panel = readKnown();
+        knowledge.remember(panel, state);
+        write(KNOWN, {...panel, fresh:0, recent:[]});
+      }
       if (cmd === 'cancel') { picking = null; picked = null; }
       if (cmd === 'dev') { dev = !dev; try { localStorage.setItem(DEVKEY, dev ? 'on' : 'off'); } catch (e) { /* blocked storage: the setting lasts until reload */ } }
       if (cmd === 'forget' && confirm('Forget everything you know, every body you left and the big test log?') && !changedElsewhere()) {

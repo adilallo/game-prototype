@@ -1,0 +1,71 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const E = require('../game/engine.js');
+const D = require('../game/data.js');
+const K = require('../game/knowledge.js');
+const blank = () => ({seen:{}, runs:0, fresh:0});
+const keys = (s,k) => [...K.build(s,k).values()].flat().map(item => item.key);
+const move = (s,type,id) => E.apply(s, E.legalActions(s).find(a => a.type === type && a.id === id));
+
+test('the board can resume a save without revealing the second draw, future stops or the final test', () => {
+  const s = E.newRun(7), k = blank();
+  const snapshot = structuredClone(s);
+  const facts = keys(s,k);
+  assert.ok(facts.includes('big:'+s.schedule[0]));
+  assert.ok(facts.includes('stop:heap'));
+  for (const key of ['big:'+s.schedule[1], 'big:harvest', 'stop:clinic', 'body', 'signal', 'boons', 'bill:load'])
+    assert.ok(!facts.includes(key));
+  assert.ok(facts.includes('unknown'));
+  K.remember(k,s);
+  const once = structuredClone(k);
+  K.remember(k,s);
+  assert.deepEqual(k,once);
+  assert.deepEqual(s,snapshot);
+});
+
+test('deferring a question never exposes its text or choices, and reading unlocks only the evidence so far', () => {
+  const s = E.newRun(7,{layout:24}), k = blank();
+  s.step = 1;
+  E.giveUp(s);
+  const c = s.way.channel;
+  assert.ok(!c.pending.read);
+  K.remember(k,s);
+  assert.ok(K.build(s,k).has('fallen'));
+  assert.ok(!K.build(s,k).has('unknown'));
+  assert.ok(!K.build(s,k).has('signal'));
+  assert.ok(!K.build(s,k).has('tags'));
+  assert.equal(c.pending.read,false);
+  move(s,'read','');
+  K.remember(k,s);
+  assert.ok(k.recent.includes('signal'));
+  assert.ok(!keys(s,k).includes('reply'));
+  move(s,'reply',2);
+  const before = structuredClone(s);
+  const facts = K.build(s,k).get('signal');
+  assert.match(facts.find(item => item.key === 'reply').text,/Glitch/);
+  assert.doesNotMatch(JSON.stringify(facts),/Ghost|Mask|Occult/);
+  assert.deepEqual(s,before);
+  const next = E.newRun(7,{way:s.way,bodies:s.bodies,runs:1});
+  assert.deepEqual(K.build(next,k).get('signal'),facts);
+});
+
+test('prior discoveries persist across bodies and each new bill or boon appears once', () => {
+  const s = E.newRun(7), k = blank();
+  k.seen = {'big:harvest':true,'stop:clinic':true,'change:certified':true,body:true,ask:true,level:true};
+  s.seen.push('bill:offload');
+  s.way.channel.talk.held = [1];
+  K.remember(k,s);
+  const nodes = K.build(s,k);
+  assert.ok(nodes.has('tags') && nodes.has('harvest') && nodes.has('bills'));
+  assert.equal(nodes.get('boons')[1].text,D.BOONS.ghost.text);
+  assert.ok(!keys(s,k).includes('ask') && !keys(s,k).includes('level'));
+  k.recent = [];
+  s.way.channel.talk.held.push(2);
+  K.remember(k,s);
+  assert.deepEqual(k.recent,['gift2']);
+  const next = E.newRun(7,{way:s.way,runs:1});
+  const clues = keys(next,JSON.parse(JSON.stringify(k)));
+  for (const id of ['stop:clinic','change:certified','bill:offload','body','big:harvest','gift1','gift2'])
+    assert.equal(clues.filter(key => key === id).length,1);
+});
