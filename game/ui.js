@@ -371,14 +371,33 @@
     return `<div class="outlook"><span class="eyebrow">${here ? 'Next test' : 'Step ' + step}</span>` +
       `<strong>${emblem(id)}${spec.name}${here ? '' : ' · ' + E.targetOf(step - 1)}</strong><span class="cue">${spec.cue}</span></div>`;
   }
+  // Preview a cost in its own context. Only actually incurring the bill
+  // teaches its rule and keeps the meter across tests and bodies.
+  function visibleBills() {
+    const known = readKnown().seen;
+    const relevant = new Set();
+    if (current.borrow) relevant.add('debt');
+    if (current.route) relevant.add('offload'); // Transit Joint has its own free route key.
+    if (inTest()) {
+      for (const part of state.parts) {
+        if (!E.isShown(part) || !E.working(part)) continue;
+        const cost = partCost(E.def(part));
+        for (const b of BILLS) if (cost?.[b]) relevant.add(b);
+      }
+      if (state.doses.length) relevant.add('load');
+    }
+    return BILLS.filter(b => state.bills[b] > 0 || known['bill:' + b] ||
+      state.seen.includes('bill:' + b) || relevant.has(b));
+  }
   function status() {
     const lim = E.billLimit(state);
     let html = `<div class="status"><div class="stat credit"><span class="k">Credit</span><span class="v">${state.credit}</span></div>`;
     if (!state.test && !state.over) html +=
       `<div class="stat"><span class="k">Value</span><span class="v">${E.quote(state)}</span></div>
       <div class="stat"><span class="k">Target</span><span class="v">${E.targetOf(state.step)}</span></div>`;
-    html += '<div class="meters">';
-    for (const b of BILLS) {
+    const meters = visibleBills();
+    if (meters.length) html += '<div class="meters">';
+    for (const b of meters) {
       const n = state.bills[b];
       let pips = '';
       for (let i = 1; i <= lim; i++) pips += `<i class="pip${i <= n ? ' on' : ''}${i === R.billActsAt ? ' mark' : ''}${i === lim ? ' cap' : ''}"></i>`;
@@ -387,7 +406,7 @@
         `<span class="k">${E.BILL_NAMES[b]}</span><span class="pips">${pips}</span><span class="n">${n}/${lim}</span>` +
         (n >= R.billActsAt ? `<span class="warn">${esc(BILL_EFFECTS[b])}</span>` : '') + '</div>';
     }
-    html += '</div>';
+    if (meters.length) html += '</div>';
     if (state.intro && state.phase === 'stop') return html + '</div>';
     const shown = state.parts.filter(E.isShown);
     const alive = shown.filter(E.working).length;

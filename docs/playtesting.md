@@ -6,7 +6,9 @@ Start the game with `npm start` and open [the road](http://127.0.0.1:8079/). Use
 
 Use a fresh browser profile or a separate port to see the introduction without clearing progress. At first you know only that you have a body. Look at its three parts and compare their total with the target. Walk to the heap. **What you know** should contain just You, Parts and Stops. Can you tell how taking a part differs from putting it in view?
 
-Debt, Offload and Load appear together from the first heap, even when empty. Moving on reveals the first test, the System and its name for you. Beginning the test reveals the market and checks. **Skip intro** keeps the same deal and shows the upcoming big test cue. Practice, seeded links and existing games open as usual.
+The opening heap starts without meters. At a test, check the costs on working parts in view and any doses in hand. The matching meters should appear before the first turn. An offer, a broken part or a part in reserve cannot introduce a meter. At stops, borrowing previews Debt and the paid route previews Offload. Transit Joint’s free route introduces neither. Once a bill goes up, its meter stays visible even after repayment or a change of body.
+
+Moving on reveals the first test, the System and its name for you. Beginning the test reveals the market and checks. **Skip intro** keeps the same deal and shows the upcoming big test cue. Practice, seeded links and existing games open as usual.
 
 Finish the first test without opening the map. After the last check the portrait returns with the result and three basics, **Tests**, **Market** and **Checks**. If a bill ends the test early, the review focuses on that bill. Other observations stay on the map. Check that using a part once leaves the repeat cost undiscovered. Try using it twice in one test.
 

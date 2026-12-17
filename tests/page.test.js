@@ -750,8 +750,7 @@ test('a fresh game reveals the actual body and heap before the first test, witho
   delete dealt.intro;
   A.deepEqual(dealt,original);
   A.deepEqual(known().recent,['stop:heap']);
-  A.equal((app.innerHTML.match(/class="stat bill/g) || []).length,3);
-  A.ok(has(/class="meters".*Debt.*Offload.*Load/));
+  A.ok(!has(/class="meters"/));
   A.ok(!has(/class="path"|Show full road|class="outlook"/));
   A.ok(!Object.keys(known().seen).some(key => key.startsWith('bill:')));
   const pins = () => {
@@ -772,7 +771,6 @@ test('a fresh game reveals the actual body and heap before the first test, witho
   A.deepEqual(state(),turn);
   A.ok(known().seen['big:'+turn.schedule[0]]);
   A.ok(!has(/class="path"|Show full road/));
-  A.equal((app.innerHTML.match(/class="stat bill/g) || []).length,3);
   A.ok(pins().includes('road'));
 });
 
@@ -787,13 +785,13 @@ test('skipping the introduction keeps the deal and does not replay it on a retry
   click({ui:'new'});
   A.equal(state().run,1);
   A.ok(!has(/class="path"|Show full road/));
-  A.equal((app.innerHTML.match(/class="stat bill/g) || []).length,3);
+  A.ok(!has(/class="meters"/));
   A.equal(state().intro,undefined);
   reload(false);
   A.ok(!has(/Skip intro/));
 });
 
-test('the meters stay in view after a pass or fall without exposing the whole road', () => {
+test('an unused meter stays hidden after a pass or fall', () => {
   const A = require('node:assert/strict');
   for (const pass of [false,true]) {
     const s = E.newRun(7);
@@ -811,7 +809,7 @@ test('the meters stay in view after a pass or fall without exposing the whole ro
     A.equal(Boolean(state().way.channel.pending),!pass);
     reload(false);
     A.ok(!has(/class="path"|Show full road/));
-    A.equal((app.innerHTML.match(/class="stat bill/g) || []).length,3);
+    A.ok(!has(/class="meters"/));
   }
 });
 
@@ -825,7 +823,7 @@ test('only a new game replays the introduction, even with Dev remembered', () =>
   A.equal(state().run,2);
   A.equal(state().intro,undefined);
   A.ok(!has(/class="path"|Show full road/));
-  A.equal((app.innerHTML.match(/class="stat bill/g) || []).length,3);
+  A.deepEqual(meterNames(),['Load']);
   const win = state();
   win.over = {kind:'win',win:true};
   store['plebtown-pt050-run'] = JSON.stringify(win);
@@ -886,4 +884,80 @@ test('closing a conversation after a loss never triggers a second recap', () => 
   click({ui:'chat'});
   A.ok(!has(/class="discoveries"/));
   A.ok(!has(/id="question"/));
+});
+
+function meterNames() {
+  return [...app.innerHTML.matchAll(/<div class="stat bill[^"]*"[^>]*><span class="k">([^<]+)/g)].map(m=>m[1]);
+}
+
+test('the test previews working costs, then keeps only bills the player has incurred', () => {
+  const A = require('node:assert/strict');
+  const s = E.newRun(7);
+  s.intro = 'play';
+  store = {'plebtown-pt050-run':JSON.stringify(s)};
+  load('');
+  A.deepEqual(meterNames(),[]);
+  click({key:'get:0'}); // Cortex is carried.
+  A.deepEqual(meterNames(),[]);
+  click({key:'leave'});
+  A.deepEqual(meterNames(),['Debt']);
+  click({key:'begin'});
+  A.deepEqual(meterNames(),['Debt']);
+  const known = () => JSON.parse(store['plebtown-pt050-known']).seen;
+  A.ok(!known()['bill:debt'] && !known()['bill:offload']);
+  click({key:'work:1'});
+  A.ok(known()['bill:debt']);
+  click({ui:'new'});
+  reload(false);
+  A.equal(state().bills.debt,0);
+  A.deepEqual(meterNames(),['Debt']);
+});
+
+test('an unused cost previews only during a test, including doses and free actions', () => {
+  const A = require('node:assert/strict');
+  const s = E.newRun(7);
+  E.apply(s,{type:'leave'});
+  const show = () => {
+    store = {'plebtown-pt050-run':JSON.stringify(s)};
+    load('');
+    return meterNames();
+  };
+  s.parts[0].cond=0;
+  s.parts[1].id='cortex';
+  A.deepEqual(show(),['Offload']);
+  s.doses=['insulation'];
+  A.deepEqual(show(),['Offload','Load']);
+  s.doses=[];
+  s.parts[2].id='lung';
+  A.deepEqual(show(),['Offload','Load']);
+  s.parts[0].cond=1;
+  A.deepEqual(show(),['Debt','Offload','Load']);
+  s.parts[1].shown=false;
+  A.deepEqual(show(),['Debt','Load']);
+  s.bills.offload=2;
+  A.deepEqual(show(),['Debt','Offload','Load']);
+});
+
+test('only the paid stop actions preview a bill, and paying off a bill keeps its meter', () => {
+  const A = require('node:assert/strict');
+  const s = E.newRun(7);
+  s.parts[0].id='transit';
+  const visit = id => {
+    s.stop.thing={kind:'supply',id};
+    store = {'plebtown-pt050-run':JSON.stringify(s)};
+    load('');
+  };
+  visit('clinic');
+  A.ok(has(/data-key="route:1"/));
+  A.deepEqual(meterNames(),[]);
+  visit('desk');
+  A.deepEqual(meterNames(),['Offload']);
+  visit('lender');
+  A.deepEqual(meterNames(),['Debt']);
+  click({key:'borrow'});
+  click({key:'repay:debt'});
+  A.equal(state().bills.debt,0);
+  click({key:'leave'});
+  reload(false);
+  A.deepEqual(meterNames(),['Debt']);
 });

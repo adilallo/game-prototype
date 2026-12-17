@@ -12,7 +12,7 @@
 
 [icons.js](../game/icons.js) holds the temporary SVG objects. The reflective player bust takes its cue from the Terminal Sequence character selector. The same object follows each stop, test and track across views. Shared metal, glass and pearl gradients can be replaced together. Use the 48-unit view box to replace individual drawings without changing interactions. The six family signs remain flat and separate so role, family and individual part can be read independently.
 
-The eventual HUD includes the entire playable interface over a 3D journey. Whether the player walks or moves automatically remains open. The prototype shows the three meters together in its existing status strip.
+The eventual HUD includes the entire playable interface over a 3D journey. Whether the player walks or moves automatically remains open. The prototype uses its existing status strip to preview relevant bills. A preview does not add a discovery. Once incurred, a bill stays visible through the saved knowledge record.
 
 The backdrop in [game/art](../game/art/terminal-study.png) is the existing depth 3 Terminal Sequence reference study, copied unchanged from `depth-3-reference-v2-terminal-sequence.png`. It is a placeholder for the art pass. Replace `--world` in [style.css](../game/style.css) to swap the still. Keep text and controls out of the image. A centered crop must work in both portrait and landscape.
 

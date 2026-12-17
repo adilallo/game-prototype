@@ -655,8 +655,8 @@ aside .logfold { padding-bottom:0; }
   .top > div:has([data-ui=panel]) { width:100%; }
   .top [data-ui=panel] { margin-right:auto; }
   .status { gap:6px 12px; padding-block:6px; }
-  .meters { display:grid; grid-template-columns:repeat(3,1fr); align-items:start; gap:8px; width:100%; }
-  .meters .k, .meters .warn { width:100%; }
+  .meters:has(.bill + .bill) { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; align-items:start; gap:8px; width:100%; }
+  .meters .bill:not(:only-child) .k, .meters .warn { width:100%; }
   .stat { gap:4px; flex-wrap:wrap; }
   .stat .k { font-size:10px; }
   .stat .v { font-size:16px; }
