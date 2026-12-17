@@ -228,7 +228,9 @@ test('both crossings meet their destination without changing a deal or revealing
     const phase = leg % 2 ? 'result' : 'stop';
     const start = Object.freeze({step, phase, run: 1, parts: []});
     const next = leg % 2 ? {step: step + 1, phase: 'stop'} : {step, phase: 'setup'};
-    const route = crossing(start);
+    const inbound = phase === 'result';
+    const route = crossing(inbound ? {...start, ...next} : start, null, inbound);
+    assert.equal(route.origin, position(start));
     assert.equal(route.leg, leg);
     assert.equal(route.distance, 0);
     route.sail();
@@ -267,5 +269,55 @@ test('cruise, pause, reverse and resume preserve position on the current crossin
   resumed.advance(10, 0, 0);
   assert.equal(resumed.arrived, true);
   assert.equal(crossing({...start, run: 4}, saved).distance, 0);
-  assert.equal(crossing({...start, phase: 'result'}, saved).distance, 0);
+  assert.equal(crossing(start, saved, true).distance, 0);
+});
+
+test('first approach and walk from a remnant resume without taking another step', async () => {
+  const {crossing, position} = await import('../game/journey/route.js');
+  for (const step of [0, 3]) {
+    const stop = {step, phase: 'stop', stop: 'heap', run: 1, parts: []};
+    const route = crossing(stop, null, true, step !== 0);
+    assert.equal(route.origin, position(step ? {step, phase: 'body'} : {intro: 'parts'}));
+    route.advance(1, 1, 0.1);
+    const save = route.snapshot();
+    const again = crossing(stop, save, true);
+    assert.deepEqual(again.snapshot(), save);
+    again.sail();
+    again.advance(20, 0, 0);
+    assert.equal(again.origin + again.distance, position(stop));
+    assert.equal(crossing(stop, save).distance, 0);
+  }
+});
+
+test('each stop stays on its own site through approach and docking, then clears on departure', async () => {
+  const T = await import('../game/journey/vendor/three.module.min.js');
+  const {stations, socket} = await import('../game/journey/stations.js');
+  const {stride} = await import('../game/journey/route.js');
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(50, 1.5, 0.1, 165);
+  const show = stations(scene);
+  const {data} = presentation(true);
+  for (const [stop, place] of Object.entries(data.STOPS)) {
+    const view = {step: 1, phase: 'stop', stop, intro: 'play'};
+    const model = show(view, camera, {inbound: true});
+    assert.ok(model.visible && model.children.length > 0);
+    assert.equal(model.position.z, -stride - 9);
+    camera.position.z = -stride;
+    assert.equal(show(view, camera, null), model);
+    for (const mesh of model.children) {
+      mesh.geometry.computeBoundingSphere();
+      assert.ok(Number.isFinite(mesh.geometry.boundingSphere.radius) && mesh.geometry.boundingSphere.radius > 0);
+    }
+    if (place.offers) {
+      const mounts = Array.from({length: place.offers}, (_, i) =>
+        socket(model, stop, i, place.offers, new T.Vector3())
+      );
+      assert.equal(new Set(mounts.map((v) => v.x)).size, place.offers);
+      assert.ok(mounts.every((v) => v.z > model.position.z && v.z < camera.position.z));
+    }
+    assert.equal(show(view, camera, {inbound: false}), null);
+    assert.equal(model.visible, false);
+  }
+  assert.equal(scene.children.length, Object.keys(data.STOPS).length);
+  assert.equal(show({phase: 'result', stop: 'heap'}, camera, null), null);
 });

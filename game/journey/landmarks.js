@@ -49,7 +49,7 @@ export function landmarks(scene) {
       if (j % 6 === 0) put(root, ray, brass, side * 1.45, 0.05, -j, 2, 0.24, 2);
     }
   return function update(course, time) {
-    root.visible = !!course;
+    root.visible = !!course && !course.inbound;
     if (!course) return;
     root.position.z = -course.origin - 8;
     portal.position.set(0, 2.2, -length - 3.5);

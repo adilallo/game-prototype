@@ -1,11 +1,12 @@
-import {crossing, length} from './route.js';
+import {crossing} from './route.js';
 
 // All movement is local to this tab. A redraw (including Messages or a swap)
 // remounts the controls without moving the ship or spending the departure.
 export function voyage(hud, ui, redraw) {
   const app = document.getElementById('app');
   const storageKey = window.PLEB_LOG.PREFIX + 'crossing';
-  let course,
+  let previous,
+    course,
     gate,
     panel,
     committing = false,
@@ -32,6 +33,7 @@ export function voyage(hud, ui, redraw) {
   }
   function stop() {
     course = null;
+    ui.release();
     document.body.classList.remove('sailing');
     panel?.remove();
     panel = null;
@@ -74,12 +76,22 @@ export function voyage(hud, ui, redraw) {
           <button class="sail"></button><button class="land">Arrive</button></div>
       </div>
       <p class="sail-help"></p>`;
-    panel.querySelector('.heading span').textContent = course.destination;
+    panel.querySelector('.heading span').textContent = course.inbound
+      ? window.PLEB_DATA.STOPS[hud.current.stop]?.name || 'Stop'
+      : 'Test';
+    if (course.inbound) {
+      const approach = document.createElement('button');
+      approach.className = 'approach';
+      approach.textContent = 'Approach';
+      approach.onclick = cruise;
+      panel.append(approach);
+    }
     panel.querySelector('.sail').onclick = cruise;
     panel.querySelector('.land').onclick = finish;
     panel.querySelector('.back').onclick = () => {
-      if (course.distance === 0) stop();
-      else {
+      if (course.distance === 0) {
+        if (!course.inbound) stop();
+      } else {
         course.sail(0);
         redraw();
       }
@@ -91,8 +103,12 @@ export function voyage(hud, ui, redraw) {
   }
   function update() {
     if (!panel) return;
-    const remaining = Math.ceil(length - course.distance);
-    panel.querySelector('.stream i').style.width = (100 * course.distance) / length + '%';
+    if (course.inbound && course.arrived) {
+      stop();
+      return;
+    }
+    const remaining = Math.ceil(course.span - course.distance);
+    panel.querySelector('.stream i').style.width = (100 * course.distance) / course.span + '%';
     const stamp = [course.moving, remaining, course.distance === 0].join('/');
     if (signature === stamp) return;
     signature = stamp;
@@ -100,7 +116,11 @@ export function voyage(hud, ui, redraw) {
     panel.querySelector('.sail').hidden = course.arrived && !course.moving;
     panel.querySelector('.land').hidden = !course.arrived || course.moving;
     panel.querySelector('.sail').textContent = course.moving ? 'Pause' : 'Cruise';
-    panel.querySelector('.land').textContent = course.destination === 'Test' ? 'Enter test' : 'Dock';
+    panel.querySelector('.land').textContent = 'Enter test';
+    if (course.inbound) {
+      panel.querySelector('.approach').hidden = course.moving;
+      panel.querySelector('.back').hidden = course.distance === 0;
+    }
     panel.querySelector('.back').textContent = course.distance === 0 ? 'Return' : '↶';
     if (course.arrived && !course.moving) {
       panel.querySelector('.sail-help').textContent = matchMedia('(pointer:coarse)').matches
@@ -114,15 +134,30 @@ export function voyage(hud, ui, redraw) {
       : 'W / S to travel  ·  A / D to steer  ·  Space to ' + (course.moving ? 'pause' : 'cruise');
   }
   function bind() {
-    gate = app.querySelector('.beacon [data-key=leave],.beacon [data-key=continue]');
+    const view = hud.current,
+      from = previous;
+    previous = view;
+    // A stop is only drawn after the ordinary Continue or Walk action.
+    // Don't inspect future draws to prepare the scenery.
+    const onward = app.querySelector('.beacon [data-key=continue]');
+    if (onward) onward.textContent = 'Continue to next stop';
+    gate = app.querySelector('.beacon [data-key=leave]');
     if (!gate || hud.current.ending || document.body.classList.contains('offline')) {
       if (course) stop();
       return;
     }
-    const view = hud.current;
     const saved = restore();
-    const candidate = crossing(view, saved);
-    if (course && course.leg === candidate.leg && view.run === course.run) {
+    const entering =
+      from &&
+      from.run === view.run &&
+      (from.phase === 'result' || from.phase === 'body' || (from.intro === 'parts' && view.intro === 'play'));
+    const inbound = entering || course?.inbound || (!from && saved?.inbound === true);
+    const candidate = crossing(view, entering ? null : saved, Boolean(inbound), from?.phase === 'body');
+    if (entering) {
+      course = candidate;
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) course.sail();
+      persist();
+    } else if (course && course.leg === candidate.leg && view.run === course.run) {
       course.key = candidate.key;
       course.halt();
       persist();
@@ -131,7 +166,7 @@ export function voyage(hud, ui, redraw) {
       if (saved?.key === candidate.key) course = candidate;
     }
     if (course) mount();
-    gate.textContent = view.phase === 'stop' ? 'Travel to test' : 'Travel onward';
+    gate.textContent = 'Travel to test';
     gate.addEventListener('click', (e) => {
       if (committing || document.body.classList.contains('offline')) return;
       e.stopPropagation();

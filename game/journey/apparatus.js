@@ -1,4 +1,3 @@
-import {stride} from './route.js';
 import * as T from './vendor/three.module.min.js';
 import {metal, surface, tissue} from './materials.js';
 
@@ -78,21 +77,8 @@ function tally() {
   };
 }
 
-function station() {
-  const group = new T.Group();
-  const post = new T.Mesh(new T.CylinderGeometry(0.09, 0.24, 1.8, 16), black);
-  const halo = new T.Mesh(ring, bronze);
-  halo.scale.setScalar(0.18);
-  halo.position.y = 1.23;
-  const lamp = new T.Mesh(hub, glow);
-  lamp.position.y = 1.23;
-  group.add(post, halo, lamp);
-  return group;
-}
-
 export function apparatus(scene) {
-  const frame = new T.Group(),
-    posts = [station(), station()];
+  const frame = new T.Group();
   const hoop = new T.Mesh(ring, bronze),
     inner = new T.Mesh(ring, glow);
   inner.scale.set(0.94, 0.94, 0.26);
@@ -103,25 +89,11 @@ export function apparatus(scene) {
   price.panel.position.y = 2.35;
   price.panel.position.z = 0.16;
   frame.add(price.panel);
-  scene.add(frame, ...posts);
+  scene.add(frame);
 
-  return (view, z, time, hit, mobileY, sailing) => {
+  return (view, z, time, hit, mobileY) => {
     const moving = view.phase === 'act' || view.phase === 'setup';
     frame.visible = moving && !view.ending;
-    posts.forEach((post, i) => {
-      post.visible =
-        !sailing &&
-        !['heap', 'dispensary'].includes(view.stop) &&
-        view.phase === 'stop' &&
-        view.intro !== 'wake' &&
-        view.intro !== 'parts' &&
-        !view.ending;
-      if (!post.visible) return;
-      const s = i ? 1 : -1;
-      post.position.set(s * 1.85, 0.1, -view.step * stride - 10);
-      post.rotation.y = -s * 0.48;
-      post.scale.y = 1 + ['heap', 'lender', 'clinic', 'certifier', 'desk', 'dispensary'].indexOf(view.stop) * 0.12;
-    });
     if (!frame.visible) return;
     const [count, sets, length] = layouts[view.test] || layouts.ordinary;
     frame.position.set(0, mobileY === null ? 2.61 : 2.2 + mobileY * 1.4, z - 3.3);

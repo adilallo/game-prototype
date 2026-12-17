@@ -7,8 +7,8 @@ Run `npm run start:3d` and visit [the passage](http://127.0.0.1:8093/journey.htm
 ## A first visit
 
 1. Turn on the speaker if you want sound. Inspect the opening body and compare its value with the target. Each orbiting part wears its family sign.
-2. At the scrap heap, **drag on the water** or use **WASD** or the **arrow keys**. Steer left or right toward the salvage. Moving forward selects the way onward. Click or tap a part to inspect its cost and actions.
-3. Hover only lights the rim. The readout stays open after an explicit selection. Select the same object again, press Escape or use × to release. Objects on plinths are available at this stop. The lower arc shows equipped parts. Doses sit on the left and carried parts on the right. **1–5** selects by position in the arc. Point directly at an orbiting part to find its larger counterpart.
+2. Approach the scrap heap. **Drag on the water** or use **WASD** or the **arrow keys**. At the heap, choose one of the two named parts held in the flesh. Click or tap to inspect its condition and actions. Recovering one leaves a gap in the heap and moves the part to your HUD.
+3. Hover only lights the rim. The readout stays open after an explicit selection. Select the same object again, press Escape or use × to release. The lower arc shows equipped parts. Doses sit on the left and carried parts on the right. **1–5** selects by position in the arc. Point directly at an orbiting part to find its larger counterpart.
 4. Choose an action from the readout. **E** confirms the single available action, a highlighted legal target or the forward button when it displays E. For several actions, choose the one you want from the readout. To swap a carried part into view, choose **Swap in** and select a lit replacement. On small displays, **More** expands the turn details and log.
 5. Choose **Travel to test**. Explore the water as described below, then enter the test at the ring. Compare Hold with using a part. Inspect the gauge preview and watch the ring close with each turn. Open **Messages** or **What you know**. After a fall, leave a reply half finished and wake again. Look for the remnant on the road and finish your reply later.
 6. For a closer look, **H** or the eye hides the HUD. Drag horizontally or use left and right to orbit. Scroll or use up and down to zoom. Press **H**, Escape or the eye to return.
@@ -18,11 +18,12 @@ Hardware rendering runs the passage continuously. Reduced motion and detected so
 
 ## On the water
 
-Each of the six stops leads to a test. The first five tests also have an outbound passage to the next stop. The way back stays open until you confirm arrival.
+Each stop leads to a test. After passing a test, **Continue to next stop** commits the existing Continue action at departure. The game can then show the destination it actually dealt. Reversing on that approach moves you back along the passage without undoing the decision. There are no extra encounters between stops.
 
 - Hold **W/S** or up/down to go forward or reverse. **A/D** or left/right steers across the channel. On touch, hold the water ahead to advance and drag left or right to steer. Hold below the body to reverse.
-- **Cruise** or Space starts and pauses travel. The curved arrow sails back to the start. Choose **Return** there to revisit your departure point. With normal motion the body cruises to the arrival ring and waits for confirmation. With reduced motion it waits at departure.
-- Select **Enter test** or **Dock** at the ring, or press **E** with the part readout closed. Only that confirmation sends the original departure action to the shared UI. Inspecting a part pauses cruise. Explicit part actions still use normal rules and prices.
+- **Cruise** or Space starts and pauses travel. The curved arrow sails back to the start. On the way to a test, choose **Return** at the start to revisit the stop. Normal motion starts cruise automatically. With reduced motion, choose **Approach** or **Cruise** to start moving.
+- Select **Enter test** at the ring, or press **E** with the part readout closed. Only this confirmation sends the original Leave action. Inspecting a part pauses cruise.
+- Approaching a stop brings its controls into reach automatically. Select the Clinic cross or Certifier press, then choose a lit part in the HUD or on the body. Press Escape to cancel. Choose doses from the Dispensary shelf, borrow at the Lender’s scales or set a route at the Assistant’s desk. Prices and available actions come from the shared UI.
 - Your position on the current crossing resumes after a same-tab refresh where session storage is available. This checkpoint is separate from the body save, conversation, knowledge map and run log. Practice starts directly at a test.
 
 ## Design choices
@@ -46,7 +47,9 @@ All paths below are relative to [game/journey](../game/journey/). [journey.html]
 | 3D controls | `rig.js`, `spatial.js`, `spatial.css` | Place offers in the mirrored world and project their hit targets. Draw the other models through a second perspective camera after clearing depth. Transparent buttons set their positions. Keep the original availability, preview, costs, target selection and action handlers. |
 | Crossings | `route.js`, `voyage.js` | The route sets the distance between encounters. The voyage controller owns the controls and tab checkpoint. |
 | Passage | `landmarks.js` | Draw the arrival ring and lights along the water. |
-| Gate and stops | `apparatus.js` | Replace the station meshes or the `layouts` entries. Each row sets the number of arms, concentric sets and reach. Use the current public test ID. |
+| Stops | `stations.js`, `heap.js` | Each stop has a builder keyed by public ID. Local coordinates place the site, its controls and its parts together. The heap batches curved anatomical meshes by material. Update `socket` when moving the two heap parts or the three dispensary bottles. |
+| Services | `services.js` | Project existing stop actions onto each site. Targeted devices delegate to the original part buttons. |
+| Test gate | `apparatus.js` | Replace the gate meshes or the `layouts` entries. Each row sets the number of arms, concentric sets and reach. Use the current public test ID. |
 | Drawings | `glyphs.js` | Replace an entry by ID with trusted inline SVG contents in a 48-unit square. The same drawing follows an object into the notebook and messages. Unspecified secondary marks use the shared icon library. |
 | Sound | `sound.js` | The speaker imports `score.toggle(currentView)`. Return the enabled state and use the journey event to follow public changes. The current instrument uses Web Audio oscillators. |
 | Text | `voices.js` | Change draft strings while retaining IDs, interpolation keys, and persona row lengths. Branching and assignment remain in the shared dialogue system. Saved menus, old tags and transcripts retain their original words. |

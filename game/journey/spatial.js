@@ -1,3 +1,4 @@
+import {service} from './services.js';
 // Bridge between the shared, action-owning interface and the two 3D spaces.
 // Keep the actual buttons, value counters and roll destinations alive. There is
 // no second action table and no hidden draw is needed to construct a model.
@@ -23,6 +24,7 @@ export function spatialHUD(hud, redraw) {
   let slots = [],
     selection = null,
     voyage,
+    terminal,
     glance,
     gate,
     advice,
@@ -33,6 +35,12 @@ export function spatialHUD(hud, redraw) {
     if (glance === slot) return;
     glance = slot;
     redraw();
+  }
+  function actionsFor(slot) {
+    if (!slot) return [];
+    return [...slot.info.querySelectorAll('button[data-key]:enabled')].filter(
+      (button) => !voyage?.course || !button.matches('[data-key^="heal:"],[data-key^="change:"]')
+    );
   }
   function choose(slot) {
     hint(null);
@@ -52,7 +60,7 @@ export function spatialHUD(hud, redraw) {
       slot.info.scrollTop = 0;
     }
     if (gate) gate.classList.toggle('ready', !slot && active());
-    const actions = slot?.info.querySelectorAll('button[data-key]:enabled');
+    const actions = actionsFor(slot);
     const pick = slot?.element.hasAttribute('data-pick');
     hud.preview?.(pick ? slot.hit : actions?.length === 1 ? actions[0] : app);
     if (advice) {
@@ -75,11 +83,15 @@ export function spatialHUD(hud, redraw) {
     redraw();
   }
   function activate() {
+    if (terminal?.armed) {
+      if (glance) terminal.apply(glance);
+      return;
+    }
     if (!selection && voyage?.course) return voyage.confirm();
     if (!selection && glance) return choose(glance);
     if (!selection) return gate?.getClientRects().length && gate.click();
     if (selection.element.hasAttribute('data-pick')) return selection.hit.click();
-    const choices = selection.info.querySelectorAll('button[data-key]:enabled');
+    const choices = actionsFor(selection);
     if (choices.length === 1) choices[0].click();
     else choices[0]?.focus();
   }
@@ -109,6 +121,10 @@ export function spatialHUD(hud, redraw) {
       info.append(make('div', 'vitals', ['Value ' + value, note, condition].filter(Boolean).join('   ·   ')));
     for (const e of element.querySelectorAll('.text,.change,.flags,.card-actions')) info.append(e);
     const slot = {id, element, hit, info, place, index, count};
+    if (place === 'offer') {
+      slot.socket = Number(element.dataset.socket ?? index);
+      slot.capacity = window.PLEB_DATA.STOPS[hud.current.stop]?.offers ?? count;
+    }
     slots.push(slot);
     element.classList.add('instrument');
     element.dataset.place = place;
@@ -123,12 +139,8 @@ export function spatialHUD(hud, redraw) {
     const nums = element.querySelector('.nums');
     if (nums) hit.append(nums);
     element.append(hit);
-    if (place === 'offer') {
-      const note = make(
-        'span',
-        'origin',
-        element.classList.contains('gone') ? 'Taken' : hud.current.stop === 'heap' ? 'Salvage' : 'For sale'
-      );
+    if (place === 'offer' && (hud.current.stop !== 'heap' || element.classList.contains('gone'))) {
+      const note = make('span', 'origin', element.classList.contains('gone') ? 'Taken' : 'For sale');
       hit.prepend(note);
     }
     if (element.querySelector('.checktoken')) element.classList.add('targeted');
@@ -137,7 +149,7 @@ export function spatialHUD(hud, redraw) {
     });
     hit.addEventListener('blur', () => hint(null));
     hit.addEventListener('click', () => {
-      if (element.hasAttribute('data-pick')) return;
+      if (element.hasAttribute('data-pick') || terminal?.apply(slot)) return;
       if (selection === slot) choose(null);
       else choose(slot);
     });
@@ -152,6 +164,7 @@ export function spatialHUD(hud, redraw) {
   function build() {
     observeOverflow.disconnect();
     slots = [];
+    terminal = null;
     selection = null;
     glance = null;
     gate = null;
@@ -210,6 +223,9 @@ export function spatialHUD(hud, redraw) {
         row('offer', [...offered.querySelectorAll('.card')]);
         offered.remove();
       }
+      if (s.stop && instance && !s.ending) {
+        terminal = service(s.stop, road, slots, redraw);
+      }
       gate = road.querySelector(
         '.stage .flow button:is([data-key=walk],[data-key=leave],[data-key=begin],[data-key=continue],[data-key=hold],[data-key=end])'
       );
@@ -244,7 +260,7 @@ export function spatialHUD(hud, redraw) {
                 'direction',
                 gate && slots.some((o) => o.element.classList.contains('gone'))
                   ? 'One part recovered.'
-                  : 'Choose a part from the water, or move on.'
+                  : 'Select a part to recover, or move on.'
               )
             );
         }
@@ -261,6 +277,7 @@ export function spatialHUD(hud, redraw) {
     return slots;
   }
   app.addEventListener('pointerdown', (e) => {
+    if (terminal?.armed && !e.target.closest('.service,.instrument')) terminal.cancel();
     if (selection && !e.target.closest('.instrument,.insight') && !dialog()) choose(null);
   });
   window.addEventListener('keydown', (e) => {
@@ -276,13 +293,14 @@ export function spatialHUD(hud, redraw) {
       return;
     if (e.defaultPrevented) return;
     if (e.key === 'Escape') {
-      if (selection) choose(null);
+      if (terminal?.armed) terminal.cancel();
+      else if (selection) choose(null);
       else if (app.querySelector('.reading')) app.querySelector('.reading .unfold').click();
       else app.querySelector('.pickbar [data-ui=cancel]')?.click();
     }
     if (/^[1-5]$/.test(e.key)) {
       const slot = slots.filter((item) => item.place === 'active')[Number(e.key) - 1];
-      if (slot) choose(slot);
+      if (slot && !terminal?.apply(slot)) choose(slot);
     }
     if (e.key.toLowerCase() === 'e' && active()) {
       e.preventDefault();
@@ -316,13 +334,14 @@ export function spatialHUD(hud, redraw) {
       voyage = travel;
     },
     release() {
+      terminal?.cancel();
       choose(null);
     },
     get glance() {
       return glance;
     },
-    get sailing() {
-      return Boolean(voyage?.course);
+    get controls() {
+      return terminal?.controls;
     },
     steer,
     point,

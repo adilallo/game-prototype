@@ -864,7 +864,7 @@
         html += '<div class="row">';
         th.offers.forEach((id, i) => {
           if (!id) return;
-          html += `<div class="card small dose"${window.PLEB_JOURNEY ? ` data-model="${id}"` : ''}><div class="card-top"><span class="role">Dose</span><span class="cost">costs 1 Load when used</span></div><div class="name">${esc(D.DOSES[id].name)}</div><div class="text">${esc(D.DOSES[id].text)}</div><div class="card-actions">${current['buy:' + i] ? button('buy:' + i) : `<span class="na">${th.done ? 'One a visit' : state.doses.length >= R.doseMax ? 'You hold all you can' : 'Not enough Credit'}</span>`}</div></div>`;
+          html += `<div class="card small dose"${window.PLEB_JOURNEY ? ` data-model="${id}" data-socket="${i}"` : ''}><div class="card-top"><span class="role">Dose</span><span class="cost">costs 1 Load when used</span></div><div class="name">${esc(D.DOSES[id].name)}</div><div class="text">${esc(D.DOSES[id].text)}</div><div class="card-actions">${current['buy:' + i] ? button('buy:' + i) : `<span class="na">${th.done ? 'One a visit' : state.doses.length >= R.doseMax ? 'You hold all you can' : 'Not enough Credit'}</span>`}</div></div>`;
         });
         html += '</div>';
       }

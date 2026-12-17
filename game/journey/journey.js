@@ -1,6 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {uniforms, atmosphere} from './materials.js';
 import {passage} from './passage.js';
+import {stations} from './stations.js';
 import {apparatus} from './apparatus.js';
 import {vessel} from './vessel.js';
 import {spatialHUD} from './spatial.js';
@@ -32,7 +33,8 @@ function start() {
   const size = new T.Vector2();
   const cave = passage(scene, mirror.texture, size);
   const body = vessel(scene);
-  const station = apparatus(scene);
+  const test = apparatus(scene),
+    quay = stations(scene);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const controls = cameraControls(canvas, hud, schedule);
   const ui = spatialHUD(hud, schedule);
@@ -119,9 +121,9 @@ function start() {
 
     const traveling = !wake && !inspect && !look && !exit;
     const bottom = mobile && traveling;
-    const pharmacy = bottom && view.stop === 'dispensary';
+    const docked = !course && !look && !wake && !inspect && view.phase === 'stop' && view.stop && !view.ending;
     const scale =
-      course && !look
+      (course || docked) && !look
         ? mobile
           ? 0.27
           : 0.36
@@ -131,23 +133,28 @@ function start() {
             ? 0.95
             : inspect
               ? 0.65
-              : pharmacy
-                ? 0.25
-                : bottom
-                  ? 0.37
-                  : exit
-                    ? 0.52
-                    : 0.61;
+              : bottom
+                ? 0.37
+                : exit
+                  ? 0.52
+                  : 0.61;
     const widthLimit = camera.aspect * (wake || inspect || look ? 1.65 : mobile ? 1.1 : 0.49);
     magnify = ease(magnify, Math.min(scale, widthLimit));
     const center = look ? 0.19 : wake ? 0.91 : inspect ? 1.72 : exit ? 1.04 : 0.34;
     // A phone has its own viewport between the status line and the controls.
-    const mobileY = bottom ? (fallen ? -0.72 : pharmacy ? -0.62 : -0.15) : null;
-    lift = ease(lift, course && !look ? -0.92 : (mobileY ?? (fallen ? -1.6 : center)));
+    const mobileY = bottom ? (fallen ? -0.72 : -0.15) : null;
+    lift = ease(
+      lift,
+      docked ? (mobile ? -0.86 : -1.08) : course && !look ? -0.92 : (mobileY ?? (fallen ? -1.6 : center))
+    );
     yaw = ease(yaw, look ? controls.yaw : 0);
     zoom = ease(zoom, look ? controls.zoom : 1);
     const sway = still || look ? 0 : controls.sway;
-    camera.position.set(0, 2.2 + Math.sin(elapsed * 0.3) * 0.04, -distance - drive.forward * 2.6);
+    camera.position.set(
+      0,
+      2.2 + Math.sin(elapsed * 0.3) * 0.04,
+      -distance - drive.forward * (docked ? 0.82 : 2.6)
+    );
     const z = camera.position.z - 8;
     // The orbit stays inside the canal even with the lens zoomed in.
     camera.position.x = Math.sin(yaw) * 1.65 + sway + drive.x * 0.42;
@@ -158,16 +165,18 @@ function start() {
     below.copy(camera);
     below.position.y *= -1;
     const axis = body(elapsed, view, open, hit, free, look ? null : ui.selection?.element.dataset.part);
-    station(view, z, elapsed, hit, mobileY, !!course);
+    test(view, z, elapsed, hit, mobileY);
+    camera.updateMatrixWorld();
+    const building = quay(view, camera, course, ui.controls);
     axis.rotation.y = -yaw * 0.75 + drive.x * 0.29;
     axis.rotation.z = drive.bank;
     axis.position.set(
       drive.x * Math.min(1.62, camera.aspect * 1.86),
       camera.position.y + lift + drive.forward * 0.34,
-      z - drive.forward * 1.48
+      z + (docked ? 0.95 : 0) - drive.forward * 0.48
     );
     axis.scale.setScalar(magnify);
-    mounts.update(elapsed, camera, z, dt, drive, axis);
+    mounts.update(elapsed, camera, dt, axis, building);
     scenery(course, elapsed);
     uniforms.tm.value = elapsed;
     uniforms.pulse.value = hit;

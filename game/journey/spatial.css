@@ -1060,8 +1060,9 @@
     max-height: none;
     min-height: 0;
   }
-  .spatial #app:has(.offer) {
-    max-height: 38svh;
+  .spatial #app:has(.service, .offer) .stage .flow .btn {
+    padding: 4px 10px;
+    min-height: 32px;
   }
   .spatial .road:not(.reading) .unfold {
     position: absolute;
@@ -1368,4 +1369,196 @@
 
 .sailing #app:has(.insight:not([hidden])) .sail-help {
   visibility: hidden;
+}
+
+/* A stop projects its real controls onto the machine. */
+.sailing .service,
+.sailing .insight :is([data-key^='heal:'], [data-key^='change:']),
+.spatial #app:has(.pickbar, .reading) .service {
+  display: none;
+}
+.navigation .approach,
+.service {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  text-align: center;
+  text-shadow: var(--shade);
+}
+.navigation .approach {
+  top: 33%;
+  left: 50%;
+  background: #170f1caa;
+  border: 1px solid #ffd0a16b;
+  border-radius: 24px;
+  padding: 7px 20px;
+}
+.service .operate,
+.service .btn {
+  display: block;
+  position: relative;
+  border-radius: 24px;
+  border: 1px solid #ffda98aa;
+  background: #130f20ed;
+  color: var(--snow);
+  font: 600 14px var(--title);
+  padding: 10px 17px;
+  min-height: 41px;
+  margin: 0 auto;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.service .flow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+.service .btn .cost,
+.service small {
+  color: var(--gold);
+  background: none;
+  font: 12px var(--mono);
+}
+.service .btn.fatal {
+  color: #ffaf9f;
+}
+.service .btn:disabled {
+  cursor: default;
+  opacity: 0.8;
+}
+.service button:enabled:hover,
+.service .operate[aria-pressed='true'] {
+  color: #221321;
+  background: var(--ice);
+}
+.service button:hover .cost,
+.service button:hover small {
+  color: inherit;
+}
+.service[data-stop='clinic'] .operate {
+  border-color: #88ffe2;
+}
+.service .operate::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 90%;
+  width: min(15vw, 18vh);
+  height: min(15vw, 18vh);
+  transform: translateX(-50%);
+  border-radius: 50%;
+}
+.service .operate span {
+  display: none;
+}
+.service.aiming .operate span {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.spatial #app:has(.aiming) .beacon {
+  display: none;
+}
+.rig .eligible .socket::after {
+  inset: -5%;
+  border-color: #81fff1;
+  box-shadow:
+    0 0 16px #48e7c699,
+    inset 0 0 16px #48e7c655;
+}
+.rig .instrument.eligible .name {
+  color: #aeffef;
+}
+.rig .instrument.broken.eligible {
+  opacity: 1;
+}
+.service .routes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 0;
+}
+.service .routes .btn {
+  width: 100%;
+  font-size: 13px;
+  padding: 6px 9px;
+  border-radius: 10px;
+}
+.service .routes .btn small {
+  font-size: 11px;
+  color: var(--ice);
+}
+.service .routes .choice-label {
+  grid-column: 1/-1;
+  font: 12px var(--mono);
+  color: var(--snow);
+  margin: 0;
+}
+.service .routes .choice-label .cost {
+  color: var(--gold);
+  background: #170d24b3;
+}
+.offline .service {
+  top: 46% !important;
+  left: 50% !important;
+}
+@media (max-width: 939px) {
+  .service .btn,
+  .service .operate {
+    min-height: 38px;
+    font-size: 13px;
+    padding: 7px 12px;
+  }
+  .service .routes .btn {
+    padding: 4px 7px;
+  }
+  .service .routes .choice-label {
+    font-size: 10px;
+  }
+  .course .heading {
+    font-size: 16px;
+  }
+  .service .operate::before {
+    width: 23vw;
+    height: 10svh;
+  }
+}
+
+@media (max-width: 939px) and (orientation: portrait) {
+  .spatial #app .beacon:has([data-key='leave']) {
+    top: 70svh;
+  }
+  .spatial .beacon button[data-key='leave'] {
+    min-height: 34px;
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+}
+
+@media (max-height: 730px) and (orientation: portrait) {
+  .spatial #app:has([data-key='leave']) .status {
+    gap: 2px 7px;
+  }
+  .spatial #app:has([data-key='leave']) .bill .pips {
+    display: none;
+  }
+  .spatial #app:has([data-key='leave']) .stage > .eyebrow:first-child {
+    display: inline;
+    font-size: 10px;
+    margin-right: 5px;
+  }
+  .spatial #app:has([data-key='leave']) .stage > h2 {
+    display: inline;
+    font-size: 18px;
+  }
+  .spatial #app:has([data-key='leave']) .status .bill {
+    flex-wrap: nowrap;
+    justify-content: center;
+    padding-block: 1px;
+  }
+  .spatial #app:has([data-key='leave']) .bill .k {
+    flex: none;
+    width: auto;
+  }
 }

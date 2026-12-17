@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import {socket} from './stations.js';
 import {organ} from './organs.js';
 import {metal, surface} from './materials.js';
 
@@ -7,14 +8,6 @@ import {metal, surface} from './materials.js';
 const gold = metal(1);
 const rail = new T.TorusGeometry(1.24, 0.024, 8, 72);
 const rim = new T.TorusGeometry(1.1, 0.035, 8, 72);
-const anchor = new T.CylinderGeometry(0.53, 0.26, 1, 24);
-const glass = surface(
-  `
-  float fres=pow(1.-abs(dot(N,V)),1.5);
-  gl_FragColor=vec4(mix(rock,light,fres),.57);
-`,
-  {transparent: true, depthWrite: false}
-);
 const lit = surface('gl_FragColor=vec4(light*1.6,1.);');
 const target = new T.MeshBasicMaterial({color: 0xff6057});
 const at = new T.Vector3();
@@ -28,12 +21,6 @@ function mount(slot) {
   collar.position.y = -0.98;
   group.add(model, gimbal, collar);
   const offer = slot.place === 'offer';
-  if (offer) {
-    const base = new T.Mesh(anchor, glass);
-    base.position.y = -2.87;
-    base.scale.set(1.66, 3.8, 1.66);
-    group.add(base);
-  }
   return {group, model, gimbal, collar, offer, slot};
 }
 
@@ -57,7 +44,29 @@ export function rig(scene, hud, ui, redraw) {
     observer.disconnect();
     band.clear();
     objects.clear();
+    // A recovered part leaves its socket in the world and joins the HUD.
+    // Match the actual vacancy and new UID, including duplicate part types.
+    const source = items.find(
+      ({offer, group, slot}) =>
+        offer &&
+        group.visible &&
+        slots.some(
+          (next) =>
+            next.place === 'offer' &&
+            next.index === slot.index &&
+            next.id === slot.id &&
+            next.element.classList.contains('gone')
+        )
+    );
+    const before = new Set(items.map((item) => item.slot.element.dataset.part));
     items = slots.map(mount);
+    if (source) {
+      const received = items.find(
+        ({slot}) =>
+          slot.id === source.slot.id && slot.element.dataset.part && !before.has(slot.element.dataset.part)
+      );
+      if (received) received.transfer = {start: source.group.position.clone(), scale: source.group.scale.x, t: 0};
+    }
     for (const item of items) {
       (item.offer ? objects : band).add(item.group);
       if (!item.offer) observer.observe(item.slot.hit);
@@ -75,6 +84,7 @@ export function rig(scene, hud, ui, redraw) {
       const z = 6.5 - Math.abs(x) * 2;
       const height = 2 * z * Math.tan((lens.fov * Math.PI) / 360);
       item.group.position.set(x * height * lens.aspect, y * height, -z);
+      if (item.transfer) item.transfer.end = item.group.position.clone();
       item.group.lookAt(0, 0, 0);
       item.size = ((height * box.width) / innerHeight) * 0.375;
     }
@@ -129,7 +139,7 @@ export function rig(scene, hud, ui, redraw) {
     path.getPoint(1 - ((time * 0.61) % 1), bead.position);
     wire.visible = bead.visible = true;
   }
-  function update(time, camera, z, dt, drive, axis) {
+  function update(time, camera, dt, axis, building) {
     if (dirty) measure();
     camera.updateMatrixWorld();
     const compact = innerWidth < 940;
@@ -137,19 +147,22 @@ export function rig(scene, hud, ui, redraw) {
       const {slot, group, model, gimbal, collar, offer} = item;
       const selected = slot === ui.selection;
       const targeted = slot.element.classList.contains('targeted');
-      const pick = slot.element.hasAttribute('data-pick');
+      const pick = slot.element.hasAttribute('data-pick') || slot.element.classList.contains('eligible');
       const broken = slot.element.classList.contains('broken');
       item.focus = dt ? T.MathUtils.damp(item.focus || 0, Number(selected), 12, dt) : Number(selected);
       const f = item.focus;
       const bob = Math.sin(time * 1.7 + slot.index * 0.78);
       let size = item.size;
       if (offer) {
-        const n = slot.count;
-        const wide = Math.min(1, camera.aspect * (compact ? 0.98 : 0.84));
-        const side = (slot.index - (n - 1) * 0.5) * (n === 2 ? 3.57 : 2.04);
-        const height = compact && n === 3 ? 2.45 : 2.27 - (n === 3 && slot.index === 1 ? 0.97 : 0);
-        group.position.set(side * wide, height, z + 1.45 - 0.45 * drive.forward);
-        size = Math.min(n === 2 ? 0.42 : 0.34, camera.aspect * (n === 2 ? 0.52 : 0.43));
+        if (!building) {
+          group.visible = false;
+          continue;
+        }
+        const pile = hud.current.stop === 'heap';
+        collar.visible = !pile;
+        gimbal.visible = !pile || selected || slot === ui.glance;
+        socket(building, hud.current.stop, slot.socket, slot.capacity, group.position);
+        size = (pile ? 0.49 : 0.345) * building.scale.x;
         group.lookAt(camera.position);
         group.rotation.x = 0;
         at.copy(group.position).project(camera);
@@ -159,8 +172,26 @@ export function rig(scene, hud, ui, redraw) {
         const diameter = (size * 2.58 * innerHeight) / (0.933 * (camera.position.z - group.position.z));
         style.setProperty('--size', Math.max(43, diameter) + 'px');
       }
+      if (item.transfer) {
+        const move = item.transfer;
+        move.t = dt ? Math.min(1, move.t + dt / 0.68) : 1;
+        const f = T.MathUtils.smootherstep(move.t, 0, 1);
+        at.copy(move.start).project(camera);
+        at.z = move.end.clone().project(lens).z;
+        at.unproject(lens);
+        group.position.lerpVectors(at, move.end, f);
+        group.position.y += Math.sin(f * Math.PI) * 0.52;
+        group.lookAt(0, 0, 0);
+        const startSize =
+          (move.scale *
+            (-move.end.z / camera.position.distanceTo(move.start)) *
+            Math.tan((camera.fov * Math.PI) / 360)) /
+          Math.tan((lens.fov * Math.PI) / 360);
+        size = T.MathUtils.lerp(startSize, size, f);
+        if (move.t === 1) delete item.transfer;
+      }
       group.scale.setScalar(size * (1 + f * (compact ? 0.1 : 0.21)) * (broken ? 0.72 : 1));
-      group.visible = !(offer && ui.sailing) && !slot.element.classList.contains('gone');
+      group.visible = !slot.element.classList.contains('gone');
       model.position.y = 0.052 * bob;
       model.rotation.set(
         0.105 * Math.sin(time + slot.index),
