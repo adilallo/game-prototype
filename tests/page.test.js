@@ -383,7 +383,7 @@ test('help reveals reserve, repeat and bill details as encountered', () => {
   click({ui:'panel'});
   assert.ok(has(/Hold puts the roll/));
   assert.ok(has(/Any bill at 4/));
-  assert.ok(has(/Escape leaves none/));
+  assert.ok(!has(/Escape leaves|four-turn final|first five passes/));
   assert.ok(!has(/Carried parts give|Each extra use|Each turn you start/));
   store['plebtown-pt050-known'] = JSON.stringify({seen:{carry:true,again:true,'bill:offload':true,ask:true,level:true}});
   load('');
@@ -750,6 +750,10 @@ test('a fresh game reveals the actual body and heap before the first test, witho
   delete dealt.intro;
   A.deepEqual(dealt,original);
   A.deepEqual(known().recent,['stop:heap']);
+  A.equal((app.innerHTML.match(/class="stat bill/g) || []).length,3);
+  A.ok(has(/class="meters".*Debt.*Offload.*Load/));
+  A.ok(!has(/class="path"|Show full road|class="outlook"/));
+  A.ok(!Object.keys(known().seen).some(key => key.startsWith('bill:')));
   const pins = () => {
     click({ui:'panel'});
     const ids = [...app.innerHTML.matchAll(/data-pin="(\w+)"/g)].map(m=>m[1]);
@@ -767,7 +771,8 @@ test('a fresh game reveals the actual body and heap before the first test, witho
   delete turn.intro;
   A.deepEqual(state(),turn);
   A.ok(known().seen['big:'+turn.schedule[0]]);
-  A.ok(has(/class="path"/));
+  A.ok(!has(/class="path"|Show full road/));
+  A.equal((app.innerHTML.match(/class="stat bill/g) || []).length,3);
   A.ok(pins().includes('road'));
 });
 
@@ -781,13 +786,14 @@ test('skipping the introduction keeps the deal and does not replay it on a retry
   A.deepEqual(state(),s);
   click({ui:'new'});
   A.equal(state().run,1);
-  A.ok(has(/class="path"/));
+  A.ok(!has(/class="path"|Show full road/));
+  A.equal((app.innerHTML.match(/class="stat bill/g) || []).length,3);
   A.equal(state().intro,undefined);
   reload(false);
   A.ok(!has(/Skip intro/));
 });
 
-test('resolving the first test opens the road on a pass or a fall', () => {
+test('the meters stay in view after a pass or fall without exposing the whole road', () => {
   const A = require('node:assert/strict');
   for (const pass of [false,true]) {
     const s = E.newRun(7);
@@ -804,7 +810,8 @@ test('resolving the first test opens the road on a pass or a fall', () => {
     A.equal(state().intro,undefined);
     A.equal(Boolean(state().way.channel.pending),!pass);
     reload(false);
-    A.ok(has(/class="path"/));
+    A.ok(!has(/class="path"|Show full road/));
+    A.equal((app.innerHTML.match(/class="stat bill/g) || []).length,3);
   }
 });
 
@@ -817,7 +824,8 @@ test('only a new game replays the introduction, even with Dev remembered', () =>
   click({ui:'new'});
   A.equal(state().run,2);
   A.equal(state().intro,undefined);
-  A.ok(has(/class="path"/));
+  A.ok(!has(/class="path"|Show full road/));
+  A.equal((app.innerHTML.match(/class="stat bill/g) || []).length,3);
   const win = state();
   win.over = {kind:'win',win:true};
   store['plebtown-pt050-run'] = JSON.stringify(win);
@@ -834,7 +842,7 @@ test('only a new game replays the introduction, even with Dev remembered', () =>
   A.ok(has(/class="devbar"/));
 });
 
-test('the heap, test and first actions produce a single recap after the final check', () => {
+test('the opening recap focuses on three rules and leaves the other discoveries on the map', () => {
   const A = require('node:assert/strict');
   const s = E.newRun(7);
   s.intro = 'play';
@@ -855,9 +863,13 @@ test('the heap, test and first actions produce a single recap after the final ch
   }
   A.ok(state().test.result.pass);
   A.equal((app.innerHTML.match(/class="discoveries"/g) || []).length,1);
-  for (const key of ['stop:heap','carry','tests','system','market','checks','bill:debt','again','pay'])
-    A.equal((app.innerHTML.match(new RegExp('data-clue="'+key+'"','g')) || []).length,1,key);
-  A.ok(!has(/data-clue="big:/));
+  const basics = ['tests','market','checks'];
+  A.deepEqual([...app.innerHTML.matchAll(/data-clue="([^"]+)"/g)].map(m=>m[1]),basics);
+  const known = JSON.parse(store['plebtown-pt050-known']);
+  A.deepEqual(known.arrivals,basics);
+  for (const key of ['stop:heap','carry','system','bill:debt','pay']) A.ok(known.recent.includes(key),key);
+  A.ok(!known.seen.again);
+  A.ok(!has(/class="outlook"|data-clue="big:|four-turn final/));
   reload(false);
   A.ok(has(/class="discoveries"/));
 });

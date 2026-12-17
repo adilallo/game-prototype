@@ -187,7 +187,7 @@ test('a discovery on a fall cannot expose a question until it has been read', ()
 });
 
 test('a preview waits for its big test and a settled result cannot cut back twice', () => {
-  const k = blank(), s = E.newRun(7);
+  const k = blank(), s = E.newRun(7,{runs:1});
   const preview = 'big:' + s.schedule[0];
   K.remember(k,s,true);
   K.readClues(k,['stop:heap']);
@@ -233,6 +233,31 @@ test('a fatal bill ends a test for the recap, leaving voluntarily does not', () 
   fall(next);
   K.remember(k,next,true);
   K.settle(k,next);
-  assert.ok(K.recap(next,k).some(c => c.key === 'bill:load'));
+  assert.deepEqual(K.recap(next,k).map(c => c.key),['bill:load']);
   assert.ok(!K.recap(next,k).some(c => c.key === 'signal'));
+});
+
+test('reading a basic rule before the recap leaves only the other two, with no backlog', () => {
+  const s = E.newRun(7), k = blank();
+  s.intro = 'play';
+  K.remember(k,s,true);
+  E.apply(s,{type:'leave'});
+  E.apply(s,{type:'begin'});
+  K.remember(k,s,true);
+  K.readClues(k,['market']);
+  s.test.turn = s.test.turns;
+  for (const p of s.parts) p.bonus = 50;
+  E.apply(s,{type:'hold'});
+  E.apply(s,{type:'end-turn'});
+  delete s.intro;
+  K.remember(k,s,true);
+  K.settle(k,s);
+  assert.deepEqual(K.recap(s,k).map(c=>c.key),['tests','checks']);
+  assert.ok(!keys(s,k).includes('finish'));
+  K.readClues(k,k.recap.keys);
+  assert.ok(k.recent.includes('stop:heap') && k.recent.includes('pay'));
+  E.apply(s,{type:'continue'});
+  K.remember(k,s,true);
+  assert.ok(k.arrivals.includes('big:'+s.schedule[0]));
+  assert.ok(!k.arrivals.includes('stop:heap') && !k.arrivals.includes('pay'));
 });

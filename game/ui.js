@@ -358,50 +358,27 @@
     if (trial) return `<header class="top"><div>${brand()} <span class="sub">Practice · same body</span></div><a href="log.html?practice=1&amp;deal=${state.seed}" target="_blank" rel="noopener">Practice log ↗</a><a href="./">Back to game</a></header>`;
     return `<header class="top"><div>${brand()} <span class="sub">Body ${state.run}</span></div>` +
       `<div><button class="btn quiet" data-ui="panel">${mark('map')}What you know${readKnown().fresh ? '<i class="dot"></i>' : ''}</button>` +
-      (state.intro ? `${state.phase === 'stop' ? chatButton() : ''}<button class="btn quiet" data-ui="full">Show full road</button></div></header>` :
+      (state.intro ? `${state.phase === 'stop' ? chatButton() : ''}<button class="btn quiet" data-ui="full">Skip intro</button></div></header>` :
       `<button class="btn quiet" data-ui="new">New run</button><button class="btn quiet${dev ? ' active' : ''}" data-ui="dev" aria-pressed="${dev}">Dev</button></div></header>`);
   }
   const emblem = id => knowledge.ink(id, 'emblem');
   function outlook() {
-    if (state.over || state.test?.variant) return '';
-    const d = Math.floor(state.step / 2), id = state.schedule[d], spec = D.TESTS[id], step = d * 2 + 2;
-    return `<div class="outlook"><span class="eyebrow">Depth ${d + 1} · Step ${step}</span>` +
-      `<strong>${emblem(id)}${spec.name} · ${E.targetOf(step - 1)}</strong><span class="cue">${spec.cue}</span></div>`;
-  }
-  // Only an active legacy conversation gets a node on the road.
-  function path() {
-    if (state.intro) return '';
     if (trial) return '<nav class="trials">' + Object.entries(D.TESTS).map(([id, spec]) =>
       `<a href="?try=${id}&amp;deal=${state.seed}" ${trial === id ? 'aria-current="page"' : ''}>${emblem(id)}${spec.name}</a>`).join('') + `<a href="?try=${trial}">New body ↻</a></nav>`;
-    const ph = state.phase, testing = ['setup', 'act', 'result'].includes(ph), turning = ['turning', 'sign'].includes(ph);
-    let html = '<div class="path">';
-    for (let i = 0; i < E.STEPS; i++) {
-      const past = i < state.step || Boolean(state.over && state.over.win), here = i === state.step && !state.over;
-      const lying = state.bodies.filter(b => b.step === i).length;
-      const revealed = i % 2 && Math.floor(i / 2) <= Math.floor(state.step / 2);
-      const title = revealed ? D.TESTS[state.schedule[Math.floor(i / 2)]].name : i % 2 ? 'Big test' : 'Test';
-      const stop = `<span class="node${past || (here && (testing || turning)) ? ' done' : ''}${here && !testing && !turning ? ' now' : ''}">Stop</span>`;
-      const turn = E.turningAt(state, i) ? `<span class="node bend${past || (here && testing) ? ' done' : ''}${here && turning ? ' now' : ''}">${esc(D.TALK.place)}</span>` : '';
-      html += `<div class="path-step${here ? ' here' : ''}${turn ? ' wide' : ''}"><div class="path-name">Step ${i + 1}${lying ? `<span class="grave">${lying === 1 ? '1 body' : lying + ' bodies'}</span>` : ''}</div><div class="path-nodes">` +
-        stop + turn +
-        `<span class="node test${past ? ' done' : ''}${here && testing ? ' now' : ''}">${title} · ${E.targetOf(i)}</span></div></div>`;
-    }
-    return html + '</div>' + outlook();
-  }
-  // Debt is always on the bar. Offload and Load join it once something you hold costs them or they have ever gone up.
-  function billShown(b, known) {
-    if (b === 'debt' || state.bills[b] > 0 || known.seen['bill:' + b]) return true;
-    if (b === 'load' && state.doses.length) return true;
-    return state.parts.some(p => { const d = E.def(p), c = (d.work || d.act || d.free || {}).cost; return c && c[b]; });
+    if (state.intro || state.over || state.test?.variant || (state.run === 1 && !state.step && state.test?.result)) return '';
+    const d = Math.floor(state.step / 2), id = state.schedule[d], spec = D.TESTS[id], step = d * 2 + 2;
+    const here = E.isBig(state);
+    return `<div class="outlook"><span class="eyebrow">${here ? 'Next test' : 'Step ' + step}</span>` +
+      `<strong>${emblem(id)}${spec.name}${here ? '' : ' · ' + E.targetOf(step - 1)}</strong><span class="cue">${spec.cue}</span></div>`;
   }
   function status() {
-    const lim = E.billLimit(state), known = readKnown();
+    const lim = E.billLimit(state);
     let html = `<div class="status"><div class="stat credit"><span class="k">Credit</span><span class="v">${state.credit}</span></div>`;
-    if (state.intro && state.phase === 'stop') return html +
+    if (!state.test && !state.over) html +=
       `<div class="stat"><span class="k">Value</span><span class="v">${E.quote(state)}</span></div>
-      <div class="stat"><span class="k">First target</span><span class="v">${E.targetOf(0)}</span></div></div>`;
+      <div class="stat"><span class="k">Target</span><span class="v">${E.targetOf(state.step)}</span></div>`;
+    html += '<div class="meters">';
     for (const b of BILLS) {
-      if (!billShown(b, known)) continue;
       const n = state.bills[b];
       let pips = '';
       for (let i = 1; i <= lim; i++) pips += `<i class="pip${i <= n ? ' on' : ''}${i === R.billActsAt ? ' mark' : ''}${i === lim ? ' cap' : ''}"></i>`;
@@ -410,6 +387,8 @@
         `<span class="k">${E.BILL_NAMES[b]}</span><span class="pips">${pips}</span><span class="n">${n}/${lim}</span>` +
         (n >= R.billActsAt ? `<span class="warn">${esc(BILL_EFFECTS[b])}</span>` : '') + '</div>';
     }
+    html += '</div>';
+    if (state.intro && state.phase === 'stop') return html + '</div>';
     const shown = state.parts.filter(E.isShown);
     const alive = shown.filter(E.working).length;
     html += `<div class="stat"><span class="k">In view</span><span class="n">${alive} of ${shown.length} working</span></div>`;
@@ -944,7 +923,7 @@
     // It comes in after a yes with a short animation.
     if (!trial && state.over && state.over.win) app.innerHTML = winStage() + bodyChannel() + sheet;
     else if (signing) app.innerHTML = header() + (dev ? devBar() : '') + (SHOW ? showLine() : '') + `<div class="cols solo"><main>${nameRow(fx('look').length > 0 && Boolean(state.name.own))}<section class="stage sign${fx('accept').length ? ' arrive' : ''}">${stage}</section>${pickBar}${body()}</main></div>` + sheet;
-    else app.innerHTML = header() + (dev && !state.intro ? devBar() : '') + path() + (away ? '' : status()) + (SHOW ? showLine() : '') +
+    else app.innerHTML = header() + (dev && !state.intro ? devBar() : '') + outlook() + (away ? '' : status()) + (SHOW ? showLine() : '') +
       `<div class="cols road${firstHeap ? ' first-heap' : ''}"><div class="scene"><section class="stage${away ? ' voice' : ''}">${stage}</section></div>` +
       (firstHeap ? '' : `<aside><div class="identity">${chatButton()}${nameRow()}</div>${log()}</aside>`) +
       `<main>${pickBar}${body()}${hand()}</main></div>` + sheet + bodyChannel();
@@ -987,8 +966,6 @@
     }
     const box = document.getElementById('log');
     if (box) box.scrollTop = box.scrollHeight;
-    const road = app.querySelector?.('.path'), here = road?.querySelector('.here');
-    if (here && road.scrollWidth > road.clientWidth) road.scrollLeft = Math.max(0, here.offsetLeft - road.offsetLeft - 12);
     drawBonds();
     const discovery = app.querySelector?.('.discoveries');
     const reveal = () => {
@@ -1189,7 +1166,7 @@
       if (cmd === 'read-clues' || cmd === 'defer-clues') return closeDiscoveries(cmd === 'read-clues');
       if (state.intro && ['inspect','heap','full'].includes(cmd)) {
         if (cmd === 'full') {
-          // Going straight to the full road leaves the heap dot on the map.
+          // Skipping the introduction leaves the heap dot on the map.
           const k = readKnown();
           knowledge.dismiss(k, ['stop:heap']);
           write(KNOWN, k);

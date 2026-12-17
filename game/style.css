@@ -31,8 +31,8 @@ h2 { display:flex; align-items:center; gap:9px; margin:3px 0 6px; font-size:26px
 :focus-visible { outline:2px solid var(--defender); outline-offset:3px; }
 .top :focus-visible { outline-color:var(--paper); }
 #app { --gutter:clamp(16px,calc(50vw - 685px),10vw); }
-#app > :is(.top,.path,.status,.outlook,.trials,.road,.devbar) { padding-inline:var(--gutter); }
-h3, .eyebrow, .path-name, .stat .k, .namebox .k, .role, .turn .k, .sub, .body-divider, .message b, .reply-head { font-family:var(--mono); }
+#app > :is(.top,.status,.outlook,.trials,.road,.devbar) { padding-inline:var(--gutter); }
+h3, .eyebrow, .stat .k, .namebox .k, .role, .turn .k, .sub, .body-divider, .message b, .reply-head { font-family:var(--mono); }
 h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
 p { margin: 6px 0; }
 .top { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; align-items: center; padding: 8px 16px; background:linear-gradient(100deg,#061825fa,#15293be8 66%,#27233ceb); color:var(--panel); border-bottom:1px solid #92e9ff40; }
@@ -61,19 +61,8 @@ p { margin: 6px 0; }
 .choice { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; margin: 2px 8px 2px 0; }
 .choice-label { font-size: 12px; margin-right: 4px; }
 
-.path { display: flex; gap:10px; padding:10px 16px; background:#0b222ddb; border-bottom:1px solid #87ddef42; overflow-x:auto; --mute:#bdd1db; --line:#496674; --panel:#243e4d; }
-.path-name { display:flex; align-items:center; gap:6px; font-size:11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; margin-bottom: 3px; }
-.path-name::before { content:""; width:6px; height:6px; border-radius:50%; border:1px solid currentColor; }
-.path-name::after { content:""; flex:1; border-top:1px solid var(--line); }
-.here .path-name { color:var(--lime); }
-.here .path-name::before { background:currentColor; box-shadow:0 0 0 3px #c6fb8324; }
-.path-nodes { display: flex; gap: 4px; }
-.node { flex: 1; text-align: center; font-size: 11px; padding: 3px 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.node.test { font-weight: 700; }
-.node.done { background:#2b4551; color:#cae0eb; }
-.node.now { background:var(--lime); color:#142631; border-color:var(--lime); font-weight:700; }
-
 .status { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 8px 16px; background:#eef7fbf7; border-bottom:1px solid var(--line); }
+.meters { display:flex; align-items:center; flex-wrap:wrap; gap:8px 18px; }
 .stat { display: flex; align-items: center; gap: 6px; }
 .stat .k { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
 .stat .v { font-size: 20px; font-weight: 800; }
@@ -244,10 +233,7 @@ aside .identity { padding:0 0 12px; }
 .last .eyebrow { margin-bottom: 2px; }
 .label-box .cond { margin-top: 4px; }
 
-/* Road, look-again die and part changes */
-.path-step { flex: 1; min-width:150px; color:var(--mute); }
-.path-step:not(.here) .node:not(.done) { background:transparent; }
-.grave { margin-left: 6px; font-weight:400; text-transform:none; letter-spacing:0; color:var(--mute); white-space:nowrap; }
+/* Look-again die and part changes */
 .die { display: inline-flex; flex: none; width: 26px; height: 26px; align-items: center; justify-content: center; border: 2px solid var(--ink); border-radius: 5px; font-weight: 800; background: #fff; margin-right: 8px; vertical-align: middle; }
 .rollbox { display: flex; align-items: center; margin: 8px 0; padding: 6px 10px; background: #dce7ea; border-radius: 6px; border-left: 5px solid var(--mute); }
 .btn[disabled] { opacity: .5; cursor: default; }
@@ -259,8 +245,6 @@ aside .identity { padding:0 0 12px; }
 .line.roll { color: var(--mute); }
 
 /* The turning and the thread. Nothing here marks a way. */
-.path-step.wide { min-width: 215px; }
-.node.bend { flex: none; border-style: dashed; padding: 3px 8px; }
 .talk { margin: 8px 0; max-width: 760px; }
 .talk p { padding: 8px 12px; border-left: 5px solid var(--dark); background: #fff; border-radius: 6px; }
 .talk p.you { border-left-color: var(--mute); background: #dce7ea; }
@@ -396,9 +380,6 @@ svg.bonds circle { fill: var(--ink); }
 .emblem { width:20px; height:20px; flex:none; color:var(--dark); }
 .test-head .emblem { width:24px; height:24px; }
 .cue { color:#375263; font-size:13px; }
-.path-step .node:first-child { flex:none; }
-.path-step .node.test { white-space:normal; }
-.path-nodes { align-items:stretch; }
 .aim { display:inline-block; margin-right:12px; }
 .checktoken.heavy { background:#872d26; border-color:#872d26; }
 .checktoken.heavy .heart.on { background:white; border-color:white; }
@@ -673,8 +654,9 @@ aside .logfold { padding-bottom:0; }
   .top .btn { padding-inline:8px; font-size:13px; }
   .top > div:has([data-ui=panel]) { width:100%; }
   .top [data-ui=panel] { margin-right:auto; }
-  .path { padding-block:6px; }
-  .status { gap:4px 12px; padding-block:5px; }
+  .status { gap:6px 12px; padding-block:6px; }
+  .meters { display:grid; grid-template-columns:repeat(3,1fr); align-items:start; gap:8px; width:100%; }
+  .meters .k, .meters .warn { width:100%; }
   .stat { gap:4px; flex-wrap:wrap; }
   .stat .k { font-size:10px; }
   .stat .v { font-size:16px; }
@@ -787,25 +769,28 @@ html:has(.discoveries[open]) { overflow:hidden; }
   text-shadow:0 1px 0 #b7a4bd,0 2px 2px #271135,0 3px 15px #141325;
 }
 .learned p { line-height:1.45; }
-.learned:has(section:nth-child(2):last-child) section::after {
+/* Fit three discoveries on the same branches as the three starting parts. */
+.learned:where(:has(section:nth-child(3):last-child)) section { flex-basis:33.333%; padding-inline:12px; }
+.learned:where(:has(section:nth-child(3):last-child)) h2 { font-size:26px; }
+.learned:where(:has(section:nth-child(3):last-child)) p { font-size:16px; }
+.learned:where(:has(section:nth-child(3):last-child)) section:nth-child(2)::after { left:0; width:100%; }
+.learned:where(:has(section:nth-child(2)):not(:has(section:nth-child(4)))) section::after {
   content:""; position:absolute; top:-30px; height:1px; width:50%; background:#9deef269;
 }
 .learned section:first-child::after { left:50%; }
 .learned section:last-child::after { right:50%; }
-/* A long first test still takes one screen on desktop. On phones
-   the list scrolls as one continuous page. */
-.learned:has(section:nth-child(3)) {
+.learned:has(section:nth-child(4)) {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 28px;
   margin-top:20px;
 }
-.learned:has(section:nth-child(3)) section {
+.learned:has(section:nth-child(4)) section {
   display:flex; gap:12px; text-align:left; padding:11px 0 0; border-top:1px solid #b7e2f045;
   text-wrap:pretty; min-width:0; overflow-wrap:anywhere;
 }
-.learned:has(section:nth-child(3)) section::before { display:none; }
-.learned:has(section:nth-child(3)) .ink-mark { width:46px; height:46px; }
-.learned:has(section:nth-child(3)) h2 { font-size:20px; margin:0; }
-.learned:has(section:nth-child(3)) p { font-size:15px; margin-top:5px; line-height:1.35; text-wrap:pretty; }
+.learned:has(section:nth-child(4)) section::before { display:none; }
+.learned:has(section:nth-child(4)) .ink-mark { width:46px; height:46px; }
+.learned:has(section:nth-child(4)) h2 { font-size:20px; margin:0; }
+.learned:has(section:nth-child(4)) p { font-size:15px; margin-top:5px; line-height:1.35; text-wrap:pretty; }
 @media (max-width:680px) {
   .learned:has(section:nth-child(2)) { display:grid; grid-template-columns:1fr; gap:13px; margin:20px auto 0; max-width:460px; }
   .learned:has(section:nth-child(2)) section {

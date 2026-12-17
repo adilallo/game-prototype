@@ -6,9 +6,11 @@ Start the game with `npm start` and open [the road](http://127.0.0.1:8079/). Use
 
 Use a fresh browser profile or a separate port to see the introduction without clearing progress. At first you know only that you have a body. Look at its three parts and compare their total with the target. Walk to the heap. **What you know** should contain just You, Parts and Stops. Can you tell how taking a part differs from putting it in view?
 
-Moving on reveals the first test, the System and its name for you. Beginning the test reveals the market and checks. The full road and map return when the first test resolves, whether you pass or fall. **Skip intro** and **Show full road** expose the usual interface and the next big test preview immediately. Both keep the same deal. Practice, seeded links and existing games open as usual.
+Debt, Offload and Load appear together from the first heap, even when empty. Moving on reveals the first test, the System and its name for you. Beginning the test reveals the market and checks. **Skip intro** keeps the same deal and shows the upcoming big test cue. Practice, seeded links and existing games open as usual.
 
-Finish a test without opening the map. The last check settles before the portrait returns with the result and the new rules you encountered at the stop and during the test. A fatal bill also ends a test. A preview waits until its own test. **Continue** clears the dots for the listed rules. **Later** or Escape keeps their dots on the map without repeating the cut. Read a drawing before the test ends and its rules drop out of the recap. With nothing new, play goes straight to the result.
+Finish the first test without opening the map. After the last check the portrait returns with the result and three basics, **Tests**, **Market** and **Checks**. If a bill ends the test early, the review focuses on that bill. Other observations stay on the map. Check that using a part once leaves the repeat cost undiscovered. Try using it twice in one test.
+
+Later tests gather new rules from the stop and the test. A preview waits until its own test. **Continue** clears the dots for the listed rules. **Later** or Escape keeps their dots on the map without repeating the cut. Read a drawing before the test ends and its rules drop out of the recap. With nothing new, play goes straight to the result.
 
 Compare the recap with **Messages**. What did the test cost your body? What does the System praise? Open a question, reply or leave it waiting. Closing the thread should never trigger a second recap. Start another run and check that discoveries persist and the introduction stays finished.
 
@@ -36,7 +38,7 @@ The [matched pt050 study](run-history.md) used an earlier schedule and ending.
 
 The first two Depths draw two distinct tests from six, giving 30 possible orders. The final Depth always ends in the Harvest. The same order may recur on a different body. The shuffle uses a separate stream seeded with the run seed XOR 0x5054050. The schedule lives on the run. A normal reload preserves it. Opening a seeded link starts a run.
 
-At steps 1, 3 and 5 the road names the upcoming big test, including when an old body appears first. A line beneath the road gives its symbol, name, target and short cue. That line stays available at the stops and ordinary test. The symbol returns in the big test heading. Future tests keep their generic labels until the player reaches that Depth. What you know retains rules already encountered.
+The stop shows the current step, value and target. The next big test has one preview with its symbol, name, target and short cue. On the guided opening it waits until the second stop. Later bodies see the preview on entering each Depth, even at an old body. The symbol returns in the big test heading. The map records the length of the road and the escape condition when Harvest comes into view.
 
 The ordinary targets remain 12, 17, 23 and the big targets 13, 19, 25. The first five tests last three turns. Step 6 lasts four.
 

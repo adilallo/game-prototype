@@ -51,19 +51,20 @@
 
   // These facts also work for saves made before the map existed. Only an
   // opened exchange can reveal its source or the presence of a callback.
+  const firstTest = s => s.run === 1 && s.step === 0;
   function evidence(s) {
     const c = s.way.channel;
     // The engine deals the heap and previews the next big test on waking.
     // Keep their discovery dots out of the map until the player sees them.
     if (s.intro === 'wake' || s.intro === 'parts') return new Set();
-    const keys = new Set(s.seen.filter(key => !s.intro || !key.startsWith('big:')));
-    if (s.intro && s.test) {
+    const hidePreview = s.intro || (firstTest(s) && (s.test?.result || s.over));
+    const keys = new Set(s.seen.filter(key => !hidePreview || !key.startsWith('big:')));
+    if (firstTest(s) && s.test) {
       keys.add('tests');
       keys.add('system');
-      if (s.phase === 'act') { keys.add('market'); keys.add('checks'); }
+      if (s.test.turn > 0) { keys.add('market'); keys.add('checks'); }
     }
     if (s.step > 0 || s.test?.result?.pass) keys.add('pay');
-    if (s.parts.some(p => p.played)) keys.add('again');
     if (s.parts.some(p => !p.shown)) keys.add('carry');
     if (s.bodies.length) keys.add('fallen');
     if (R.thirdPartsFromBody && s.run >= R.thirdPartsFromBody) keys.add('laterParts');
@@ -133,14 +134,16 @@
       return nodes;
     }
     add('you', last ? 'You escaped without leaving this body behind.' :
-      s.over && !s.over.nobody ? help('fall') :
+      s.over && !s.over.nobody ? help('fall') + (seen.has('boons') ? ' You keep your boons.' : '') +
+        (seen.has('places') ? ' You can reopen the places you unlocked.' : '') :
       'Your parts in view are worth ' + value + '. Broken parts normally count for nothing.',
       last ? 'Who got out?' : s.over && !s.over.nobody ? 'What will wake up next time?' : fallen ? 'Which part of me woke up again?' : 'If I replace every part, am I still me?');
     if (!opening) {
       fact('you', 'runs', 'Record', 'Runs ended ' + ended + '  /  Bodies on the road ' + s.bodies.length);
-      add('road', E.STEPS + ' steps. A stop, then a test. Every second test has a special rule.');
-      fact('road','finish','Escape', 'Finish the four-turn final test with ' + target + ' or more to escape.');
-      fact('road','loss','Leaving a body','A loss leaves a body. Escape leaves none. Stopping after the first test leaves a tag.' +
+      add('road', 'Each step has a stop and a test.' +
+        (s.step > 0 || seen.has('places') || s.bodies.some(b => b.step > 0) ? ' Every second test has a special rule.' : ''));
+      if (seen.has('big:harvest')) fact('road','finish','Escape',E.STEPS + ' steps. Escape leaves no body behind.');
+      if (fallen) fact('road','loss','Leaving a body','A loss leaves a body. Stopping after the first test leaves a tag.' +
         (seen.has('signal') ? ' Leaving by choice sends no new question.' : ''));
     }
     add('stops', 'Take what you need before the next test. You can also move on.');
@@ -154,8 +157,8 @@
     if (!opening) {
       if (seen.has('places')) fact('parts','places','A fourth place',help('places'));
       if (seen.has('fifth')) fact('parts','fifth','A fifth place',help('fifth'));
-      add('tests', R.turns + ' turns per test, except the four-turn final. ' + help('test'));
-      if (seen.has('pay')) fact('tests','pay','Payout', 'Each of the first five passes pays ' + R.payout + ' Credit before deductions. ' +
+      add('tests', help('test'));
+      if (seen.has('pay')) fact('tests','pay','Payout', 'A pass pays ' + R.payout + ' Credit before deductions.' + (seen.has('big:harvest') ? ' Harvest pays nothing.' : '') + ' ' +
         (R.missEnds ? 'Miss and the run ends.' : 'A miss costs ' + R.failDebt + ' Debt.'));
     }
     if (opening && s.test) add('tests', 'After ' + s.test.turns + ' turns, you need at least ' + s.test.target + ' value to pass. Use a part or Hold each turn.');
@@ -163,8 +166,8 @@
     if ([...seen].some(key => key.startsWith('bill:'))) add('bills', bills);
     else if (!opening) fact('road','limits','Bills',bills);
     if (!opening || s.phase === 'act') {
-      add('market','The roll changes value for this test. It normally lands once, on the first part you use each turn.');
-      fact('market','hold','Hold','Hold puts the roll on the first target, if any.');
+      add('market','The roll usually changes the value of the first part you use each turn.');
+      fact('market','hold','Hold','Hold puts the roll on the first target, if any. The change lasts for this test.');
       add('checks','An ordinary check takes 1 Condition from a working part in view.');
       fact('checks','break','Breakage','At 0 Condition a part breaks. It still takes a place.');
     }
@@ -177,7 +180,7 @@
     if (fallen) {
       const previous = s.bodies.at(-1);
       const place = Number.isInteger(previous?.step) ? (previous.left ? 'You left the last body at step ' : 'The last one fell at step ') + (previous.step + 1) + '.' : '';
-      add('fallen', 'The road keeps the last ' + R.bodiesMax + ' bodies at the steps where they ended. ' + place, 'If that’s me, who’s looking?');
+      add('fallen', (seen.has('body') || !previous ? 'The road keeps the last ' + R.bodiesMax + ' bodies at the steps where they ended. ' : '') + place, 'If that’s me, who’s looking?');
     }
     if (!opening && !fallen && !last) add('unknown', 'The System measures the body. The target keeps rising.', 'What happens to me if I fall short?');
     if (seen.has('body')) add('tags', D.KNOW.body.text, 'Why keep the last name it gave me?', 'body');
@@ -248,7 +251,15 @@
     if (k.recap?.id === id) return;
     const keys = (k.arrivals || []).filter(key => !memories.has(key) &&
       (!key.startsWith('big:') || key === 'big:' + s.test.variant));
-    k.recap = {id, keys};
+    // The first review explains one turn. Details the player already saw
+    // (such as the heap and carried parts) stay on the map without spilling
+    // into the next review.
+    if (firstTest(s)) {
+      const basics = s.test.result ? ['tests','market','checks'] :
+        keys.filter(key => key.startsWith('bill:') && s.bills[key.slice(5)] >= E.billLimit(s));
+      dismiss(k, keys.filter(key => !basics.includes(key)));
+      k.recap = {id, keys:basics.filter(key => keys.includes(key))};
+    } else k.recap = {id, keys};
   }
 
   function recap(s,k) {

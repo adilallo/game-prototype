@@ -12,6 +12,8 @@
 
 [icons.js](../game/icons.js) holds the temporary SVG objects. The reflective player bust takes its cue from the Terminal Sequence character selector. The same object follows each stop, test and track across views. Shared metal, glass and pearl gradients can be replaced together. Use the 48-unit view box to replace individual drawings without changing interactions. The six family signs remain flat and separate so role, family and individual part can be read independently.
 
+The eventual HUD includes the entire playable interface over a 3D journey. Whether the player walks or moves automatically remains open. The prototype shows the three meters together in its existing status strip.
+
 The backdrop in [game/art](../game/art/terminal-study.png) is the existing depth 3 Terminal Sequence reference study, copied unchanged from `depth-3-reference-v2-terminal-sequence.png`. It is a placeholder for the art pass. Replace `--world` in [style.css](../game/style.css) to swap the still. Keep text and controls out of the image. A centered crop must work in both portrait and landscape.
 
 On the road the System measures the body in public. [Terminal Sequence](https://andydilallo.com/terminalsequence-game/) keeps its objects inside an organic frame. The [Unplayable](https://andydilallo.com/unplayable/) manual groups symbols around a central wheel. In this prototype the landscape surrounds the portrait and new discoveries gather around it. On escape the landscape comes forward. The last valuation remains beside the same portrait. This is the visual cue for the cave in McKenzie Wark’s *Gamer Theory*, Agony §§006–007. There is no additional test or return loop.
