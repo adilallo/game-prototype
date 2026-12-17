@@ -421,7 +421,9 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   click({key:'begin'});
   const frozen = state();
   A.equal(frozen.over.kind,'fall');
-  A.ok(has(/class="badge unread"/));
+  // Intro, fall, interruption warning and the unopened question.
+  A.ok(has(/class="badge unread" aria-hidden="true">4</));
+  A.ok(has(/aria-label="Open messages · 4 unread messages"/));
   A.ok(has(/aria-expanded="false"/));
   A.ok(!has(/Choose a track|Channel interrupted|id="thread"/));
   reload(false);
@@ -625,7 +627,7 @@ test('an assistant notice lights the chat icon once, then stays read across relo
   click({key:'end'});
   const before=state();
   A.ok(before.test.result.pass);
-  A.ok(has(/class="badge unread"/));
+  A.ok(has(/class="badge unread" aria-hidden="true">2</));
   A.ok(!has(/The next body qualifies/));
   click({ui:'chat'});
   A.ok(has(/The next body qualifies/));
@@ -643,7 +645,8 @@ test('first-time guidance arrives in chat and leaves the game layout free of ban
   store={'plebtown-pt050-run':JSON.stringify(s)};
   load('');
   A.ok(has(/aria-haspopup="dialog"/));
-  A.ok(has(/class="badge unread"/));
+  A.ok(has(/class="badge unread" aria-hidden="true">1</));
+  A.ok(has(/aria-label="Open messages · 1 unread message"/));
   A.ok(!has(/First time|Working parts contribute|data-ui="dismiss"/));
   click({ui:'chat'});
   A.ok(has(/<dialog class="chat-window"[\s\S]*System assistant[\s\S]*Working parts contribute/));

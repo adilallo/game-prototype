@@ -689,15 +689,30 @@
   }
   const visibleNotice = m => m.id !== 'escape' && !m.id?.startsWith('wake.');
   const canChat = () => !trial && !state.practice && (Boolean(state.over) || (!state.turning && !state.sign));
-  const newNotice = c => c.assistant.some((m, i) => i >= (state.noticesSeen || 0) && visibleNotice(m));
+  const unreadNotices = c => c.assistant.slice(state.noticesSeen || 0).filter(visibleNotice).length;
+  const unreadLabel = count => count + (count === 1 ? ' unread message' : ' unread messages');
+  // The app redraws on every move. Announce and pulse only on an increase.
+  let lastUnread = 0;
+  function updateMessageAlert() {
+    const badge = app.querySelector?.('.badge.unread');
+    const count = Number(badge?.textContent || 0);
+    if (count === lastUnread) return;
+    const alert = document.getElementById('message-alert');
+    if (count > lastUnread) {
+      badge.classList.add('arrived');
+      if (alert) alert.textContent = unreadLabel(count);
+    } else if (alert) alert.textContent = '';
+    lastUnread = count;
+  }
   function chatButton() {
     if (!canChat()) return '';
     const c = state.way.channel, won = state.over?.win;
-    let badge = '', label = 'Open messages';
+    let badge = '', label = 'Open messages', count = 0;
     if (!won && !chatOpen) {
-      if ((c.pending && !c.pending.read) || newNotice(c)) {
+      count = unreadNotices(c) + (c.pending && !c.pending.read ? 1 : 0);
+      if (count) {
         badge = 'unread';
-        label += ' · New messages';
+        label += ' · ' + unreadLabel(count);
       } else if (c.pending) {
         badge = 'draft';
         label += ' · Reply pending';
@@ -707,7 +722,7 @@
       }
     }
     return `<button class="chat-button" data-ui="chat" aria-haspopup="dialog" aria-expanded="${chatOpen}" aria-controls="channel" aria-label="${label}" title="${label}">
-      ${symbol('chat')}${badge ? '<i class="badge '+badge+'" aria-hidden="true"></i>' : ''}${won ? 'Messages' : ''}</button>`;
+      ${symbol('chat')}${badge ? '<i class="badge '+badge+'" aria-hidden="true">'+(count || '')+'</i>' : ''}${won ? 'Messages' : ''}</button>`;
   }
   // Opening the panel is the read action. Collapsing it leaves a draft
   // intact, independently of whether the player explicitly chose Later.
@@ -717,7 +732,7 @@
     const c = state.way.channel;
     if (chatOpen && !state.over?.win) {
       const readAction = Object.values(current).find(g => g[0].type === 'read')?.[0];
-      const unseen = newNotice(c);
+      const unseen = unreadNotices(c);
       if (unseen) state.noticesSeen = c.assistant.length;
       if (readAction) {
         E.apply(state, readAction);
@@ -873,6 +888,7 @@
     else if (signing) app.innerHTML = header() + (dev ? devBar() : '') + (SHOW ? showLine() : '') + `<div class="cols solo"><main>${nameRow(fx('look').length > 0 && Boolean(state.name.own))}<section class="stage sign${fx('accept').length ? ' arrive' : ''}">${stage}</section>${pickBar}${body()}</main></div>` + sheet;
     else app.innerHTML = header() + (dev ? devBar() : '') + path() + (away ? '' : status()) + (SHOW ? showLine() : '') +
       `<div class="cols road"><div class="scene"><section class="stage${away ? ' voice' : ''}">${stage}</section></div><aside><div class="identity">${chatButton()}${nameRow()}</div>${log()}</aside><main>${pickBar}${body()}${hand()}</main></div>` + sheet + bodyChannel();
+    updateMessageAlert();
     const chat = app.querySelector?.('.chat-window');
     if (chat) {
       chat.oncancel = e => {
