@@ -106,9 +106,16 @@
     k.fresh = k.recent.length;
   }
 
-  function build(s, k) {
+  function build(s, k, meters = []) {
     const c = s.way.channel, tag = E.nameTag(s);
     const seen = new Set([...Object.keys(k.seen), ...evidence(s)]);
+    // Preview choices on the map only. They don't enter evidence, dots or the recap.
+    for (const bill of meters) seen.add('bill:' + bill);
+    if (s.phase === 'stop' && !s.over) {
+      if (E.isOpen(s, 'look')) seen.add('look');
+      if (s.stop?.thing.parts && !s.stop.thing.done) seen.add('carry');
+    }
+    if (s.phase === 'act' && s.parts.some(p => p.played)) seen.add('again');
     const nodes = new Map();
     function add(id, text, question = '', key = id) {
       nodes.set(id, [{key, name:pins[id][0], text, question}]);
@@ -150,6 +157,8 @@
     add('parts', places + ' places. Only parts in view count toward your value. Red diamonds show Condition.' +
       (opening ? '' : ' A broken part still occupies a place.'));
     fact('parts','signs','Signs','The word tells you the role. The shape marks the family. Different roles can share a sign.');
+    if (s.doses.length || seen.has('stop:dispensary') || s.stop?.thing.id === 'dispensary')
+      fact('parts','doses','Doses','Taking a dose costs 1 Load and leaves your action available.');
     if (seen.has('laterParts')) fact('parts','laterParts','More parts','From body ' + R.thirdPartsFromBody + ', each family has a third part in the deal and at heaps. This does not open a place.');
     if (s.parts.filter(p => !p.shown).length > R.carryMax) {
       fact('parts','overflow','Reserve full','A boon moved extra parts into reserve. They stay yours. New parts must fit straight into view.');
@@ -167,7 +176,9 @@
     else if (!opening) fact('road','limits','Bills',bills);
     if (!opening || s.phase === 'act') {
       add('market','The roll usually changes the value of the first part you use each turn.');
-      fact('market','hold','Hold','Hold puts the roll on the first target, if any. The change lasts for this test.');
+      fact('market','hold','Hold',s.test?.variant === 'open'
+        ? 'Each working part in view takes its own roll. Holding still ends the turn and resolves the check.'
+        : 'Hold puts the roll on the first target, if any. The check still happens. The value change lasts for this test.');
       add('checks','An ordinary check takes 1 Condition from a working part in view.');
       fact('checks','break','Breakage','At 0 Condition a part breaks. It still takes a place.');
     }
@@ -312,8 +323,8 @@
       <div class="fan">${sides[1]}</div>
     </div>`;
   }
-  function html(s, k, esc, emblem) {
-    const nodes = build(s,k), recent = new Set(k.recent);
+  function html(s, k, esc, emblem, meters) {
+    const nodes = build(s,k,meters), recent = new Set(k.recent);
     const start = s.over ? 'you' : s.step === 5 && nodes.has('harvest') ? 'harvest' :
       ['act','setup'].includes(s.phase) ? 'tests' : 'you';
     const points = {...pins};
@@ -380,7 +391,7 @@
     svg.innerHTML = paths.join('');
   }
 
-  function mount(dialog, close, onRead) {
+  function mount(dialog, close, onRead, initialPin) {
     const board = dialog.querySelector('.canvas');
     const back = dialog.querySelector('.map-back');
     const buttons = board.querySelectorAll('[data-pin]');
@@ -432,6 +443,10 @@
       else if (pin) expand(pin);
     };
     dialog.showModal();
+    if (initialPin) {
+      const pin = board.querySelector(`[data-pin="${initialPin}"]`);
+      if (pin) expand(pin);
+    }
   }
   const api = {build, remember, settle, recap, arrivals, dismiss, readClues, html, mount, ink};
   if (typeof module !== 'undefined') module.exports = api;

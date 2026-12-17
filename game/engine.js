@@ -213,10 +213,11 @@
   }
 
   // ---------- parts
+  const entersView = (s, id) => shownCount(s) < slotsOf(s) && !signFull(s, PARTS[id].family);
   function addPart(s, id, opts) {
     const d = PARTS[id];
     // A new part goes into the body only while there is an open place and its sign, if it carries a boon, has none in view. Otherwise it is carried.
-    const p = {uid: s.nextUid++, id, cond: d.cond, max: d.cond, bonus: 0, temp: 0, shown: shownCount(s) < slotsOf(s) && !signFull(s, d.family), spent: false, played: false,
+    const p = {uid: s.nextUid++, id, cond: d.cond, max: d.cond, bonus: 0, temp: 0, shown: entersView(s, id), spent: false, played: false,
       echo: 0, once: false, frees: 0, fired: 0, primed: false, armed: false, changes: [], bind: null, lapsed: false, boon: null};
     Object.assign(p, opts || {});
     p.lv = levelOf(s.kept[id]);
@@ -253,7 +254,7 @@
   // Whether this kind of part can be taken now. One that its sign keeps out of view needs a carried place of its own.
   // An assignment or swap can change eligibility after a heap is dealt.
   function canTake(s, id) {
-    return reserveOpen(s) || (shownCount(s) < slotsOf(s) && !signFull(s, PARTS[id].family));
+    return reserveOpen(s) || entersView(s, id);
   }
   function certify(s, p) {
     p.changes.push('certified');
@@ -616,7 +617,7 @@
       if (th.id === 'dispensary' && !th.done) th.offers.forEach((id, i) => { if (id && s.credit >= d.price && s.doses.length < R.doseMax) out.push({type: 'buy', i, key: 'buy:' + i, at: 'offer', label: 'Buy', cost: `${d.price} Credit`}); });
       if (th.id === 'heap' && !th.done) th.parts.forEach((it, i) => {
         if (!canTake(s, it.id) || s.credit < th.price) return;
-        const base = {type: 'get', i, key: 'get:' + i, at: 'offer', label: th.price ? 'Buy' : 'Take'};
+        const base = {type: 'get', i, key: 'get:' + i, at: 'offer', label: th.price ? 'Buy' : entersView(s, it.id) ? 'Take' : 'Carry'};
         if (th.price) base.cost = `${th.price} Credit`;
         // A part that comes with a dose: you choose which, while you can hold one more.
         if (PARTS[it.id].withDose && s.doses.length < R.doseMax) for (const dose of standardDoses()) out.push(Object.assign({dose, choice: DOSES[dose].name}, base));
@@ -1197,18 +1198,18 @@
     }
     refreshHarvestAim(s);
     const mid = s.log.length, beforeCheck = s.fx.length;
+    const on = t.variant !== 'open' ? byUid(s, t.landed)?.id : null;
     resolveCheck(s);
     t.quotes[t.turn] = quote(s);
     t.last = {turn: t.turn, market: t.receipt?.lines ?? s.log.slice(from, mid).map(l => l.text), check: s.log.slice(mid).map(l => l.text)};
-    if (t.big) {
-      // Keep the previous turn's receipts separate from the new hidden outcome.
-      t.last.prices = t.receipt?.prices ?? [face];
-      t.last.hits = s.fx.slice(beforeCheck).filter(e => e.kind === 'check').map(e => {
-        const part = byUid(s, e.uid);
-        if (e.removed) return {name: e.removed, removed: true};
-        return {name: part ? def(part).name : '', lost: e.lost || 0};
-      });
-    }
+    if (on) t.last.on = on;
+    // Keep the previous turn's receipts separate from the new hidden outcome.
+    t.last.prices = t.receipt?.prices ?? [face];
+    t.last.hits = s.fx.slice(beforeCheck).filter(e => e.kind === 'check').map(e => {
+      const part = byUid(s, e.uid);
+      if (e.removed) return {name: e.removed, removed: true};
+      return {name: part ? def(part).name : '', lost: e.lost || 0};
+    });
     checkEnd(s);
     if (s.over) return;
     if (t.turn >= t.turns) return finishTest(s);
@@ -1224,6 +1225,7 @@
     if (pass && !last) {
       let amount = R.payout;
       if (s.bills.debt >= R.billActsAt) { amount = Math.max(0, amount - R.debtCut); line(`Debt is at ${s.bills.debt}. The Lender takes ${R.debtCut} of your payout.`, 'bill'); }
+      res.payout = amount;
       s.credit += amount;
       line(`Payout: ${amount} Credit.`, 'good');
     } else if (!pass && !R.missEnds) {

@@ -103,17 +103,21 @@ function look(showOn) {
   // No challenge, and with RULES.nameAsks off no ask and no pay for one.
   if (s.phase === 'challenge' || /class="[^"]*\b(try|challenge)\b/.test(html)) throw Error('a challenge screen');
   if (!D.RULES.nameAsks && /label-box|It asks|what it asked/.test(html)) throw Error('the page shows an ask or its pay');
-  // The System's name for you: one box, on every screen, never empty. A name of your own is shown as dealt.
+  // The name belongs to Messages. Legacy sign and turning screens have no channel.
   const boxes = html.match(/<div class="namebox[^"]*">[\s\S]*?<\/div>/g) || [];
-  if (boxes.length !== 1) throw Error(`the name box is on the page ${boxes.length} times`);
-  if (!strip(boxes[0]).replace('The System calls you', '').trim()) throw Error('the name box is empty');
-  if (!strip(boxes[0]).includes(s.name.standing)) throw Error('the name box does not end on the standing');
-  if (s.name.own) {
-    if (!strip(boxes[0]).includes(s.name.own.join(' '))) throw Error('a name of your own is dealt and the box does not show it');
-    if (/class="(gap|nw)"/.test(boxes[0])) throw Error('a mark shows on a name of your own');
-    named += 1;
-  } else for (const word of s.name.words) for (const x of word) {
-    if (x.gap ? !boxes[0].includes('class="gap"') : !boxes[0].includes(D.PARTS[x.id].word.replace(/&/g, '&amp;'))) throw Error('a word or gap is missing from the name box');
+  const withName = has(/class="chat-window"/) || (!s.over && ['sign','turning'].includes(s.phase));
+  if (!withName && boxes.length) throw Error('name visible outside Messages');
+  if (withName) {
+    if (boxes.length !== 1) throw Error(`the name box is on the page ${boxes.length} times`);
+    if (!strip(boxes[0]).replace('The System calls you', '').trim()) throw Error('the name box is empty');
+    if (!strip(boxes[0]).includes(s.name.standing)) throw Error('the name box does not end on the standing');
+    if (s.name.own) {
+      if (!strip(boxes[0]).includes(s.name.own.join(' '))) throw Error('a name of your own is dealt and the box does not show it');
+      if (/class="(gap|nw)"/.test(boxes[0])) throw Error('a mark shows on a name of your own');
+      named += 1;
+    } else for (const word of s.name.words) for (const x of word) {
+      if (x.gap ? !boxes[0].includes('class="gap"') : !boxes[0].includes(D.PARTS[x.id].word.replace(/&/g, '&amp;'))) throw Error('a word or gap is missing from the name box');
+    }
   }
   // A boon's look: on every card of its family, wherever a card shows, and on no other card.
   const lookFor = fam => (s.way.boons[fam] ? TRACKS.indexOf(s.way.boons[fam]) : -1);
@@ -337,6 +341,9 @@ test('the final name and the saved tag render alike across a new body and reload
   E.apply(s, E.legalActions(s).find(a => a.type === 'work'));
   store = {'plebtown-pt050-run': JSON.stringify(s)};
   load('');
+  assert.ok(!has(/The System calls you/));
+  click({ui:'chat'});
+  look(false);
   const finalName = app.innerHTML.match(/<span class="nm">(.*?)<\/span><\/div>/)[1];
   assert.ok(finalName.includes('class="gap"'));
   assert.ok(!finalName.includes(D.PARTS.eye.word));
@@ -384,7 +391,9 @@ test('help reveals reserve, repeat and bill details as encountered', () => {
   assert.ok(has(/Hold puts the roll/));
   assert.ok(has(/Any bill at 4/));
   assert.ok(!has(/Escape leaves|four-turn final|first five passes/));
-  assert.ok(!has(/Carried parts give|Each extra use|Each turn you start/));
+  assert.ok(has(/Carried parts give/));
+  assert.ok(!has(/Each extra use|Each turn you start/));
+  assert.ok(!JSON.parse(store['plebtown-pt050-known']).seen.carry);
   store['plebtown-pt050-known'] = JSON.stringify({seen:{carry:true,again:true,'bill:offload':true,ask:true,level:true}});
   load('');
   click({ui:'panel'});
@@ -578,10 +587,11 @@ test('the conversation starts quietly, including when resuming a saved wake noti
   s.way.channel.assistant=[old];
   store={'plebtown-pt050-run':JSON.stringify(s)};
   load('');
-  A.ok(has(/<aside><div class="identity">[\s\S]*data-ui="chat"[\s\S]*The System calls you/));
-  A.ok(!has(/class="badge |No messages yet/));
+  A.ok(has(/<header[\s\S]*data-ui="chat"/));
+  A.ok(!has(/class="badge |The System calls you|<aside/));
   click({ui:'chat'});
-  A.ok(has(/No messages yet/));
+  A.ok(has(/class="message system"><div class="namebox"/));
+  A.equal(app.innerHTML.match(/The System calls you/g).length,1);
   A.ok(!has(/Three places open|Ask the assistant|System assistant/));
   click({ui:'chat'});
   click({ui:'panel'});
@@ -759,19 +769,22 @@ test('a fresh game reveals the actual body and heap before the first test, witho
     click({ui:'close'});
     return ids;
   };
+  A.ok(!has(/Skip intro/));
   A.deepEqual(pins(),['you','stops','parts']);
   click({key:'leave'});
-  A.deepEqual(pins(),['you','stops','parts','tests','system','name']);
+  const preview = meterNames().length ? ['bills'] : [];
+  A.deepEqual(pins(),['you','stops','parts','tests',...preview,'system','name']);
+  A.ok(!Object.keys(known().seen).some(key => key.startsWith('bill:')));
   click({key:'begin'});
   A.ok(pins().includes('market') && pins().includes('checks'));
   A.ok(!known().seen['big:'+original.schedule[0]]);
   const turn = state();
-  click({ui:'full'});
-  delete turn.intro;
+  A.ok(!has(/Skip intro/));
+  click({ui:'full'}); // stale click from the waking screen
   A.deepEqual(state(),turn);
-  A.ok(known().seen['big:'+turn.schedule[0]]);
+  A.ok(!known().seen['big:'+turn.schedule[0]]);
   A.ok(!has(/class="path"|Show full road/));
-  A.ok(pins().includes('road'));
+  A.ok(!pins().includes('road'));
 });
 
 test('skipping the introduction keeps the deal and does not replay it on a retry', () => {
@@ -834,7 +847,7 @@ test('only a new game replays the introduction, even with Dev remembered', () =>
   A.equal(state().intro,'wake');
   A.ok(has(/You have a body/));
   click({ui:'inspect'});
-  click({ui:'heap'});
+  A.ok(has(/Skip intro/));
   A.ok(!has(/class="devbar"/));
   click({ui:'full'});
   A.ok(has(/class="devbar"/));
@@ -1010,7 +1023,10 @@ test('the first use explains repeat wear even when the part cannot be used twice
   click({key:'work:1'});
   reload(false);
   A.equal(state().parts[0].cond,2);
-  A.ok(has(/2 Condition \(1 extra\). Leave at least 1/));
+  A.ok(!has(/repeat-hint|Leave at least 1/));
+  click({ui:'panel'});
+  A.ok(has(/Each extra use in the same test costs 1 extra Condition/));
+  click({ui:'close'});
   A.ok(has(/Too worn to use again/));
   A.ok(!has(/data-key="work:1"/));
   A.ok(!state().seen.includes('again'));
@@ -1023,18 +1039,26 @@ test('stop and dose costs are explained before commitment and the dose leaves Ho
   s.stop.thing={kind:'supply',id:'dispensary',offers:['insulation','redline','recovery']};
   store={'plebtown-pt050-run':JSON.stringify(s)};
   load('');
-  A.ok(has(/Looking again leaves this stop. You may find nothing/));
-  A.ok(has(/A dose doesn’t use your action/));
+  A.ok(!has(/action-hint|may find nothing/));
+  click({ui:'panel'});
+  A.ok(has(/You leave the old place and may find nothing/));
+  A.ok(has(/Taking a dose costs 1 Load and leaves your action available/));
+  click({ui:'close'});
   A.ok(!state().seen.includes('look'));
   click({key:'buy:0'});
   click({key:'leave'});
-  A.ok(has(/data-ui="meter" aria-expanded="false" aria-controls="bill-help"/));
-  A.ok(has(/Pay off 1 Load at the Dispensary/));
+  A.ok(has(/data-ui="meter" data-b="load" aria-haspopup="dialog"/));
+  A.ok(!has(/bill-help|Pay off 1 at the Dispensary/));
+  const before = state();
+  click({ui:'meter',b:'load'});
+  A.ok(has(/data-pin="bills"/) && has(/Pay off 1 at the Dispensary/));
+  click({ui:'close'});
+  A.deepEqual(state(),before);
+  A.ok(!JSON.parse(store['plebtown-pt050-known']).seen['bill:load']);
   click({key:'begin'});
-  const aim=E.byUid(state(),state().test.aim);
-  A.ok(app.innerHTML.includes('The roll goes to '+E.def(aim).name+'. The check still happens.'));
+  A.ok(!has(/The roll goes to|The check still happens/));
   click({key:'dose:0'});
-  A.ok(has(/The check is blocked/));
+  A.ok(!has(/action-hint/));
   A.ok(has(/data-key="hold"/));
   A.equal(state().test.played,false);
 });
@@ -1049,6 +1073,43 @@ test('Hold respects Open Market and concealed targets', () => {
     E.apply(s,{type:'begin'});
     store={'plebtown-pt050-run':JSON.stringify(s)};
     load('');
-    A.ok(blind ? has(/roll goes to the first target, if any/) : has(/Each working part in view takes its roll/));
+    A.ok(!has(/action-hint|Hold puts the roll/));
+    click({ui:'panel'});
+    A.ok(blind ? has(/Hold puts the roll on the first target, if any/) : has(/Each working part in view takes its own roll/));
+  }
+});
+
+test('an ordinary turn keeps the full account folded and shows only settled outcomes and net pay', () => {
+  const A = require('node:assert/strict');
+  for (const debt of [0,2]) {
+    const s = E.newRun(7);
+    s.parts[0].bonus = 2;
+    s.bills.debt = debt;
+    E.apply(s,{type:'leave'});
+    E.apply(s,{type:'begin'});
+    Object.assign(s.test,{turn:3,quotes:[13,13,13],face:-2,aim:2});
+    store = {'plebtown-pt050-run':JSON.stringify(s)};
+    load('');
+    click({key:'act:2'});
+    if (state().phase === 'act') click({key:'end'});
+    reload(false);
+    const [visible, history] = stageOf(app.innerHTML).split('<div class="log"');
+    A.match(visible,/<details class="logfold"><summary>/);
+    A.match(strip(visible),/T3\s+−2\s+→ Continuity Governor · Check stopped/);
+    A.match(visible,debt ? /Passed · \+2 Credit \(−1 to Lender\)/ : /Passed · \+3 Credit/);
+    A.doesNotMatch(visible,/The market roll was|against 12|Payout:/);
+    A.match(history,/The market roll was −2. It landed on Continuity Governor./);
+    A.match(history,/Continuity Governor stops the check./);
+    A.match(history,/Passed: 12 against 12/);
+    // Existing saves can lack the structured fields on ordinary turns.
+    const old = state();
+    delete old.test.last.prices;
+    delete old.test.last.hits;
+    delete old.test.last.on;
+    delete old.test.result.payout;
+    store['plebtown-pt050-run'] = JSON.stringify(old);
+    load('');
+    A.ok(has(/<summary>What happened<\/summary>/));
+    A.ok(has(debt ? /Passed · \+2 Credit/ : /Passed · \+3 Credit/));
   }
 });

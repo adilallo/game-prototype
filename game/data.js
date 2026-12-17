@@ -352,9 +352,9 @@
     ask:   {group: 'test',   name: 'The ask', text: `At every second test the System asks one thing. Pass and do it: +${RULES.askBonus} Credit.`},  // only with nameAsks on
     body:  {group: 'bodies', name: 'Tags', text: 'You can read a body’s tag once, at the step where it ended.'},
 
-    'bill:debt':    {group: 'bills', name: 'Debt', text: `At ${RULES.billActsAt} the Lender takes ${RULES.debtCut} Credit from every payout. At ${RULES.billMax} the run ends. Pay it off at the Lender.`},
-    'bill:offload': {group: 'bills', name: 'Offload', text: `Each turn you start at ${RULES.billActsAt} or more hides the new roll and aim until you use a part or Hold. At ${RULES.billMax} the run ends. Pay it off at the Assistant’s desk.`},
-    'bill:load':    {group: 'bills', name: 'Load', text: `At ${RULES.billActsAt} one working part in view risks ${RULES.loadWear} Condition as each test begins. At ${RULES.billMax} the run ends. Pay it off at the Dispensary.`},
+    'bill:debt':    {group: 'bills', name: 'Debt', text: `At ${RULES.billActsAt} the Lender takes ${RULES.debtCut} Credit from every payout. At ${RULES.billMax} the run ends. Pay off 1 at the Lender for ${STOPS.lender.repay} Credit.`},
+    'bill:offload': {group: 'bills', name: 'Offload', text: `Each turn you start at ${RULES.billActsAt} or more hides the new roll and aim until you use a part or Hold. At ${RULES.billMax} the run ends. Pay off 1 at the Assistant’s desk for ${STOPS.desk.repay} Credit.`},
+    'bill:load':    {group: 'bills', name: 'Load', text: `At ${RULES.billActsAt} one working part in view risks ${RULES.loadWear} Condition as each test begins. At ${RULES.billMax} the run ends. Pay off 1 at the Dispensary for ${STOPS.dispensary.repay} Credit.`},
   };
 
   // Optional comparison rules. The normal game uses PARTS above unchanged.
