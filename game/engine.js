@@ -95,20 +95,20 @@
   // When a missed test ends the run, a body with too few working parts just misses: no separate rule.
   const MIN_WORKING = R.missEnds ? 0 : R.minWorking;
   const billLimit = s => { const vault = passive(s, 'carry'); return R.billMax + (vault ? times(vault) : 0); };
-  // A run that ends leaves its body where it fell. Later runs can come across it.
+  // A fall or counted departure leaves a tag at the step where the body ended.
   function leaveBody(s, why) {
     const tag = nameTag(s);
-    s.bodies.push({id: `r${s.run}-${s.seed}`, run: s.run, step: s.step, name: tagText(tag), tag, why, read: false});
+    s.bodies.push({id: `r${s.run}-${s.seed}`, run: s.run, step: s.step, ...(s.over.kind === 'left' ? {left:true} : {}), name: tagText(tag), tag, why, read: false});
     while (s.bodies.length > R.bodiesMax) s.bodies.shift();
   }
   function end(s, kind, why) {
     if (s.over) return;
     s.over = {kind, win: kind === 'win', why, step: s.step};
-    say(s, (kind === 'fall' ? 'The run ends. ' : '') + why, kind === 'fall' ? 'bad' : 'good');
+    say(s, (kind === 'fall' ? 'The run ends. ' : '') + why, kind === 'fall' ? 'bad' : kind === 'left' ? 'info' : 'good');
     s.way.ended += 1;
     refreshName(s);
-    if (kind === 'fall') leaveBody(s, why);
-    post(s, kind);
+    if (kind === 'fall' || kind === 'left') leaveBody(s, why);
+    if (kind !== 'left') post(s, kind);
     C.event(s, kind);
   }
   function checkEnd(s) {
@@ -244,14 +244,14 @@
   const keptRec = (s, id) => (s.kept[id] = s.kept[id] || {changes: []});
   const keptChanges = (s, id) => (R.certifiedKept && s.kept[id] ? s.kept[id].changes.slice() : []);
   const canSwap = () => R.swap;
-  const room = s => s.parts.length < slotsOf(s) + R.carryMax;
+  // Equipping a boon may displace more parts than the reserve normally
+  // accepts. Keep them all. Only a new part that must be carried needs room there.
+  const reserveOpen = s => s.parts.length - shownCount(s) < R.carryMax;
+  const room = s => shownCount(s) < slotsOf(s) || reserveOpen(s);
   // Whether this kind of part can be taken now. One that its sign keeps out of view needs a carried place of its own.
-  // A heap never shows one that cannot.
+  // An assignment or swap can change eligibility after a heap is dealt.
   function canTake(s, id) {
-    if (!room(s)) return false;
-    const shown = shownCount(s);
-    const comesOut = shown < slotsOf(s) && !signFull(s, PARTS[id].family);
-    return comesOut || s.parts.length - shown < R.carryMax;
+    return reserveOpen(s) || (shownCount(s) < slotsOf(s) && !signFull(s, PARTS[id].family));
   }
   function certify(s, p) {
     p.changes.push('certified');
@@ -642,6 +642,7 @@
       case 'buy': { const id = th.offers[a.i]; s.credit -= d.price; s.doses.push(id); th.offers[a.i] = null; th.done = true; say(s, `You buy ${DOSES[id].name} for ${d.price} Credit.`, 'info'); break; }
       case 'get': {
         const it = th.parts[a.i];
+        if (th.done || !it || !canTake(s, it.id)) break;
         if (th.price) s.credit -= th.price;
         const p = addPart(s, it.id);
         if (it.worn) p.cond -= 1;
@@ -1507,9 +1508,9 @@
   // Stopping a run by choice. A body is left only once the run has got past its first test.
   function giveUp(s) {
     if (s.over) return s;
-    if (s.step > 0 || (s.test && s.test.result)) end(s, 'fall', 'You stopped here.');
+    if (s.step > 0 || (s.test && s.test.result)) end(s, 'left', 'You left this body.');
     else {
-      s.over = {kind: 'fall', win: false, why: 'You stopped before the first test.', step: s.step, nobody: true};
+      s.over = {kind: 'left', win: false, why: 'You stopped before finishing the first test.', step: s.step, nobody: true};
       C.importAwards(s);
       C.event(s, 'retry');
     }

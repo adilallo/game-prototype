@@ -1,6 +1,6 @@
 # Game Prototype
 
-A browser game about building a body, wearing it out and meeting it again on the road. Prepare at each stop, survive two different big tests, then finish the four-turn Harvest with at least 25 value to escape. Escape requires no key, boon, minimum run number or five-place body. A loss leaves a tag you can read once at the step where that body fell.
+A browser game about building a body, wearing it out and meeting it again on the road. Prepare at each stop, survive two different big tests, then finish the four-turn Harvest with at least 25 value to escape. Escape requires no key, boon, minimum run number or five-place body. Losing a body or leaving it after the first test leaves a tag you can read once at that step. Only a loss can trigger a question about falling.
 
 ## Play locally
 
@@ -10,7 +10,7 @@ Use Python 3.9+ and Node.js 22 with npm. The game is plain HTML, CSS and JavaScr
 npm start
 ```
 
-Open [the game](http://127.0.0.1:8079/). Open **What you know** and choose a drawing to unfold its notes. Click the center drawing or press Escape to return to the map. Solid lines connect rules. Dashed red threads trace open questions. Red dots mark new discoveries until you unfold that drawing. **Messages** by the System name holds notices and optional replies. You can [practice a big test](http://127.0.0.1:8079/?try=stress) separately, [try the Harvest](http://127.0.0.1:8079/?try=harvest) with or without a boon, or [review the log](http://127.0.0.1:8079/log.html). Press Ctrl+C in the terminal to stop the server.
+Open [the game](http://127.0.0.1:8079/). Open **What you know** and choose a drawing to unfold its notes. Click the center drawing or press Escape to return to the map. Solid lines connect rules. Dashed violet threads trace open questions. Red dots mark new discoveries until you unfold that drawing. **Messages** by the System name holds notices and optional replies. You can [practice a big test](http://127.0.0.1:8079/?try=stress) separately, [try the Harvest](http://127.0.0.1:8079/?try=harvest) with or without a boon, or [review the log](http://127.0.0.1:8079/log.html). Press Ctrl+C in the terminal to stop the server.
 
 **Resuming a pt050 save?** Browser storage belongs to the exact address and browser profile. If you played at `http://127.0.0.1:8078/`, stop the old preview, run `npm run start:resume` here and return to [that address](http://127.0.0.1:8078/) in the same browser. Port 8079 has separate progress. There is no automatic transfer between addresses.
 

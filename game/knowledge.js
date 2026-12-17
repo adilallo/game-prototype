@@ -56,6 +56,7 @@
     if (s.parts.some(p => p.played)) keys.add('again');
     if (s.parts.some(p => !p.shown)) keys.add('carry');
     if (s.bodies.length) keys.add('fallen');
+    if (R.thirdPartsFromBody && s.run >= R.thirdPartsFromBody) keys.add('laterParts');
     if (s.bodies.some(b => b.read)) keys.add('body');
     if (c.transcript.length || s.way.inbox.length) keys.add('signal');
     if (c.transcript.some(m => m.you)) keys.add('reply');
@@ -108,10 +109,15 @@
     fact('you', 'runs', 'Record', 'Runs ended ' + ended + '  /  Bodies on the road ' + s.bodies.length);
     add('road', E.STEPS + ' steps. A stop, then a test. Every second test has a special rule.');
     fact('road','finish','Escape', 'Finish the four-turn final test with ' + target + ' or more to escape.');
-    fact('road','loss','Falling','A loss leaves a body. Escape leaves none. Stopping by choice leaves one only after the first test.');
+    fact('road','loss','Leaving a body','A loss leaves a body. Escape leaves none. Stopping after the first test leaves a tag.' +
+      (seen.has('signal') ? ' Leaving by choice sends no new question.' : ''));
     add('stops', 'Take what you need before the next test. You can also move on.');
     add('parts', places + ' places open. The number is value. Red diamonds show Condition. A broken part still occupies a place.');
     fact('parts','signs','Signs','The word tells you the role. The shape marks the family. Different roles can share a sign.');
+    if (seen.has('laterParts')) fact('parts','laterParts','More parts','From body ' + R.thirdPartsFromBody + ', each family has a third part in the deal and at heaps. This does not open a place.');
+    if (s.parts.filter(p => !p.shown).length > R.carryMax) {
+      fact('parts','overflow','Reserve full','A boon moved extra parts into reserve. They stay yours. New parts must fit straight into view.');
+    }
     fact('parts','places','Growth', help('places') + (last ? '' : ' This body can reach ' + c.eligible + '. The next can reach ' + c.unlocked + '.'));
     add('tests', R.turns + ' turns per test, except the four-turn final. ' + help('test'));
     fact('tests','pay','Payout', 'Each of the first five passes pays ' + R.payout + ' Credit before deductions. ' +
@@ -129,8 +135,8 @@
       'Is it naming me or the parts I wear?');
     if (fallen) {
       const previous = s.bodies.at(-1);
-      const place = Number.isInteger(previous?.step) ? 'The last one fell at step ' + (previous.step + 1) + '.' : '';
-      add('fallen', 'The road keeps the last ' + R.bodiesMax + ' fallen bodies where they fell. ' + place, 'If that’s me, who’s looking?');
+      const place = Number.isInteger(previous?.step) ? (previous.left ? 'You left the last body at step ' : 'The last one fell at step ') + (previous.step + 1) + '.' : '';
+      add('fallen', 'The road keeps the last ' + R.bodiesMax + ' bodies at the steps where they ended. ' + place, 'If that’s me, who’s looking?');
     }
     if (!fallen && !last) add('unknown', 'The System measures the body. The target keeps rising.', 'What happens to me if I fall short?');
     if (seen.has('body')) add('tags', D.KNOW.body.text, 'Why keep the last name it gave me?', 'body');
@@ -139,6 +145,7 @@
       add('harvest', aim + 'Finish turn four with ' + target + ' or more to escape. ' + help('harvest'),
         'Why does it take the best part first?', 'big:harvest');
       fact('harvest','aim','Target','After actions and the market, the System aims for the most valuable working part in view it can hit. Certified parts win ties.');
+      fact('harvest','billsAtEnd','Last test','No payout and no next test. Debt and Load can still end the run at ' + R.billMax + '. Offload can still hide later turns.');
       fact('harvest','collection','Collection','An unblocked hit takes the whole part. A bound part drops to 0 Condition instead.');
     }
     if (seen.has('signal')) {
@@ -176,45 +183,15 @@
     return nodes;
   }
 
-  // Ink drawings share a 48-unit plate. The heart and the pupil use the
-  // same red as the speculative threads.
-  const drawings = {
-    map: '<path d="M3 10 16 5l16 6 13-6v33l-13 5-16-6-13 6ZM16 5v32m16-26v32M7 29q4-11 12-7t9-5"/><circle cx="35" cy="19" r="5"/><path d="m34 24-6 9M8 16l5 5m0-5-5 5"/>',
-    unknown: '<path d="M13 14C11 1 36 0 34 14c-1 9-14 8-13 18M19 40l1 1M9 44l26-3" stroke-width="3.5"/>',
-    you: '<path d="M5 43l2-10q1-4 9-6l3-2v-5q-2-1-3-6V9a8 8 0 0 1 16 0v5q-1 5-3 6v5l3 2q8 2 9 6l2 10M19 25l5 4 5-4M10 43l2-7m26 7-2-7M16 12q5 4 16 0M18 16l12-2m-11 4 10-2m-9 4 8-2M12 30l7 3m17-3-5 2M13 34l5 2m17-2-4 2M14 38l5 2m15-2-5 2"/><path class="ink-red" d="M24 42c-12-9-3-15 0-9 4-6 12 0 0 9Z"/>',
-    system: '<path d="M2 24Q24-3 46 24 24 51 2 24ZM6 18Q24 1 42 18M8 32q16 15 32 0M24 1v5M12 4l2 5M36 4l-2 5M3 11l4 3m38-3-4 3M24 42v5M12 44l2-4m22 4-2-4"/><circle cx="24" cy="24" r="10"/><circle class="ink-red" cx="24" cy="24" r="5"/><circle fill="white" stroke="none" cx="26" cy="22" r="1.5"/>',
-    road: '<path d="M4 41C38 28 0 22 26 15 36 12 23 9 22 6M37 41C45 29 12 24 32 16 41 12 26 10 24 6M20 40l4-5m1-5-2-3m-1-5v-2M2 16h12m23 0h9M9 29V6m0 1h9l3 3-3 3H9M3 31l-1-3m3 3 1-4m35-3 1-3m1 4 3-3"/>',
-    name: '<path d="M5 12h38v27H5ZM9 15h30M26 20h12M26 25h9M10 34h28M9 30q7-9 13 0ZM16 26a4 4 0 1 1 .1 0M19 9l5-5 5 5"/>',
-    parts: '<path d="M26 44C16 41 5 30 9 20q2-5 9-5L16 5l5-1 2 8q5-6 11 0l5-3 2 5-8 4q6 4 3 15l-3 9ZM24 16l4-4m-12 4q-5 5-4 10m8-4q0-6 6-6l7 2m-14 3-6 3m6-3q6 4 5 10l4 8m-4-12 6-4m-5 3-6 4m2-2-4-1m8 6 5-3m0 6 4-3M27 10V4l4 1v4M9 21l-3-6 4-2 2 4"/>',
-    stops: '<path d="M4 22 10 8h28l6 14M4 22a5 5 0 0 0 10 0 5 5 0 0 0 10 0 5 5 0 0 0 10 0 5 5 0 0 0 10 0ZM8 27v14h32V27M14 22l3-14m7 14V8m10 14L31 8M13 41V30h9v11m5-10h9v5h-9zM4 41h40"/>',
-    tests: '<path d="M5 13 24 3l19 10v22L24 45 5 35ZM5 13l19 10 19-10M24 23v22"/><g fill="currentColor"><circle cx="24" cy="13" r="2"/><circle cx="11" cy="23" r="1.6"/><circle cx="18" cy="34" r="1.6"/><circle cx="38" cy="21" r="1.6"/><circle cx="34" cy="28" r="1.6"/><circle cx="30" cy="35" r="1.6"/></g>',
-    market: '<ellipse cx="18" cy="28" rx="14" ry="8"/><path d="M4 28v6a14 8 0 0 0 28 0v-6M8 34v5m4-4v5m4-4v5m4-5v4m4-5v4M13 28h10m-5-3v6M21 17a12 12 0 1 1 14 12M25 18l11-5"/>',
-    checks: '<path d="M24 3 41 24 24 45 7 24ZM24 10l11 14-11 14-11-14ZM16 24h16M24 3v7m0 28v7M7 24h6m22 0h6"/>',
-    bills: '<path d="M10 4h28v40l-5-4-5 4-5-4-5 4-4-4-4 4ZM16 11h16M16 17h7m5 0h4M16 23h7m5 0h4M16 29h16m-4 5h4"/>',
-    fallen: '<path d="M17 39v-5q-13-4-10-17a17 15 0 0 1 34 0q3 13-10 17v5l-5 3h-4ZM18 35h12m-8 1v5m4-5v5m-4-11 2-4 2 4M14 13l6-5m-2 5 8-6m-3 6 6-4"/><path fill="currentColor" d="M12 19q3-4 9 0 0 8-7 6ZM36 19q-3-4-9 0 0 8 7 6Z"/>',
-    tags: '<path d="M6 24 26 5h12l5 5v13L23 43ZM16 23l10 10m-6-14 10 10m-5-14 6 6M35 13Q46 1 46 7"/><circle cx="35" cy="13" r="3"/>',
-    harvest: '<path d="M9 45 33 6m-6 2Q5 11 4 33 12 18 30 15l8 5 3-6-8-5M18 36l-6-3m8 0-6-3"/><path class="ink-red" d="M34 26l6 9-6 9-6-9Z"/>',
-    signal: '<path d="M3 24h6l4-9 5 22L23 6l4 35 5-25 4 13 3-5h6M5 16q2-6 7-9m31 9q-2-6-7-9M5 32q2 6 7 9m31-9q-2 6-7 9"/>',
-    boons: '<path d="M24 3Q26 22 44 24 26 26 24 45 22 26 4 24 22 22 24 3ZM11 11l5 5m16 16 5 5M37 11l-5 5M11 37l5-5"/><circle cx="24" cy="24" r="4"/>'
-  };
-  const ink = id => '<svg aria-hidden="true" viewBox="0 0 48 48">' + drawings[id] + '</svg>';
-  // A question gets its own scrap of paper, joined with the same broken
-  // thread as the questions in the overview. Facts are readable in place.
+  const ink = typeof module !== 'undefined' ? require('./icons.js') : root.PLEB_ICON;
+  // Reuse the object that introduced the clue on the road or in Messages.
   const sketches = {
     pay:'market', runs:'fallen', finish:'road', loss:'fallen', limits:'bills',
     places:'parts', carry:'parts', grow:'stops', collection:'harvest', aim:'system', reply:'signal',
     memory:'signal', 'bill:debt':'market', 'bill:offload':'system', 'bill:load':'checks',
-    'stop:heap':'parts', 'stop:lender':'market', 'stop:desk':'road',
-    'stop:certifier':'name', 'change:certified':'name'
+    'change:certified':'stop:certifier', ...Object.fromEntries(E.TRACK_IDS.map((id,i) => ['gift'+i,id]))
   };
-  const detailInk = {
-    'stop:clinic':'M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z',
-    'stop:dispensary':'M4 12l8-8a5.6 5.6 0 0 1 8 8l-8 8a5.6 5.6 0 0 1-8-8Zm4-4 8 8',
-    look:'M16 16l6 6M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM6 10q0-4 4-4',
-    again:'M3 11a9 9 0 1 1 2 7M3 4v7h7',
-    hold:'M7 5v14M17 5v14',
-    break:'M12 2 4 12l8 10 8-10ZM13 4l-3 7h4l-3 9'
-  };
+  const details = new Set(['look','again','hold','break']);
   function branches(id, items, recent, esc, emblem) {
     const scraps = [];
     for (const item of items) {
@@ -226,7 +203,7 @@
       let icon = '';
       if (heading) {
         if (key.startsWith('big:')) icon = emblem(key.slice(4));
-        else if (detailInk[key]) icon = `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${detailInk[key]}"/></svg>`;
+        else if (key.startsWith('stop:') || details.has(key)) icon = ink(key);
         else icon = ink(sketches[key] || id);
       }
       const turn = [-1.5,1.4,-.7,1.2,-1,1.8][i%6];

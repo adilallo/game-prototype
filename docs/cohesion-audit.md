@@ -6,19 +6,29 @@ December 17, 2026 · Review of the merged playable at `b54426b` and the accompan
 
 The biggest risk to that simplicity is that a decision in one place can silently change the meaning of a decision somewhere else. Three cases deserve attention.
 
+## Follow-up on codex/cohesion
+
+The observations below describe the original audit. The branch now implements the following decisions.
+
+- **Reserves** — A boon can displace any number of parts. Keep them. When two or more are carried, a new part must go directly into view. The heap checks again when you take it, since assigning a boon can change the offer’s eligibility.
+- **Departure** — Before the first pass, retry the same body number. After that pass, leave a readable tag and advance to the next body. Neither choice creates a fall, a question or a later reference to a fall. Keep unfinished exchanges and earned qualifications.
+- **Harvest** — Keep the existing prices. The map explains why Debt and Load have less time to matter, with the fatal limit still in force.
+- **Body 3** — Keep the six later parts. The map records their arrival when they become available and distinguishes the larger pool from opening a place.
+- **Visual cue** — A chrome bust, System eye and unidentified signal recur across views. All 18 parts have distinct icons. The same measurement grid follows the player from the road into Messages and What you know. It remains visible beyond the ending. See the [art direction](development.md#temporary-art-direction) for the replaceable Terminal Sequence study.
+
 ## Reserve overflow
 
 **A permanent boon can shrink the active body and exceed the two-part reserve.** This is reproducible in the [fixed example](../tests/parts-road.test.js). Give a five-place body Payroll Spool, Reciprocal Membrane, Reciprocal Relay, Refusal Valve and Transit Joint, with Reciprocal Lung carried. Assign Mask to the diamond. Relay moves into reserve alongside Lung. Assign Ghost to the cross. Valve and Joint join them. The two parts left in view occupy the only signs that these four reserves can use. Three places are open but none of the four can fill one.
 
 [The equipment rule](../game/engine.js) tries to bring another part out first. It preserves all six when that fails. The new confirmation previews displacement, loss of certification and excess reserves before the player commits. During a test it uses the current parts as an estimate. A future deal cannot be previewed.
 
-**Recommendation** — Treat two as a limit on taking new reserves. Let forced overflow stand until an eligible swap, loss or new body resolves it. This preserves every part and avoids introducing a discard step. The prototype still behaves as before. Test whether a player can predict the consequence of the second sign before formalizing it as a rule.
+**Recommendation** — Treat two as a limit on taking new reserves. Let forced overflow stand until an eligible swap, loss or new body resolves it. This preserves every part and avoids introducing a discard step. Test whether a player can predict the consequence of the second sign before confirming.
 
 ## What counts as a fall
 
 A voluntary restart before completing test 1 retries the same body number and gives no new contact. A stop just after passing test 1 records a fall at that step. It can send a question and contribute to a permanent boon. In that case a message can say the player fell at a test they just passed. The [engine](../game/engine.js) and [channel](../game/channel.js) agree on the event. Its meaning is ambiguous to a player.
 
-**Recommendation** — Separate the reason for stopping from the location of the tag. Keep the location. Describe a voluntary stop as leaving the body, and reserve a new fall-triggered conversation for a missed test or a fatal bill if stopping becomes a shortcut in play. An already waiting reply should survive either event. No timing or reward rules changed here.
+**Recommendation** — Separate the reason for stopping from the location of the tag. Keep the location. Describe a voluntary stop as leaving the body, and reserve a new fall-triggered conversation for a missed test or a fatal bill so stopping cannot serve as a shortcut. An already waiting reply should survive either event.
 
 ## The final turn
 
@@ -26,7 +36,7 @@ Debt cuts a future payout. Load threatens wear at a future test entry. Harvest h
 
 **Recommendation** — Keep this asymmetry for now. Spending down a body at the end is consistent with escape. Watch whether players intentionally save a dangerous action for Harvest or simply stop looking at the prices. That observation is more useful than adding a second damage rule to the ending.
 
-## What changed in this pass
+## What changed in the original interface pass
 
 | Question | What the player sees |
 | --- | --- |

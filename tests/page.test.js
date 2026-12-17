@@ -1,6 +1,7 @@
 // Render fixed states in an in-memory page and exercise the real click handlers.
 'use strict';
 const test = require('node:test');
+const fall = require('./fall-fixture.js');
 const D = require('../game/data.js');
 const E = require('../game/engine.js');
 const TRACKS = Object.keys(D.TRACKS);
@@ -488,7 +489,7 @@ test('escape keeps the final receipt and closes an unread channel', () => {
   const A = require('node:assert/strict');
   const s=E.newRun(7);
   s.step=1;
-  E.giveUp(s);
+  fall(s);
   const next=E.newRun(7,{runs:1,way:s.way});
   next.step=5;
   E.apply(next,{type:'leave'});
@@ -514,7 +515,7 @@ test('a run-only save carries the exact pending question, offered menu and bodie
   const A=require('node:assert/strict');
   const s=E.newRun(7,{layout:24,runs:2});
   s.step=1;
-  E.giveUp(s);
+  fall(s);
   E.apply(s,E.legalActions(s).find(a=>a.type==='read'));
   const p=s.way.channel.pending;
   p.prompt.text='Previous question';
@@ -537,7 +538,7 @@ test('a stale tab cannot overwrite a newer reply or silently apply an old button
   const A=require('node:assert/strict');
   const s=E.newRun(7,{layout:24});
   s.step=1;
-  E.giveUp(s);
+  fall(s);
   E.apply(s,E.legalActions(s).find(a=>a.type==='read'));
   store={'plebtown-pt050-run':JSON.stringify(s)};
   load('');
@@ -591,13 +592,13 @@ test('message order follows opening and reply bodies with no duplicated question
   const A=require('node:assert/strict');
   const first=E.newRun(7,{layout:24});
   first.step=1;
-  E.giveUp(first);
+  fall(first);
   const second=E.newRun(7,{way:first.way,runs:1});
   const pick=(s,type,id)=>E.apply(s,E.legalActions(s).find(a=>a.type===type && a.id===id));
   pick(second,'read','');
   pick(second,'reply',2);
   second.step=1;
-  E.giveUp(second);
+  fall(second);
   pick(second,'reply',0);
   store={'plebtown-pt050-run':JSON.stringify(second)};
   load('');
@@ -620,7 +621,7 @@ test('a system notice keeps a delayed reply visible without counting it twice',(
   const A=require('node:assert/strict');
   const s=E.newRun(7,{layout:24});
   s.step=1;
-  E.giveUp(s);
+  fall(s);
   const act=type=>E.apply(s,E.legalActions(s).find(a=>a.type===type));
   act('read');
   act('reply');
@@ -715,7 +716,7 @@ test('a reply marks the map immediately and a reserve cannot inflate the working
   const s = E.newRun(7,{layout:24});
   E.apply(s,E.legalActions(s).find(a => a.type === 'get'));
   s.step = 1;
-  E.giveUp(s);
+  fall(s);
   store = {'plebtown-pt050-run':JSON.stringify(s)};
   load('');
   assert.ok(has(/In view<\/span><span class="n">3 of 3 working/));

@@ -49,7 +49,7 @@
       const limit=qualification(b.step);
       c.unlocked=Math.max(c.unlocked,limit);
       c.largestUsed=Math.max(c.largestUsed,Math.min(limit,oldLimit(b.run)));
-      if(b.run===s.run-1)c.fall={body:'Body '+b.run,test:b.step+1};
+      if(!b.left && b.run===s.run-1)c.fall={body:'Body '+b.run,test:b.step+1};
     }
     const retry=c.body===s.run;
     if(!retry){
@@ -148,7 +148,9 @@
       notice(c,c.unlocked===3?'fall.initial':'fall',{limit:c.unlocked});
       return contact(c,test,'fall');
     }
-    if(kind==='win')return;
+    // A voluntary departure leaves a record, never a fall or a new
+    // question. Leave any pending exchange available on the result screen.
+    if(kind==='win' || kind==='left')return;
     if(kind==='retry')return notice(c,'retry');
     if(test===2 || test===4){
       const places=test===2?4:5;

@@ -29,9 +29,9 @@
       "id": "road",
       "parent": "rules",
       "label": "Stops and reserves",
-      "line": "Take one free part at a heap when you wake or gain a place. Only heaps supply new parts. Carry up to two in reserve. Swap between tests or fill a vacancy before acting on a later turn. Broken parts still occupy places. Transit Joint and Vault work only while shown and working.",
+      "line": "Take one free part at a heap when you wake or gain a place. Only heaps supply new parts. With two or more in reserve, take only parts that go directly into view. Keep every part a boon displaces. Swap between tests or fill a vacancy before acting on a later turn. Broken parts still occupy places. Transit Joint and Vault work only while shown and working.",
       "status": "current",
-      "source": "game/data.js · STOPS, game/engine.js · makeStop, stopActions, arrangeActions, actActions"
+      "source": "game/data.js · STOPS, game/engine.js · makeStop, canTake, stopActions, arrangeActions, actActions"
     },
     {
       "id": "services",
@@ -92,8 +92,8 @@
     {
       "id": "tags",
       "parent": "identity",
-      "label": "Read a fallen body",
-      "line": "At its step read a prior fall once. Keep the latest twelve. New tags preserve the final persona or headline, gaps, repeated and joined words, and risk after losses. Legacy tags keep only what was recorded. The encounter gives no parts, menu of rewards or key pieces.",
+      "label": "Read an old body",
+      "line": "Read a tag once at the step where the body fell or was left. Keep the latest twelve. New tags preserve the final persona or headline, gaps, repeated and joined words, and final risk. Legacy tags keep only what was recorded. The encounter gives no parts, menu of rewards or key pieces.",
       "status": "current",
       "source": "game/engine.js · leaveBody, enterStep, nameTag, game/ui.js · bodyStage",
       "lasts": "The record and its read state stay on the road until displaced or reset."
@@ -102,7 +102,7 @@
       "id": "conversation",
       "parent": "rules",
       "label": "Talk and boons",
-      "line": "Messages are optional. The first fall brings a question. Later contact can come between tests, at first openings or on a fall. One unfinished exchange can follow you across bodies. Only the final reply can advance a track. The first boon takes two marks on a track, later boons three. Connections change the next opening. Assign earned boons separately, when ready.",
+      "line": "Messages are optional. The first fall brings a question. Leaving by choice keeps a pending exchange but triggers neither a question nor a return to a fall. Later contact can come between tests, at first openings or on a fall. One unfinished exchange can follow you across bodies. Only the final reply can advance a track. The first boon takes two marks on a track, later boons three. Connections change the next opening. Assign earned boons separately, when ready.",
       "status": "current",
       "source": "game/channel.js · event, between, apply and game/dialogue.js · resolve, advance and game/engine.js · channelActions, signsOpen",
       "lasts": "The thread, reply progress and assigned boons carry into later runs."
@@ -143,7 +143,7 @@
       "id": "comparisons",
       "parent": "rules",
       "label": "Open comparisons",
-      "line": "Review reserve overflow when assigning boons, voluntary stops after the first pass, opening variety, Transit routing, Offload duration and the role of old bodies. Test-based growth and optional conversations are in play.",
+      "line": "Check whether players predict boon displacement, distinguish leaving from falling, notice six new parts on body 3 and spend down bills in Harvest. Keep opening variety, Transit routing, Offload duration and the role of old bodies under review.",
       "status": "review",
       "source": "docs/cohesion-audit.md and docs/parts-and-road-review.md"
     },

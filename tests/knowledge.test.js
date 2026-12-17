@@ -1,5 +1,6 @@
 'use strict';
 const test = require('node:test');
+const fall = require('./fall-fixture.js');
 const assert = require('node:assert/strict');
 const E = require('../game/engine.js');
 const D = require('../game/data.js');
@@ -27,7 +28,7 @@ test('the board can resume a save without revealing the second draw, future stop
 test('deferring a question never exposes its text or choices, and reading unlocks only the evidence so far', () => {
   const s = E.newRun(7,{layout:24}), k = blank();
   s.step = 1;
-  E.giveUp(s);
+  fall(s);
   const c = s.way.channel;
   assert.ok(!c.pending.read);
   K.remember(k,s);
@@ -108,4 +109,37 @@ test('reading one pin leaves the other discoveries marked across reloads', () =>
   K.readClues(saved,[next]);
   assert.equal(saved.fresh,0);
   assert.deepEqual(saved.recent,[]);
+});
+
+test('the map records a departure without predicting contact or early access to new parts', () => {
+  const k = blank(), s = E.newRun(7,{runs:1});
+  s.step = 1;
+  E.giveUp(s);
+  K.remember(k,s);
+  const map = K.build(s,k);
+  assert.match(map.get('fallen')[0].text,/You left the last body at step 2/);
+  assert.doesNotMatch(map.get('road').find(f=>f.key === 'loss').text,/question/);
+  assert.ok(!map.has('signal'));
+  assert.ok(!keys(s,k).includes('laterParts'));
+  assert.ok(!keys(s,k).includes('billsAtEnd'));
+
+  const next = E.newRun(7,{runs:2,way:s.way,bodies:s.bodies});
+  K.remember(k,next);
+  assert.ok(k.recent.includes('laterParts'));
+  const parts = K.build(next,k).get('parts');
+  assert.match(parts.find(f=>f.key === 'laterParts').text,/From body 3/);
+  assert.equal(E.slotsOf(next),3);
+  k.seen['big:harvest'] = true;
+  assert.ok(keys(next,k).includes('billsAtEnd'));
+});
+
+test('the road, map and channel have art for every part, service, big test and track', () => {
+  const ids = [...Object.keys(D.PARTS), ...Object.keys(D.STOPS).map(id=>'stop:'+id),
+    ...Object.keys(D.TESTS), ...E.TRACK_IDS, 'you', 'system', 'signal', 'reply', 'link'];
+  const icons = ids.map(id => K.ink(id));
+  for (const [i,svg] of icons.entries()) {
+    assert.doesNotMatch(svg,/undefined/,ids[i]);
+    assert.match(svg,/<(path|circle) /,ids[i]);
+  }
+  assert.equal(new Set(icons).size,ids.length);
 });

@@ -24,7 +24,7 @@
     startParts: 3,            // one producer, one defender, one support; at least two of them can be used on a turn
     targets: [12, 13, 17, 19, 23, 25], // one test per step. Andy: they stay as they are, whatever the body can grow to.
     slots: [3, 4, 5],         // parts you can show in steps 1–2, 3–4 and 5–6, up to this body's ceiling. A part beyond that is carried: no value, no use.
-    carryMax: 2,              // parts you can carry on top of that
+    carryMax: 2,              // limit for taking new reserves. A boon can displace more.
     swap: true,               // between tests a carried part can take a shown part's place
     heapAtStart: true,        // the first stop of every run is a heap
     heapAtGrowth: true,       // so is the first stop after the body gains a place
@@ -345,12 +345,12 @@
   // use their own cards above; these are the rest. Nothing here is about the turning or the other voice.
   const KNOW = {
     look:  {group: 'stops',  name: 'Look again', text: `From step ${OPENS.look.step}, pay ${RULES.lookPrice} Credit per look, up to ${RULES.looks} times per stop. You leave the old place and may find nothing.`},
-    carry: {group: 'body',   name: 'Carried parts', text: 'Carried parts give no value or abilities. Swap between tests. If a part leaves during a test, fill the vacancy before acting on a later turn.'},
+    carry: {group: 'body',   name: 'Carried parts', text: `Carried parts give no value or abilities. Take up to ${RULES.carryMax} in reserve. Swap between tests. If a part leaves during a test, fill the vacancy before acting on a later turn.`},
     grow:  {group: 'body',   name: 'A bigger body', text: 'When a new place opens, a scrap heap follows.'},
     level: {group: 'body',   name: 'Parts grow', text: 'A part you use grows. It is worth more in every run.'},
     again: {group: 'test',   name: 'Using a part again', text: `Each extra use in the same test costs ${RULES.strain} extra Condition. You must leave at least 1 after paying.`},
     ask:   {group: 'test',   name: 'The ask', text: `At every second test the System asks one thing. Pass and do it: +${RULES.askBonus} Credit.`},  // only with nameAsks on
-    body:  {group: 'bodies', name: 'Tags', text: 'You can read each fallen body once, at the step where it fell.'},
+    body:  {group: 'bodies', name: 'Tags', text: 'You can read a body’s tag once, at the step where it ended.'},
 
     'bill:debt':    {group: 'bills', name: 'Debt', text: `At ${RULES.billActsAt} the Lender takes ${RULES.debtCut} Credit from every payout. At ${RULES.billMax} the run ends. Pay it off at the Lender.`},
     'bill:offload': {group: 'bills', name: 'Offload', text: `Each turn you start at ${RULES.billActsAt} or more hides the new roll and aim until you use a part or Hold. At ${RULES.billMax} the run ends. Pay it off at the Assistant’s desk.`},

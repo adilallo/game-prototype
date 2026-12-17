@@ -288,3 +288,25 @@ test('assigning two signs can displace more than two parts, previewing does not 
   E.giveUp(s);
   assert.equal(E.assignmentPreview(s,a),null);
 });
+
+test('forced overflow keeps every part but admits only acquisitions that can go straight into view', () => {
+  const s = body(['payroll','membrane','relay','valve','transit','lung'],4);
+  s.way.met = ['Mutual','Exit'];
+  s.way.held = {mask:true,ghost:true};
+  s.way.channel.talk.held = [0,1];
+  s.stop.thing.parts = [{id:'relay'}, {id:'bud'}];
+  for (const [track, sign] of ['Mutual','Exit'].entries())
+    go(s,'assign',a => a.track === track && E.FAMILY_IDS[a.i] === sign);
+  const held = s.parts.map(p => p.uid);
+  const carried = () => s.parts.filter(p => !p.shown).length;
+  assert.equal(carried(),4);
+  assert.deepEqual(actions(s,'get').map(a=>a.i),[1]);
+  E.apply(s,{type:'get',i:0});
+  assert.deepEqual(s.parts.map(p => p.uid),held);
+  go(s,'get');
+  assert.equal(s.parts.at(-1).id,'bud');
+  assert.equal(s.parts.at(-1).shown,true);
+  assert.equal(carried(),4);
+  assert.ok(E.canTake(s,'eye'));
+  assert.ok(!E.canTake(s,'valve'));
+});

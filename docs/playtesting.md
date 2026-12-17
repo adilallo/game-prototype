@@ -34,10 +34,10 @@ The ordinary targets remain 12, 17, 23 and the big targets 13, 19, 25. The first
 
 Wake with 3 Credit, zero bills and one producer, defender and support. A part’s role governs the deal. Its sign belongs to one of six families. Two kinds from each family are available at first. The third of each arrives on body 3. Every body starts with three places. Passing test 2 qualifies future bodies for four and passing test 4 qualifies them for five. Each body keeps its waking limit and must pass those tests again to open the places.
 
-- A free heap at waking and after each increase in places offers a choice of parts. Heaps are the only source of new parts. A carried part contributes no value or abilities. Normally carry up to two, swap between tests or fill a vacancy before acting on a later turn. [Assigning a boon can force extra parts into reserve](cohesion-audit.md#reserve-overflow). A broken part still occupies a place.
+- A free heap at waking and after each increase in places offers a choice of parts. Heaps are the only source of new parts. A carried part contributes no value or abilities. Swap between tests or fill a vacancy before acting on a later turn. [Assigning a boon can force extra parts into reserve](cohesion-audit.md#reserve-overflow). Keep them all. With two or more in reserve, you can only take a part that goes directly into view. A broken part still occupies a place.
 - From step 2, Look again costs 1 Credit and replaces the place. Up to two looks per stop are allowed. A 1 or 2 on the die finds nothing. The Certifier adds 2 value for this body. Ghost cannot be certified.
 - The Assistant routes to a service for 1 Offload. A working Transit Joint in view routes for free and can also choose the desk. A guaranteed heap precedes a promised service. No route starts at step 6. The booking stays in place until arrival. You cannot book another destination while waiting.
-- The System gives one changing name from waking. It asks nothing and pays nothing. Open **What you know** for help. Open [Messages](body-channel.md) by the System name. A blue button indicates system notices. A purple **Reply** button appears for a question and stays outlined for an unfinished reply. The red badge counts unread messages. The first unidentified message arrives at a fall. Leave a reply unfinished across bodies or ignore every message and escape. Assign each earned boon to an unused sign you have met. If none is available, choose any unused sign. Only one matching part can be shown at a time.
+- The System gives one changing name from waking. It asks nothing and pays nothing. Open **What you know** for help. Open [Messages](body-channel.md) by the System name. A cyan button indicates system notices. A lavender **Reply** button appears for a question and stays outlined for an unfinished reply. The red badge counts unread messages. The first unidentified message arrives at a fall. Leave a reply unfinished across bodies or ignore every message and escape. Assign each earned boon to an unused sign you have met. If none is available, choose any unused sign. Only one matching part can be shown at a time.
 
 ### Turns and bills
 
@@ -57,13 +57,13 @@ Hold puts the ordinary roll on the current target once. The target can change af
 
 An unblocked hit takes the entire part and its value. Governor, Metabolic Reserve and Insulation stop the check. Membrane intercepts it. Plate can prevent collection if its protection remains. A bound part drops to zero Condition instead of leaving. It scores while its working partner is also in view. Healing can restore the pair.
 
-Finish turn four with at least 25 to escape. No key, boon count, minimum body number or fifth place is required. Escape leaves no body. A miss or fatal bill leaves one. A voluntary stop leaves one only after finishing test 1. You can read each fall once at its step. The latest twelve remain. There is no reward menu. New tags preserve the final headline, risk and working words, including Ghost gaps, Glitch repeats and Occult joins. Mask replaces the headline and words with a persona while its sign is in view. Older tags retain their recorded text.
+Finish turn four with at least 25 to escape. No key, boon count, minimum body number or fifth place is required. Escape leaves no body. A miss or fatal bill leaves one. A voluntary stop leaves one only after finishing test 1. Leaving by choice never starts a question. You can read each tag once at its step. The latest twelve remain. There is no reward menu. New tags preserve the final headline, risk and working words, including Ghost gaps, Glitch repeats and Occult joins. Mask replaces the headline and words with a persona while its sign is in view. Older tags retain their recorded text.
 
 Saved runs keep their first two big tests, dialogue, boons and bodies. A Harvest turn drawn before the targeting change keeps its original aim for that turn. A saved Cortex repeat keeps its original price. A legacy final test already drawn at setup or in progress keeps its original rolls and rules for that test. A pass still wins. Old completed runs retain their outcomes.
 
 ## Open questions
 
-Changes to the opening deal, carried passives, a protected look for Transit Joint, shorter Offload concealment, abandonment and a wider role for fallen bodies remain open. No comparison here establishes a win rate.
+Changes to the opening deal, carried passives, a protected look for Transit Joint, shorter Offload concealment and a wider role for old bodies remain open. Watch whether players notice the six new parts on body 3 and deliberately spend down Debt or Load during Harvest. Both bills still end the run at 4, even on the last action. No comparison here establishes a win rate.
 
 ## Six big tests
 

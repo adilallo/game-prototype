@@ -5,8 +5,16 @@
 1. [data.js](../game/data.js) defines parts, stops, legacy dialogue, big tests and rule settings. See the [Body channel guide](body-channel.md) for current dialogue, provisional lines, traces and migration.
 2. [engine.js](../game/engine.js) creates a body with `newRun`. The interface asks `legalActions` for choices and passes one to `apply`. The engine also runs in Node.
 3. [ui.js](../game/ui.js) draws the resulting state, handles input and saves progress. [style.css](../game/style.css) handles layout and motion.
-4. [knowledge.js](../game/knowledge.js) builds the map from encountered facts. A discovery stays marked until the player unfolds its pin. [knowledge.css](../game/knowledge.css) draws the branches using the same paper and ink as the road.
+4. [knowledge.js](../game/knowledge.js) builds the map from encountered facts. A discovery stays marked until the player unfolds its pin. [knowledge.css](../game/knowledge.css) uses the same grid and palette as the road and Messages.
 5. [testlog.js](../game/testlog.js) records completed attempts from observed state and public events. [log.js](../game/log.js) filters and exports those records. The browser keeps this information locally.
+
+## Temporary art direction
+
+[icons.js](../game/icons.js) holds the temporary SVG objects. The reflective player bust takes its cue from the Terminal Sequence character selector. The same object follows each stop, test and track across views. Shared metal, glass and pearl gradients can be replaced together. Use the 48-unit view box to replace individual drawings without changing interactions. The six family signs remain flat and separate so role, family and individual part can be read independently.
+
+The backdrop in [game/art](../game/art/terminal-study.png) is the existing depth 3 Terminal Sequence reference study, copied unchanged from `depth-3-reference-v2-terminal-sequence.png`. It is a placeholder for the art pass. Replace `--world` in [style.css](../game/style.css) to swap the still. Keep text and controls out of the image. A centered crop must work in both portrait and landscape.
+
+On the road the System measures the body in public. Messages and What you know use the same grid for private evidence. On escape the frame falls away and the landscape comes forward. The grid and the last valuation remain. This is the visual cue for the cave in McKenzie Wark’s *Gamer Theory*, Agony §§006–007. There is no additional test or return loop.
 
 ## Checks
 

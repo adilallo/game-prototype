@@ -301,19 +301,7 @@
       `<div><button class="btn quiet" data-ui="panel">${mark('map')}What you know${readKnown().fresh ? '<i class="dot"></i>' : ''}</button>` +
       `<button class="btn quiet" data-ui="new">New run</button><button class="btn quiet${dev ? ' active' : ''}" data-ui="dev" aria-pressed="${dev}">Dev</button></div></header>`;
   }
-  // Small versions of the check diamonds and market discs. No new sign on a part.
-  function emblem(id) {
-    const symbol = {
-      harvest: '<path fill="currentColor" stroke="none" d="M12 1 21 12 12 23 3 12Z"/><path stroke="white" d="M8 12h8"/>',
-      stress: '<path d="M9 2l7 10-7 10-7-10zM21 5v14m-2-12 2-2 2 2m-4 10 2 2 2-2"/>',
-      multiple: '<path d="M6 4l5 8-5 8-5-8zM18 4l5 8-5 8-5-8z"/>',
-      pressure: '<path d="M4 8l3 5-3 5-3-5zM16 2l7 10-7 10-7-10z"/>',
-      open: '<circle cx="5" cy="15" r="4"/><circle cx="19" cy="15" r="4"/><circle cx="12" cy="6" r="4"/>',
-      unfavourable: '<circle cx="6" cy="8" r="5"/><circle cx="18" cy="16" r="5"/><path d="M3 5l6 6M3 11l6-6m7 11h4"/>',
-      falling: '<path d="M2 4h6v6h6v6h8m-4-4 4 4-4 4"/>'
-    };
-    return `<svg class="emblem" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${symbol[id]}</svg>`;
-  }
+  const emblem = id => knowledge.ink(id, 'emblem');
   function outlook() {
     if (state.over || state.test?.variant) return '';
     const d = Math.floor(state.step / 2), id = state.schedule[d], spec = D.TESTS[id], step = d * 2 + 2;
@@ -404,27 +392,7 @@
   const levelTag = lv => (lv ? ` <span class="lv">Level ${lv + 1}</span>` : '');
   const NO_ROOM = 'You have no room for another part.';
   // Drawings identify the part. The small colored sign above it identifies its family.
-  const studies = {
-    eye: 'M2 25Q24 2 46 25 24 46 2 25ZM6 18Q25 1 42 18M10 35q14 10 28 0M24 3v5M9 8l4 5m26-5-4 5M15 23a9 9 0 1 0 18 0 9 9 0 1 0-18 0M23 19a5 5 0 1 0 5 5h-5Z',
-    payroll: 'M9 9a15 4 0 1 0 30 0 15 4 0 1 0-30 0M20 9h8M9 9v4q15 9 30 0V9M13 15v17q11 7 22 0V15M13 31l-4 3v5q15 9 30 0v-5l-4-3M9 34q15 10 30 0M14 19l20 5m-20-1 20 5m-20-1 20 5M3 39l4-9 27-12',
-    furnace: 'M6 41V20l8-7V5h7v8h7V5h6v8l8 7v21ZM6 20h36M11 37V24h26v13ZM18 37q-3-6 4-12 0 6 4 7l3-4q4 6 0 9M12 17h22M4 44h40',
-    cortex: 'M23 7q-6-7-11 2-9 0-7 10-6 8 2 13-1 10 10 9 3 5 6 0ZM25 7q7-7 11 2 10 1 7 10 6 8-2 13 1 10-10 9-3 5-6 0ZM12 9q-1 6 5 6M6 19q9-3 9 6M8 32q8-6 12 2M17 41l-1-5M35 10l-4 5m11 4h-9v6h-4m12 7-7-4v8h-4M20 21v6h-4',
-    governor: 'M21 4h6v7h-6zM24 11v32M18 13h12v4H18zM19 17 8 27l12 9h8l12-9-11-10M4 27a5 5 0 1 0 10 0 5 5 0 1 0-10 0M34 27a5 5 0 1 0 10 0 5 5 0 1 0-10 0M11 44h26m-24-4h22M20 31h8',
-    membrane: 'M5 9Q24 0 43 9L39 32 24 44 9 32ZM9 11Q24 5 39 11L35 30 24 39 13 30ZM14 15l18 15M13 21l14 12M21 13l14 12M29 13l6 6M15 27l16-14M18 31l17-14M23 34l11-9M14 20l8-7',
-    relay: 'M5 36h38v6H5ZM9 36V24h9v12m13 0V21h8v15M7 22l4-5 24 4M12 17l5-12 5 2-5 10M9 28h9m-9 4h9m13-6h8m-8 5h8M32 7l-5 7h5l-3 4 10-8h-6l3-4',
-    lung: 'M21 4v13l-7 9m13-22v13l7 9M21 7h6m-6 4h6m-6 4h6M18 14Q12 8 5 26T9 42l9-4q4-2 3-16M30 14q6-6 13 12t-4 16l-9-4q-4-2-3-16M14 26l-4 9m5-9 2 6m17-6 4 9m-5-9-2 6',
-    valve: 'M17 27l-9-5H4v16h4l9-6q7 8 14 0l9 6h4V22h-4l-9 5q-7-8-14 0ZM8 22v16m32-16v16M21 23V14h6v9M12 10a12 5 0 1 0 24 0 12 5 0 1 0-24 0M12 10h24M24 5v10M21 30h6',
-    clutch: 'M3 21h7v6H3zm35 0h7v6h-7zM10 14h5v20h-5zm23 0h5v20h-5zM15 18l6-5v8l-3 3 3 3v8l-6-5M33 18l-6-5v8l3 3-3 3v8l6-5M24 4v6m-9-4 4 4m14-4-4 4M24 44v-6m-9 4 4-4m14 4-4-4',
-    plate: 'M5 13 25 4l18 9-20 10ZM5 13v5l18 10 20-10v-5M10 21l-5 3v4l18 10 20-10v-4l-5-3M5 24l18 10 20-10M10 31l-5 3 18 10 20-10-5-3M23 23v5m0 6v4M17 13l8-4 7 4-8 4Z',
-    vault: 'M6 6h36v35H6ZM10 10h28v27H10ZM13 41v3m22-3v3M24 15a8 8 0 1 1 0 16 8 8 0 1 1 0-16M24 18v10m-5-5h10M34 15v5m0 6v5',
-    bud: 'M24 43Q4 28 13 12q8 6 11 18 2-12 12-18 7 20-12 31ZM17 15l7-11 7 11M24 30v12M11 24 3 19q3 19 21 24 18-5 21-24l-8 5M14 26l5 9m15-9-5 9',
-    tender: 'M6 42V25h8V12h9v13h6v-8h10v8h4v17ZM11 9h14v3H11ZM27 14h14v3H27ZM6 29h37M11 35h9m-9 3h9M27 35a5 5 0 1 0 10 0 5 5 0 1 0-10 0M18 6q-2-3 5-3',
-    metabolic: 'M17 4h14v5H17ZM19 9v6L11 24v16q0 4 5 4h16q5 0 5-4V24l-8-9V9M11 26q6-4 13 0t13 0M15 30v9h6M24 16q-6 6 0 7 6-1 0-7ZM31 31h2m-4 4h2m-7-4h1',
-    shunt: 'M18 44V31L6 19V8h10v7l8 8 8-8V8h10v11L30 31v13ZM4 4h14v4H4zm26 0h14v4H30zM17 39h14m-14-4h14M11 12v6l10 10m16-16v6l-8 8',
-    transit: 'M7 5h11v10l5 4-8 8-8-7ZM30 43V33l-5-4 8-8 8 7v15ZM16 24a8 8 0 1 0 16 0 8 8 0 1 0-16 0M21 24a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 9h11m12 30h11M5 32l8 8m-9-3 4 4M35 8l8 8m-5-9 4 4',
-    testament: 'M24 43C12 39 5 33 7 23q2-8 9-5l2 5 4-6-4-11 5-2 4 11 7-7 5 4-6 7q11 1 8 10-3 10-17 14ZM12 22q-4 6 5 12m-1-10q0 6 8 10m2-13-3 6 6 10m-3-12 7-2m-7 4 9 3'
-  };
-  const sketch = id => `<svg class="study" viewBox="0 0 48 48" aria-hidden="true"><path d="${studies[id]}"/></svg>`;
+  const sketch = id => knowledge.ink(id, 'study');
   function partCard(p) {
     const d = E.def(p), testing = inTest();
     const shown = E.inPlay(p);
@@ -477,7 +445,10 @@
   function body() {
     const shown = state.parts.filter(p => p.shown), carried = state.parts.filter(p => !p.shown);
     let html = `<section class="zone"><h3>${mark('parts')}Your body <span class="count">showing ${shown.length} of ${E.slotsOf(state)}</span></h3>${boons()}<div class="row">${shown.map(partCard).join('')}</div></section>`;
-    if (carried.length) html += `<section class="zone under"><h3>Carried <span class="count">no value or abilities</span></h3><div class="row">${carried.map(partCard).join('')}</div></section>`;
+    if (carried.length) {
+      const full = carried.length > R.carryMax ? '<p class="rule">A boon moved extra parts here. New parts must fit directly into view.</p>' : '';
+      html += `<section class="zone under"><h3>Carried <span class="count">${carried.length} · no value or abilities</span></h3>${full}<div class="row">${carried.map(partCard).join('')}</div></section>`;
+    }
     return html;
   }
   function hand() {
@@ -597,7 +568,7 @@
       const tag = renderTag(b.tag) || esc(plain);
       const when = b.run == null ? '' : ` on run ${esc(b.run)}`;
       const why = typeof b.why === 'string' ? ' ' + esc(b.why) : '';
-      html += `<div class="oldbody"><p class="rule">It ended here${when}.${why}</p><p class="rule">${tag ? `Its tag reads <b>${tag}</b>` : 'It has no tag.'}</p></div>`;
+      html += `<div class="oldbody"><p class="rule">${b.left ? 'You left this body here' + when + '.' : 'It ended here' + when + '.' + why}</p><p class="rule">${tag ? `Its tag reads <b>${tag}</b>` : 'It has no tag.'}</p></div>`;
     }
     return html + `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
   }
@@ -623,15 +594,9 @@
   // stay on the cards and assignment controls.
   const symbols = {
     close:'M6 6l12 12M18 6 6 18',
-    reply:'M10 5 3 12l7 7M3 12h11q7 0 7 7',
     forward:'M3 12h17m-6-6 6 6-6 6',
-    mask:'M3 5q9 4 18 0v7q-1 7-6 5l-3-3-3 3q-5 2-6-5ZM7 10l2 1m6 0 2-1',
-    ghost:'M5 20V10a7 7 0 0 1 14 0v10l-4-3-3 3-3-3ZM9 10v2m6-2v2',
-    glitch:'M4 8h13l-3-3m3 3-3 3M20 16H7l3-3m-3 3 3 3',
-    occult:'M2 12q10-16 20 0-10 16-20 0Zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-    link:'M10 7l2-2a5 5 0 1 1 7 7l-2 2M7 10l-2 2a5 5 0 1 0 7 7l2-2m-5-2 6-6'
   };
-  const symbol = key => `<svg class="channel-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${symbols[key]}"/></svg>`;
+  const symbol = key => !symbols[key] ? knowledge.ink(key, 'channel-icon') : `<svg class="channel-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${symbols[key]}"/></svg>`;
   function progress(c) {
     if (!c.talk.history.length && !c.talk.held.length) return '';
     const goal = c.talk.held.length ? 3 : 2;
@@ -810,14 +775,15 @@
       let rule = place.text;
       if (th.parts && th.done) rule = 'You took a part.';
       if (th.id === 'desk' && !current.route) rule = `Pay off 1 Offload for ${place.repay} Credit.`;
-      html += `<h2>${mark('stops')}${esc(place.name)}</h2><p class="rule">${esc(rule)}</p>`;
+      html += `<h2>${mark('stop:' + th.id)}${esc(place.name)}</h2><p class="rule">${esc(rule)}</p>`;
       if (th.id === 'certifier') html += `<p class="prompt">${th.done ? esc(th.result) : 'Choose one part below, or leave it.'}</p>`;
       if (th.parts && !th.done) {
         const n = state.parts.filter(p => p.shown).length, slots = E.slotsOf(state);
         if (!E.room(state)) html += `<p class="prompt">${NO_ROOM}</p>`;
+        else if (!th.parts.some(it => E.canTake(state, it.id))) html += '<p class="prompt">Reserve full. No offer can enter view.</p>';
         else if (n >= slots) html += `<p class="prompt">All ${slots} places are full. Carry a part and swap it in between tests.</p>`;
       }
-      if (th.parts) html += `<div class="row">${th.parts.map((it, i) => offerCard(it, D.PARTS[it.id].cond - (it.worn ? 1 : 0), it.gone ? '<span class="na">Taken</span>' : current['get:' + i] ? button('get:' + i) : `<span class="na">${th.done || !E.canTake(state, it.id) ? '' : 'Not enough Credit'}</span>`, it.gone)).join('')}</div>`;
+      if (th.parts) html += `<div class="row">${th.parts.map((it, i) => offerCard(it, D.PARTS[it.id].cond - (it.worn ? 1 : 0), it.gone ? '<span class="na">Taken</span>' : current['get:' + i] ? button('get:' + i) : `<span class="na">${th.done ? '' : !E.canTake(state, it.id) ? 'Reserve full' : 'Not enough Credit'}</span>`, it.gone)).join('')}</div>`;
       if (th.offers) {
         html += '<div class="row">';
         th.offers.forEach((id, i) => {
@@ -844,7 +810,7 @@
     const o = state.over, result = state.test && state.test.result ? resultLines(state.test.result) : '';
     if (trial) return `<h2>${esc(o.why)}</h2>${result}${retry()}`;
     // A completed legacy save may still show the previous return ending.
-    let html = `<div class="end loss"><div class="eyebrow">Run ${state.run} · ${o.kind === 'harvest' ? 'the last test passed' : 'stopped at step ' + (o.step + 1)}</div><h2>${esc(o.why)}</h2>${result}`;
+    let html = `<div class="end${o.kind === 'left' ? '' : ' loss'}"><div class="eyebrow">Body ${state.run} · ${o.kind === 'harvest' ? 'the last test passed' : 'stopped at step ' + (o.step + 1)}</div><h2>${esc(o.why)}</h2>${result}`;
     if (state.labels.length) {
       html += '<h3>What the System called you</h3><ul class="notes">';
       for (const l of state.labels) html += `<li><b>Step ${l.step + 1}:</b> ${esc(l.title)}${l.met ? ' <span class="flag good">did what it asked</span>' : ''}</li>`;
@@ -1153,7 +1119,11 @@
       }
       if (cmd === 'new') {
         if (!state.over) {
-          if (!confirm(state.step || state.test?.result ? 'Stop this run and leave a body here?' : 'Stop this run here and start another?') || changedElsewhere()) return;
+          const prompt = state.step || state.test?.result
+            ? 'Leave this body here? Its tag stays on the road.'
+            : 'Stop here and retry the same body number?';
+          const waiting = state.way.channel.pending ? ' Your unfinished exchange will stay open.' : '';
+          if (!confirm(prompt + waiting) || changedElsewhere()) return;
           state = E.giveUp(state);
           sync();
           if (!state.over.nobody) return render();

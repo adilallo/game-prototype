@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Big test log · Game Prototype</title>
-  <link rel="stylesheet" href="style.css?v=50.17">
+  <link rel="stylesheet" href="style.css?v=50.19">
   <style>
-    main { max-width:1060px; margin:auto; padding:24px 16px; }
+    main { max-width:1060px; margin:18px auto; padding:24px 16px; background:var(--sheet); box-shadow:var(--shadow); }
     h1 { font-size:24px; margin:0; }
     h2 { font-size:18px; margin:20px 0 10px; }
     .tools, .filters { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
@@ -22,7 +22,7 @@
     thead th:not(:first-child) { text-align:right; }
     #summary th:first-child { position:sticky; left:0; background:var(--panel); }
     #summary thead th:first-child { background:var(--paper); }
-    .empty, .hint { color:#645f56; font-size:13px; }
+    .empty, .hint { color:var(--mute); font-size:13px; }
     .empty { text-align:left; padding:16px 12px; margin:0; }
     .pass { color:var(--good); }
     .miss, .bill, #warning { color:var(--bad); }

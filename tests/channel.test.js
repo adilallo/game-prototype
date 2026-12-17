@@ -437,3 +437,44 @@ test('the final pass pays nothing, emits no permission message and leaves earlie
   A.equal(channel(s).notice,null);
   A.equal(s.log.filter(l=>l.text.startsWith('Payout:')).length,5);
 });
+
+test('leaving after a pass keeps the result and tag without inventing a fall or return opportunity',()=>{
+  const s=fresh();
+  go(s,'leave');go(s,'begin');
+  for(const p of s.parts)p.bonus=50;
+  s.test.turn=s.test.turns;
+  go(s,'hold');go(s,'end-turn');
+  A.ok(s.test.result.pass);
+  const before=E.clone([s.test.result,s.credit,s.rng,channel(s).talk]);
+  E.giveUp(s);
+  A.equal(s.over.kind,'left');
+  A.equal(s.bodies[0].step,0);
+  A.equal(s.bodies[0].left,true);
+  A.equal(channel(s).pending,null);
+  A.equal(channel(s).sent,0);
+  A.ok(!s.way.mail.includes('fall'));
+  A.deepEqual(E.clone([s.test.result,s.credit,s.rng,channel(s).talk]),before);
+  const next=wake(reload(s));
+  A.equal(next.run,2);
+  A.equal(next.phase,'body');
+  A.equal(channel(next).previousFall,null);
+  finish(next,true);
+  A.equal(channel(next).pending,null);
+  finish(next,false);
+  A.equal(channel(next).pending.kind,'fall');
+  A.equal(channel(next).pending.test,2);
+});
+
+test('a partial reply survives leaving and can finish without a new question',()=>{
+  const s=play(['fall','wake','pass','open',2,'later'],fresh(24));
+  const pending=E.clone(channel(s).pending);
+  const sent=channel(s).sent;
+  const left=reload(E.giveUp(s));
+  A.equal(left.over.kind,'left');
+  A.deepEqual(channel(left).pending,pending);
+  A.equal(channel(left).sent,sent);
+  const next=play(['wake','open',0,1],left);
+  A.equal(channel(next).talk.history.length,1);
+  A.equal(channel(next).pending,null);
+  A.equal(channel(next).talk.counts[1],1);
+});
