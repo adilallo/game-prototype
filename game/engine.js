@@ -88,7 +88,7 @@
 
   // ---------- what has appeared yet (data.js OPENS)
   const isOpen = (s, key) => s.all || !OPENS[key] || s.step + 1 >= OPENS[key].step;
-  // Once Offload is at the mark you act before you see the roll and the aim. Both are shown once you have acted.
+  // Offload hides a turn's roll and aim until the player commits a move.
   const sees = s => R.showFirst && !(s && s.test && s.test.blind && !s.test.played);
 
   // ---------- bills, body, value
@@ -1025,7 +1025,10 @@
   function startTurn(s) {
     const t = s.test;
     t.played = false; t.extra = 0; t.mod = 0; t.landed = null;
-    t.blind = Boolean(R.offloadBlind) && s.bills.offload >= R.billActsAt;
+    // Count the previous turn only when moving on. This also covers saves
+    // made during a hidden turn before the once-per-test limit existed.
+    if (t.blind) t.offloadUsed = true;
+    t.blind = Boolean(R.offloadBlind) && !t.offloadUsed && s.bills.offload >= R.billActsAt;
     // The repeat of a roll chosen or a check covered last turn, by a part that does things twice.
     t.settled = false;
     t.receipt = null;

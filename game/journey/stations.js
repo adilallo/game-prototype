@@ -82,7 +82,8 @@ export function stations(scene) {
     current.visible = true;
     const scale = Math.min(1, camera.aspect * 1.17);
     current.scale.setScalar(scale);
-    current.position.set(0, 2.2 * (1 - scale), -view.step * stride - 9);
+    const submersion = (course?.rise || 0) * 7 * scale;
+    current.position.set(0, 2.2 * (1 - scale) - submersion, -view.step * stride - 9);
     current.userData.update?.({time, armed: controls?.classList.contains('aiming'), healed});
     current.updateMatrixWorld();
     if (controls) {

@@ -171,6 +171,9 @@ main .wake-top > span {
   justify-content: space-between;
   gap: 9px;
 }
+.run-info [data-ui='replay-guide'] {
+  flex: 1 0 100%;
+}
 .run-info .identity {
   font: 550 13px var(--title);
   color: var(--ice);
@@ -237,7 +240,7 @@ main .wake-top > span {
 }
 .spatial #app .status .credit {
   position: fixed;
-  right: calc(var(--margin) + 158px);
+  right: calc(var(--margin) + 111px);
   top: 14px;
   height: 38px;
   flex-wrap: nowrap;
@@ -368,7 +371,7 @@ main .wake-top > span {
 .spatial #app .road {
   padding-top: clamp(15px, 4.5vh, 50px);
 }
-/* Once Hold moves to the beacon, release the empty column to the water.
+/* Once the main action moves to the beacon, release the empty column to the water.
    Extra turn actions and optional demands still need their space. */
 .spatial #app > .road:has(.stage > .flow:only-child:empty) {
   display: none;
@@ -378,18 +381,14 @@ main .wake-top > span {
   font: 550 11px var(--title);
   letter-spacing: 0.1em;
 }
+.run-info > h2,
 .run-info .test-head h2 {
   margin: 3px 0 0;
   font: 550 20px var(--title);
 }
+.run-info > h2 .ink-mark,
 .run-info .test-head .ink-mark {
   display: none;
-}
-.spatial .stage .test-head h2 {
-  margin: 4px 0 10px;
-}
-.spatial .road .stage .test-head {
-  display: block;
 }
 .spatial .stage > .cue {
   font: 500 clamp(15px, 1.18vw, 17px)/1.4 var(--title);
@@ -528,8 +527,10 @@ main .wake-top > span {
   --rim: #ffa570;
   --core: #4a1b12;
 }
-.guide-open .guide-row,
-.guide-stress .guide-row {
+.guide-stress .guide-coin {
+  margin-block: 0.1em;
+}
+.guide-open .guide-row {
   margin-top: 0.35em;
 }
 .guide-open .guide-stack {
@@ -584,6 +585,7 @@ main .wake-top > span {
   color: #ffccf8;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .guide-stress :is(.guide-coin, .check-stone),
   .guide-open .guide-coin,
   .guide-multiple .optional .check-stone,
   .guide-unfavourable .guide-stack:last-child .guide-coin,
@@ -1046,18 +1048,11 @@ main .wake-top > span {
     width: 14px;
     height: 14px;
   }
-  .spatial #app .stage .test-head > div:first-child {
-    padding-right: 50px;
-  }
   .spatial .stage > .cue {
     margin-top: 6px;
   }
   .test-guide {
     font-size: clamp(13px, 1.75svh, 15px);
-  }
-  .spatial #app .stage .test-head h2 {
-    font-size: 19px;
-    margin: 0;
   }
   .spatial #app:has(> .insight:not([hidden])) .road:not(.reading) {
     flex: none;
@@ -1148,7 +1143,7 @@ main .wake-top > span {
   }
   .spatial #app .status .credit {
     left: auto;
-    right: calc(var(--margin) + 124px);
+    right: calc(var(--margin) + 83px);
     transform: none;
   }
   #app .status .credit .earned {

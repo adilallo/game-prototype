@@ -306,7 +306,8 @@ test('Harvest hover includes collection with or without responses and never comm
       click({key:'end'});
     }
     A.equal(state().test.quotes[1],6);
-    A.equal(has(/Check hidden/),blind);
+    A.equal(state().test.turn,2);
+    A.equal(has(/Check hidden/),false);
   }
   harvestPage(['testament','eye','bud'],s=>{s.doses=['insulation'];});
   A.equal(preview('act:1'),'');
@@ -417,14 +418,14 @@ test('help reveals reserve, repeat and bill details as encountered', () => {
   assert.ok(has(/Any bill at 4/));
   assert.ok(!has(/Escape leaves|four-turn final|first five passes/));
   assert.ok(has(/Carried parts give/));
-  assert.ok(!has(/Each extra use|Each turn you start/));
+  assert.ok(!has(/Each extra use|Once per test, the first turn you start/));
   assert.ok(!JSON.parse(store['plebtown-pt050-known']).seen.carry);
   store['plebtown-pt050-known'] = JSON.stringify({seen:{carry:true,again:true,'bill:offload':true,ask:true,level:true}});
   load('');
   click({ui:'panel'});
   assert.ok(has(/Carried parts give/));
   assert.ok(has(/Each extra use/));
-  assert.ok(has(/Each turn you start/));
+  assert.ok(has(/Once per test, the first turn you start/));
   assert.ok(!has(/The ask|Parts grow/));
 });
 

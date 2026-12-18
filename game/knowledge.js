@@ -87,6 +87,7 @@
     for (const key of evidence(s)) {
       if (k.seen[key]) continue;
       k.seen[key] = true;
+      if (root.PLEB_JOURNAL) continue;
       if (s.seen.includes(key) && !entry(key)) continue;
       (k.recent ??= []).push(key);
       if (announce && !memories.has(key)) (k.arrivals ??= []).push(key);
@@ -200,7 +201,7 @@
       add('harvest', aim + 'Finish turn four with ' + target + ' or more to escape. ' + help('harvest'),
         'Why does it take the best part first?', 'big:harvest');
       fact('harvest','aim','Target','After actions and the market, the System aims for the most valuable working part in view it can hit. Certified parts win ties.');
-      fact('harvest','billsAtEnd','Last test','No payout and no next test. Debt and Load can still end the run at ' + R.billMax + '. Offload can still hide later turns.');
+      fact('harvest','billsAtEnd','Last test','No payout and no next test. Debt and Load can still end the run at ' + R.billMax + '. Offload can still hide one turn.');
       fact('harvest','collection','Collection','An unblocked hit takes the whole part. A bound part drops to 0 Condition instead.');
     }
     if (seen.has('signal')) {
@@ -300,12 +301,13 @@
       const {key, heading, text, open} = item;
       let icon = '';
       if (heading) {
-        const drawing = iconFor(id, key);
+        const drawing = item.icon || iconFor(id, key);
         icon = key.startsWith('big:') ? emblem(drawing) : ink(drawing);
       }
       const turn = [-1.5,1.4,-.7,1.2,-1,1.8][i%6];
-      return `<div class="scrap${open ? ' question' : ''}${recent.has(key) ? ' discovered' : ''}" style="--order:${i};--tilt:${turn}deg;--delay:${i*32}ms">
-        ${heading ? '<b>' + icon + esc(heading) + '</b>' : ''}${esc(text)}</div>`;
+      const memory = item.example ? `<span class="memory"><strong>${esc(item.example.where)}</strong>${esc(item.example.text)}</span>` : '';
+      return `<div class="scrap${item.focused ? ' selected-note' : ''}${open ? ' question' : ''}${recent.has(key) ? ' discovered' : ''}" style="--order:${i};--tilt:${turn}deg;--delay:${i*32}ms">
+        ${heading ? '<b>' + icon + esc(heading) + '</b>' : ''}${esc(text)}${memory}</div>`;
     };
     // The main observation hangs from the hub on busy branches. Stagger
     // the remaining notes on either side and let their text set the height.
@@ -323,8 +325,9 @@
       <div class="fan">${sides[1]}</div>
     </div>`;
   }
-  function html(s, k, esc, emblem, meters) {
-    const nodes = build(s,k,meters), recent = new Set(k.recent);
+  function html(s, k, esc, emblem, meters, focus) {
+    const nodes = build(s,k,meters), recent = new Set(root.PLEB_JOURNAL ? [] : k.recent);
+    root.PLEB_JOURNAL?.annotate(nodes,s,k,focus);
     const start = s.over ? 'you' : s.step === 5 && nodes.has('harvest') ? 'harvest' :
       ['act','setup'].includes(s.phase) ? 'tests' : 'you';
     const points = {...pins};
@@ -430,6 +433,8 @@
       hint.textContent = 'Click the center to return';
       dialog.scrollTop = 0;
       observer.observe(branch);
+      const selected = branch.querySelector('.selected-note');
+      if (selected) selected.scrollIntoView({block:'center', behavior:'instant'});
     }
     dialog.oncancel = e => {
       e.preventDefault();

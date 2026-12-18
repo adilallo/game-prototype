@@ -2,7 +2,7 @@ import * as T from './vendor/three.module.min.js';
 import {metal, surface, tissue} from './materials.js';
 
 // The same valuation machine becomes denser and more invasive on the way down.
-// Its only inputs are the published value, the named test and completed turns.
+// Its layout follows the named test and its reach grows with completed turns.
 const layouts = {
   ordinary: [3, 1, 0.7],
   stress: [6, 1, 1.4],
@@ -36,47 +36,6 @@ function reader() {
   return {pivot, blade, tip};
 }
 
-function tally() {
-  const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-  const map = new T.CanvasTexture(c);
-  map.colorSpace = T.SRGBColorSpace;
-  const panel = new T.Mesh(
-    new T.PlaneGeometry(2.45, 0.61),
-    new T.MeshBasicMaterial({
-      map,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.86
-    })
-  );
-  let prior = '';
-  return {
-    panel,
-    update(view) {
-      const text = String(view.score).padStart(2, '0') + ' / ' + view.target;
-      if (prior === text) return;
-      prior = text;
-      ctx.clearRect(0, 0, 512, 128);
-      ctx.fillStyle = '#1b1324';
-      ctx.fillRect(0, 0, 512, 128);
-      ctx.strokeStyle = ctx.fillStyle = '#b1fdf4';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(4, 4, 504, 120);
-      ctx.font = '600 72px "Space Grotesk",sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(text, 256, 92);
-      for (let i = 0; i < 5; i++) {
-        ctx.fillRect(14 + i * 9, 16, 5, 96);
-        ctx.fillRect(460 + i * 9, 16, 5, 96);
-      }
-      map.needsUpdate = true;
-    }
-  };
-}
-
 export function apparatus(scene) {
   const frame = new T.Group();
   const hoop = new T.Mesh(ring, bronze),
@@ -85,13 +44,9 @@ export function apparatus(scene) {
   inner.position.z = -0.17;
   const teeth = Array.from({length: 12}, reader);
   frame.add(hoop, inner, ...teeth.map((t) => t.pivot));
-  const price = tally();
-  price.panel.position.y = 2.35;
-  price.panel.position.z = 0.16;
-  frame.add(price.panel);
   scene.add(frame);
 
-  return (view, z, time, hit, mobileY, look) => {
+  return (view, z, time, hit, mobileY) => {
     const moving = view.phase === 'act' || view.phase === 'setup';
     frame.visible = moving && !view.ending;
     if (!frame.visible) return;
@@ -100,8 +55,6 @@ export function apparatus(scene) {
     frame.scale.setScalar(mobileY === null ? 0.88 : 0.41);
     frame.rotation.y = 0.21 * Math.sin(time * 0.33);
     const pressure = (view.turn || 0) / view.turns;
-    price.panel.visible = look && view.step >= 2;
-    if (price.panel.visible) price.update(view);
     teeth.forEach(({pivot, blade, tip}, i) => {
       pivot.visible = i < count * sets;
       if (!pivot.visible) return;

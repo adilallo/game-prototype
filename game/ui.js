@@ -4,6 +4,7 @@
   'use strict';
   const D = window.PLEB_DATA, E = window.PLEB_ENGINE, L = window.PLEB_LOG, R = D.RULES;
   const knowledge = typeof module !== 'undefined' ? require('./knowledge.js') : window.PLEB_KNOWLEDGE;
+  const journal = window.PLEB_JOURNAL;
   const SAVE = L.SAVE, KNOWN = L.PREFIX + 'known', BODIES = L.PREFIX + 'bodies', KEPT = L.PREFIX + 'kept', WAY = L.PREFIX + 'way';
   const params = new URLSearchParams(location.search);
   // For testing. ?all=1: replacement from the first stop, old bodies open on the first visit.
@@ -19,7 +20,7 @@
   const GIVEN = params.get('spoken') || params.get('boons') ? {spoken: pairsOf(params.get('spoken'), true), boons: pairsOf(params.get('boons'), false)} : null;
   const app = document.getElementById('app');
   let state = null, picking = null, picked = null, panel = false, meterLink = null, current = {};
-  let chatOpen = false;
+  let chatOpen = false, lesson = null, replay = null;
   // The Dev button's setting outlives "forget everything". ?dev=1 only decides it where the button has never been pressed.
   const DEVKEY = L.PREFIX + 'dev';
   let dev = !trial && (() => { try { const v = localStorage.getItem(DEVKEY); return v === null ? params.get('dev') === '1' : v === 'on'; } catch (e) { return params.get('dev') === '1'; } })();
@@ -52,6 +53,7 @@
     const newer = read(SAVE, null);
     if (newer?.version !== 50) return false;
     lastSave = raw;
+    replay = lesson = null;
     state = E.resume(newer);
     if (state.over?.win) chatOpen = false;
     picking = picked = null;
@@ -61,7 +63,7 @@
   }
   const readKnown = () => Object.assign({runs: 0, met: 0, fresh: 0, seen: {}}, read(KNOWN, {}));
   // The run in the browser is the one copy of the road: bodies, what has been met, and how many runs have ended.
-  function sync(announce = true) {
+  function sync(announce = true, notes) {
     L.observe(state);
     if (trial) {
       if (state.test?.result || state.over) L.record(state, practiceId);
@@ -69,9 +71,9 @@
     }
     if (state.over?.win) chatOpen = false;
     if (state.over || state.test?.result || state.step > 0) delete state.intro;
-    const k = readKnown();
+    const k = notes || readKnown();
     knowledge.remember(k, state, announce);
-    knowledge.settle(k, state);
+    if (!journal) knowledge.settle(k, state);
     k.met = Math.max(k.met, state.met);
     if (state.over && !state.counted) { if (!state.over.nobody) k.runs = Math.max(k.runs, state.run); state.counted = true; }
     write(KNOWN, k);
@@ -172,7 +174,9 @@
     let before = a.type === 'end-turn' && canShow() ? E.clone(state) : null;
     const activity = window.PLEB_VIEW?.perform && canShow() && (state.phase === 'act' || a.type === 'route')
       ? new Map(state.parts.map(p => [p.uid, {fired: p.fired, echo: p.echo, once: p.once, cond: p.cond}])) : null;
-    state = E.apply(state, a);
+    const notes = journal && !trial ? readKnown() : null;
+    const commit = action => journal ? journal.record(state, action, notes) : E.apply(state, action);
+    state = commit(a);
     const actions = activity && !state.over ? partResponses(a, activity) : [];
     // With no working part in view and only a plain Hold, nothing can take
     // a price or a check. Still run each turn, checking for choices anew.
@@ -187,11 +191,11 @@
         if (!before && canShow()) before = E.clone(state);
       } else break;
       const did = state.fx;
-      state = E.apply(state, forced);
+      state = commit(forced);
       state.fx = did.concat(state.fx);
     }
     picking = null;
-    sync();
+    sync(true, notes);
     // A turn that ends the test or the run is seen first: the screen as it was, the roll and the check landing on it, then what follows.
     const moves = (state.fx || []).filter(x => x.kind === 'roll' || x.kind === 'check');
     if (before && moves.length && (state.over || state.phase !== 'act' || moves.some(x => x.removed))) {
@@ -238,7 +242,7 @@
     const prefix = active && E.coveringValve(state, c) ? 'Valve covers' : 'costs';
     return `<span class="cost">${prefix} ${esc(text.replace(/^\+/, ''))}</span>`;
   }
-  const inTest = () => !state.over && ['setup', 'act'].includes(state.phase);
+  const inTest = () => Boolean(lesson && state.test) || (!state.over && ['setup', 'act'].includes(state.phase));
   // A family's sign: a shape and a colour, and nothing that names it.
   const SHAPES = {
     circle: '<circle cx="8" cy="8" r="6.5"/>', square: '<rect x="2" y="2" width="12" height="12"/>', triangle: '<polygon points="8,1.5 15,14 1,14"/>',
@@ -293,7 +297,8 @@
     const moves = live.filter(p => move(p) && !(kept.includes(p.uid) && move(p) < 0)).map(p => `${E.def(p).name} ${signed(move(p))}`);
     return `The market roll is ${signed(face)}.` + (face !== 0 && moves.length ? ` ${moves.join(', ')}.` : '');
   }
-  const showing = () => E.sees(state) && state.phase === 'act' && !state.over;
+  // The last practice check ends the walkthrough. Don't show the next roll.
+  const showing = () => E.sees(state) && state.phase === 'act' && !state.over && lesson?.step !== 'finish';
   // The roll as a thing you can follow: beside its number in the turn box, waiting on the part a hold would put it on, and set on the part it landed on.
   const rollFace = () => E.rollNow(state.test);
   const rollToken = (n, cls) => `<span class="rolltoken ${n > 0 ? 'up' : n < 0 ? 'down' : 'flat'}${cls ? ' ' + cls : ''}" >${signed(n)}</span>`;
@@ -305,6 +310,7 @@
   }
   function rollOn(p) {
     const t = state.test;
+    if (lesson && ['goal','check'].includes(lesson.step)) return '';
     if (state.phase === 'act' && !state.over && t.variant === 'open' && t.field[p.uid] !== undefined && p.shown && E.working(p)) {
       if (!E.sees(state)) return hiddenRoll();
       return rollToken(E.fieldRoll(t, p.uid), t.settled ? 'set' : 'field');
@@ -338,7 +344,7 @@
     </main>`;
   }
   function discoveryWindow() {
-    if (trial || panel || chatOpen || after || !state.test ||
+    if (journal || trial || panel || chatOpen || after || !state.test ||
         (!state.test.result && state.over?.kind !== 'fall')) return '';
     const clues = knowledge.recap(state, readKnown());
     if (!clues.length) return '';
@@ -376,11 +382,12 @@
 
   function header() {
     if (trial) return `<header class="top"><div>${brand()} <span class="sub">Practice · same body</span></div><a href="log.html?practice=1&amp;deal=${state.seed}" target="_blank" rel="noopener">Practice log ↗</a><a href="./">Back to game</a></header>`;
+    const skip = window.PLEB_GUIDE && state.guidance && !state.over ? '<button class="btn quiet" data-ui="skip-guidance">Skip guidance</button>' : '';
     const restart = state.intro || state.over ? '' : '<button class="btn quiet" data-ui="new">New run</button>';
     const tools = state.intro ? '' : `<button class="btn quiet${dev ? ' active' : ''}" data-ui="dev" aria-pressed="${dev}">Dev</button>`;
     return `<header class="top"><div>${brand()} <span class="sub">Body ${state.run}</span></div>
-      <div class="tools"><button class="btn quiet" data-ui="panel">${mark('map')}What you know${readKnown().fresh ? '<i class="dot"></i>' : ''}</button>
-      ${chatButton()}${restart}</div>${tools}</header>`;
+      <div class="tools"><button class="btn quiet" data-ui="panel">${mark('map')}What you know${!journal && readKnown().fresh ? '<i class="dot"></i>' : ''}</button>
+      ${chatButton()}${restart}${skip}</div>${tools}</header>`;
   }
   const emblem = id => knowledge.ink(id, 'emblem');
   function outlook() {
@@ -494,7 +501,7 @@
     if (off) value = `<span class="val off">${base}</span><span class="val-note">not counted</span>`;
     else if (testing && now !== base) value = `<span class="val">${now}</span><span class="val-note">from ${base}</span>`;
     else value = `<span class="val">${testing ? now : base}</span>`;
-    const flags = [], incoming = showing() ? aims() : [];
+    const flags = [], incoming = showing() && lesson?.step !== 'goal' ? aims() : [];
     const checks = incoming.filter(a => a.uid === p.uid).length;
     if (checks) flags.push(['dark', state.test.variant === 'harvest' ? 'Harvest here' : checks === 2 ? 'Two checks here' : 'Check lands here']);
     if (incoming.some(a => a.aimed === p.uid)) flags.push(['mute', 'Check aimed here']);
@@ -651,7 +658,7 @@
       gauge(q, t.target) + '</div>';
     if (t.name) html += nameBox();
     if (state.phase === 'setup' && t.variant) html += `<div class="cue">${D.TESTS[t.variant].cue}</div>`;
-    if (state.phase === 'setup' && trial === 'harvest') html += practiceBoons();
+    if (state.phase === 'setup' && trial === 'harvest' && !lesson) html += practiceBoons();
     if (state.phase === 'setup') return html + `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
     html += turnStrip();
     if (state.phase === 'act') {
@@ -660,7 +667,7 @@
         `<div class="checks">${turnChecks(t)}</div></div>`;
       html += `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
     } else if (state.phase === 'result') {
-      html += resultLines(t.result) + (trial ? retry() : `<div class="flow">${buttons(a => a.at === 'flow')}</div>`);
+      html += resultLines(t.result) + (trial && !lesson ? retry() : `<div class="flow">${buttons(a => a.at === 'flow')}</div>`);
     }
     return html;
   }
@@ -829,8 +836,8 @@
     if (!canChat()) return '';
     const c = state.way.channel, won = state.over?.win;
     const pending = !won && c.pending;
-    const notices = won || chatOpen ? 0 : unreadNotices(c);
-    const question = pending && !pending.read && !chatOpen;
+    const notices = won || chatOpen || (journal && state.intro) ? 0 : unreadNotices(c);
+    const question = pending && !pending.read && !chatOpen && !(journal && state.intro);
     const count = notices + (question ? 1 : 0);
     let mode = '', label = 'Open messages', badge = '';
     if (pending) {
@@ -968,7 +975,8 @@
     const t = state.test;
     window.PLEB_VIEW.show(app, {
       run: state.run, step: state.step, phase: state.phase, intro: state.intro,
-      ending: state.over?.win ? 'escape' : state.over?.kind,
+      ...(replay ? {replaying:true} : {}),
+      ending: lesson ? undefined : state.over?.win ? 'escape' : state.over?.kind,
       score: t?.result?.quote ?? E.quote(state), target: t?.target ?? E.targetOf(state.step),
       stop: state.phase === 'stop' ? state.stop.thing.id : null,
       test: t?.variant, turn: t?.turn || 0, turns: t?.turns, pass: t?.result?.pass,
@@ -977,17 +985,72 @@
       }))
     });
   }
+  // Borrow the normal turn renderer synchronously. Between draws the real
+  // opening is always current, including for save checks and cross-tab events.
+  function drawLesson(move) {
+    const opening = state;
+    rolling = false;
+    state = lesson.sample;
+    try {
+      const prior = move && canShow() ? new Map(state.parts.map(p => [p.uid, cardValue(p)])) : null;
+      if (move && !lesson.advance(move)) return;
+      fresh = Boolean(move);
+      current = {};
+      const step = picking ? 'replace' : lesson.step;
+      const action = lesson.move;
+      if (action) current[action.key] = [action];
+      app.dataset.lesson = step;
+      app.classList.remove('late', 'rolled', 'roll-away', 'roll-stay');
+      app.innerHTML = '<header class="top" inert><div></div></header>' + status() +
+        '<div class="cols road"><div class="scene"><section class="stage">' +
+        (state.phase === 'stop' ? stopStage() : testStage()) +
+        '</section></div><main>' + body() + hand() + '</main></div>' + lesson.prompt(picking);
+      // Repayment shows the Debt removed alongside the Credit spent.
+      const statusBar = app.querySelector('.status');
+      statusBar.inert = true;
+      const repayment = step === 'repay' || step === 'look';
+      for (const meter of statusBar.querySelectorAll('.credit,.bill')) {
+        const id = meter.dataset.b || 'credit';
+        if (id === lesson.meter || (repayment && (id === 'credit' || id === 'debt'))) {
+          meter.classList.add('spotlit');
+          if (action?.cost && !repayment)
+            meter.querySelector('.pip:not(.on)')?.classList.add('predicted');
+        } else meter.hidden = true;
+      }
+      present();
+      if (step === 'end' || step === 'hold') foresee(action);
+      if (move) {
+        // The opening explanation names the settled faces. Keep the matching
+        // tokens visible while it is on screen, then roll normally on later turns.
+        if (move.type !== 'begin') showMoves();
+        if (['work','act'].includes(move.type) && canShow()) window.PLEB_VIEW.perform?.([{uid:move.uid,active:true}]);
+        showValueChanges(prior, state.fx);
+      }
+      app.querySelector('.lesson button, .service button:enabled, .beacon button, .rig .handle:enabled')?.focus({preventScroll:true});
+    } finally {
+      state = opening;
+      fresh = false;
+    }
+  }
   // Animate a move once. Opening a sheet or reloading skips the animation.
   function render(moved, resumeReply = false) {
+    if (app.dataset) delete app.dataset.lesson;
     // A redraw replaces the animated dice with their settled faces.
     rolling = false;
     const previous = app.querySelector?.('#thread'), reading = previous?.scrollTop;
     const wasOpen = app.querySelector?.('.chat-window[open]');
     fresh = Boolean(moved);
     current = {};
-    if (state.intro === 'wake' || state.intro === 'parts') {
-      app.innerHTML = waking();
-      present();
+    const intro = replay?.intro ?? state.intro;
+    if (intro === 'wake' || intro === 'parts') {
+      const opening = state;
+      try {
+        if (window.PLEB_GUIDE) state = window.PLEB_GUIDE.practiceBody(intro);
+        app.innerHTML = waking();
+        present();
+      } finally {
+        state = opening;
+      }
       return;
     }
     if (!after) for (const a of E.legalActions(state)) (current[a.key] = current[a.key] || []).push(a);
@@ -1014,7 +1077,21 @@
     else app.innerHTML = header() + (dev && !state.intro ? devBar() : '') + outlook() + (away ? '' : status()) + (SHOW ? showLine() : '') +
       `<div class="cols road"><div class="scene">${away ? nameRow() : ''}<section class="stage${away ? ' voice' : ''}">${stage}${firstHeap || away ? '' : log()}</section></div>` +
       `<main>${pickBar}${body()}${hand()}</main></div>` + sheet + bodyChannel();
+    if (window.PLEB_GUIDE && state.guidance && !panel && !chatOpen && !picking && !after)
+      app.insertAdjacentHTML('beforeend', window.PLEB_GUIDE.cue(state));
     present();
+    if (window.PLEB_GUIDE) {
+      const t = state.test;
+      if (t && state.over?.kind !== 'left' && (t.result || state.over?.kind === 'fall')) {
+        const bill = BILLS.find(b => state.bills[b] >= E.billLimit(state));
+        // Only settled turns go to the recap, never the deal or a future aim.
+        window.PLEB_GUIDE.review(app, {
+          run:state.run, step:state.step, variant:t.variant, target:t.target, quotes:t.quotes,
+          review:t.review, result:t.result, bill:bill && {name:E.BILL_NAMES[bill], value:state.bills[bill], limit:E.billLimit(state)}
+        }, moved && !after && !chatOpen && !panel, esc);
+      }
+      if (state.crossing) window.PLEB_GUIDE.transition(app, state.crossing);
+    }
     const map = app.querySelector?.('.knowledge');
     if (map) knowledge.mount(map, closeMap, keys => {
       if (changedElsewhere()) return;
@@ -1084,7 +1161,7 @@
     app.classList.toggle('roll-stay', k === 'hold');
     if (uid !== null) { const c = app.querySelector(`[data-part="${uid}"]`); if (c) c.classList.add('roll-here'); }
     const t = state.test;
-    if (showing() && t.variant === 'open' && !t.settled && t.mod) {
+    if (!lesson && showing() && t.variant === 'open' && !t.settled && t.mod) {
       for (const token of app.querySelectorAll('.card > .field')) {
         const cardUid = Number(token.parentElement.dataset.part);
         const n = E.fieldRoll(t, cardUid, uid === null ? t.aim : Number(uid));
@@ -1095,7 +1172,9 @@
     const card = picking && e.target.closest?.('[data-pick]');
     const choice = !b && card && pickFrom().find(a => String(pickOf(a)) === card.dataset.pick);
     const action = b && current[k]?.[Number(b.dataset.n || 0)];
-    foresee(choice || (action?.pick ? null : action));
+    // Only guided practice previews 3D scores. Keep the single flow action pinned.
+    if (!window.PLEB_JOURNEY || (lesson && !['end','hold'].includes(lesson.step)))
+      foresee(choice || (action?.pick ? null : action));
     window.PLEB_VIEW?.refreshCounters?.();
   }
   if (window.PLEB_JOURNEY && window.PLEB_VIEW) window.PLEB_VIEW.preview = target => rollPoint({target});
@@ -1103,13 +1182,15 @@
   // creates new actions. Include the check but no optional follow-up.
   const projections = new WeakMap();
   function projectedValue(a) {
-    if (!a || !showing() || a.fatal || (a.heal?.length > 1 && picked === null)) return;
+    const source = lesson?.sample || state;
+    if (!a || source.phase !== 'act' || source.over || !E.sees(source) || a.fatal ||
+        (a.heal?.length > 1 && picked === null)) return;
     if (!['work','act','hold','end-turn'].includes(a.type) &&
-        !(a.type === 'dose' && state.test.played)) return;
+        !(a.type === 'dose' && source.test.played)) return;
     if (!projections.has(a)) {
-      const sim = E.apply(E.clone(state), a);
+      const sim = E.apply(E.clone(source), a);
       if (!sim.over && sim.phase === 'act' && sim.test.played) E.apply(sim, {type:'end-turn'});
-      projections.set(a, sim.test.quotes[state.test.turn]);
+      projections.set(a, sim.test.quotes[source.test.turn]);
     }
     return projections.get(a);
   }
@@ -1122,7 +1203,7 @@
     const to = projectedValue(a);
     if (to === undefined) return;
     const q = Number(g.dataset.q), target = Number(g.dataset.target), max = Number(g.dataset.max), pc = n => Math.max(0, Math.min(n, max)) / max * 100;
-    if (to === q && !window.PLEB_JOURNEY) return;
+    if (to === q && !lesson) return;
     pre.style.left = pc(Math.min(q, to)) + '%'; pre.style.width = Math.abs(pc(to) - pc(q)) + '%';
     next.textContent = '→ ' + to;
     g.classList.add(to >= target ? 'to-ok' : 'to-miss');
@@ -1267,12 +1348,75 @@
 
   if (typeof app.addEventListener === 'function') app.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('logfold')) { logOpen = e.target.open; const box = document.getElementById('log'); if (box) box.scrollTop = box.scrollHeight; } }, true);
 
+  // Acknowledge in place so reading a hint never re-deals, repeats an
+  // animation, pauses a crossing or closes the selected part.
+  function dismissGuidance(skip = false) {
+    const cue = app.querySelector('.run-cue');
+    if (!state.guidance || (!skip && !cue?.getClientRects().length)) return;
+    if (changedElsewhere()) return false;
+    if (skip) {
+      delete state.guidance;
+      foresee(null);
+      app.querySelector('.run-menu[open]')?.removeAttribute('open');
+      app.querySelector('.top [data-ui="skip-guidance"]')?.remove();
+    } else state.guidance.push(cue.dataset.topic);
+    cue?.remove();
+    write(SAVE, state);
+    window.PLEB_VIEW?.refreshGuide?.();
+  }
+  if (window.PLEB_GUIDE) {
+    window.PLEB_VIEW.dismissCue = dismissGuidance;
+    app.addEventListener('click', e => {
+      if (replay || !state.guidance || !e.target.closest('button') ||
+          e.target.closest('[data-ui="skip-guidance"],[data-ui="replay-guide"]')) return;
+      if (dismissGuidance() === false) e.stopImmediatePropagation();
+    }, true);
+  }
   const FATAL = 'That would end the run. Do it anyway?';
   app.addEventListener('click', e => {
     if (after || changedElsewhere()) return;
     // The dialog has no padding. Only a click on its backdrop targets it directly.
     if (chatOpen && e.target.id === 'channel') return toggleChat();
     const ui = e.target.closest('[data-ui]'), key = e.target.closest('[data-key]'), pk = e.target.closest('[data-pick]');
+    const cmd = ui?.dataset.ui;
+    // Replays borrow the practice renderer. Keep the live turn and its save
+    // untouched, including any pending choice of a part to replace.
+    if (cmd === 'replay-guide' && window.PLEB_GUIDE && !replay && !lesson) {
+      replay = {intro:'wake', picking, picked};
+      picking = picked = null;
+      render();
+      app.querySelector?.('.waking h1')?.focus({preventScroll:true});
+      return;
+    }
+    if (replay && (cmd === 'heap' || cmd === 'full')) {
+      ({picking, picked} = replay);
+      replay = lesson = null;
+      render();
+      app.querySelector?.('.run-menu > summary')?.focus({preventScroll:true});
+      return;
+    }
+    if (replay && cmd === 'inspect') {
+      replay.intro = 'parts';
+      render();
+      app.querySelector?.('.waking h1')?.focus({preventScroll:true});
+      return;
+    }
+    if (lesson) {
+      if (cmd === 'heap') {
+        picking = picked = lesson = null;
+      } else if (cmd === 'advance' && lesson.advance()) return drawLesson();
+      else if (rolling) return;
+      else if (key && current[key.dataset.key]) {
+        const action = current[key.dataset.key][0];
+        if (!action.pick) return drawLesson(action);
+        picking = action.key;
+        return drawLesson();
+      } else if (pk && picking && String(current[picking][0].target) === pk.dataset.pick) {
+        const action = current[picking][0];
+        picking = null;
+        return drawLesson(action);
+      } else return;
+    }
     if (rolling && (key || pk)) return;
     if (key && current[key.dataset.key]) {
       const g = current[key.dataset.key];
@@ -1289,7 +1433,12 @@
       if (a) return dispatch(a);
     }
     if (ui) {
-      const cmd = ui.dataset.ui;
+      if (cmd === 'skip-guidance') return dismissGuidance(true);
+      if (cmd === 'understood') return;
+      if (cmd === 'lesson' && (replay?.intro ?? state.intro) === 'parts' && window.PLEB_GUIDE) {
+        lesson = window.PLEB_GUIDE.lesson(Boolean(replay));
+        return drawLesson();
+      }
       if (cmd === 'read-clues' || cmd === 'defer-clues') return closeDiscoveries(cmd === 'read-clues');
       if (['wake','parts'].includes(state.intro) && ['inspect','heap','full'].includes(cmd)) {
         if (cmd === 'full') {
@@ -1303,6 +1452,17 @@
         render();
         const heading = app.querySelector?.('.waking h1, .stage h2');
         if (heading) { heading.tabIndex = -1; heading.focus({preventScroll:true}); }
+        else app.querySelector?.('.run-menu > summary')?.focus({preventScroll:true});
+        return;
+      }
+      if (cmd === 'object-note' && journal && !trial) {
+        // Mount over the live inspector. Rebuilding the scene here would
+        // release the selected model, cancel a target and interrupt rolls.
+        app.insertAdjacentHTML('beforeend', knowledge.html(state, readKnown(), esc, emblem, visibleBills(), ui.dataset.note));
+        const map = app.querySelector('.knowledge');
+        const close = () => { map.close(); map.remove(); ui.focus({preventScroll:true}); };
+        map.querySelector('.map-close').onclick = e => { e.stopPropagation(); close(); };
+        knowledge.mount(map, close, () => true, 'parts');
         return;
       }
       if (cmd === 'close') return closeMap();

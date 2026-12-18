@@ -68,7 +68,7 @@ export function rig(scene, hud, ui, redraw, software) {
   }
   function pay(dt, axis, camera, still) {
     if (!payment) return;
-    if (still || !coin.visible || hud.look) {
+    if (still || !coin.visible) {
       payment = null;
       for (const reward of rewards) reward.visible = false;
       return;
@@ -333,11 +333,48 @@ export function rig(scene, hud, ui, redraw, software) {
     counters.update(time, camera, gate, still);
     project(axis, camera, time, building);
   }
-  function draw(renderer) {
-    if (hud.look || (!band.children.length && !heart.visible && !coin.visible)) return;
+  // Render the subject once, above the shade. This preserves its silhouette,
+  // moving pieces and inscriptions without changing any shared materials.
+  const shade = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.MeshBasicMaterial({color: 0x090512, transparent: true, depthTest: false, depthWrite: false})
+  );
+  const screen = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
+  screen.position.z = 1;
+  const subjects = [];
+  function draw(renderer, body, camera, building) {
+    if (!body && !band.children.length && !heart.visible && !coin.visible) return;
+    const focus = ui.spotlight();
+    if (focus) {
+      subjects.length = 0;
+      for (const {group, slot} of items) {
+        if (slot.place !== 'offer' && group.visible && slot.element.classList.contains('spotlit')) subjects.push(group);
+      }
+      if (['credit','repay','look','shop','paid'].includes(focus) && coin.visible) subjects.push(coin);
+      counters.spotlight(focus, subjects);
+      for (const model of subjects) model.visible = false;
+    }
     renderer.autoClear = false;
     renderer.clearDepth();
     renderer.render(foreground, lens);
+    if (focus) {
+      shade.material.opacity = body ? 0.53 : focus === 'parts' ? 0.67 : 0.79;
+      renderer.render(shade, screen);
+      renderer.clearDepth();
+      if (body) renderer.render(body, camera);
+      // Offers live in the passage camera, outside the HUD depth pass.
+      if (focus === 'stop' && objects.children.length) renderer.render(objects, camera);
+      if (hud.current.intro === 'lesson') {
+        if (building && focus === 'repay') renderer.render(building, camera);
+        for (const {offer,slot,group} of items) {
+          if (offer && group.visible && slot.element.classList.contains('spotlit')) renderer.render(group, camera);
+        }
+      }
+      for (const model of subjects) {
+        model.visible = true;
+        renderer.render(model, lens);
+      }
+    }
     renderer.autoClear = true;
   }
   function repair(dt) {

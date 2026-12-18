@@ -46,7 +46,7 @@
     askBonus: 3,              // only with nameAsks on: Credit for doing what the System asks at a big test
     debtCut: 1,               // Credit the Lender takes from each payout once Debt is at the mark
     loadWear: 1,              // Condition one part loses as each test begins once Load is at the mark
-    offloadBlind: true,       // once Offload is at the mark you act before you see the roll and the aim, on every turn
+    offloadBlind: true,       // hide the first turn that starts at the mark or higher in each test
     deskChoice: true,         // the Assistant's desk sells "choose your next stop" for +1 Offload
     extraDoses: false,        // Borrowed Minute and Absolution are at the Dispensary too
     doseMax: 3,
@@ -353,7 +353,7 @@
     body:  {group: 'bodies', name: 'Tags', text: 'You can read a body’s tag once, at the step where it ended.'},
 
     'bill:debt':    {group: 'bills', name: 'Debt', text: `At ${RULES.billActsAt} the Lender takes ${RULES.debtCut} Credit from every payout. At ${RULES.billMax} the run ends. Pay off 1 at the Lender for ${STOPS.lender.repay} Credit.`},
-    'bill:offload': {group: 'bills', name: 'Offload', text: `Each turn you start at ${RULES.billActsAt} or more hides the new roll and aim until you use a part or Hold. At ${RULES.billMax} the run ends. Pay off 1 at the Assistant’s desk for ${STOPS.desk.repay} Credit.`},
+    'bill:offload': {group: 'bills', name: 'Offload', text: `Once per test, the first turn you start at ${RULES.billActsAt} or more hides the roll and check until you use a part or Hold. At ${RULES.billMax} the run ends. Pay off 1 at the Assistant’s desk for ${STOPS.desk.repay} Credit.`},
     'bill:load':    {group: 'bills', name: 'Load', text: `At ${RULES.billActsAt} one working part in view risks ${RULES.loadWear} Condition as each test begins. At ${RULES.billMax} the run ends. Pay off 1 at the Dispensary for ${STOPS.dispensary.repay} Credit.`},
   };
 

@@ -286,6 +286,7 @@ export function settlement(scene, lens, hud, redraw, software, fractures) {
         m.uid = uid;
       }
       const progress = still ? 1 : smoothstep(now - m.since, 0, 340);
+      m.inFlight = progress < 1;
       const arc = Math.sin(pi * progress);
       m.position.lerpVectors(m.from, end, progress);
       m.position.y += arc * size * 2.3;
@@ -315,6 +316,7 @@ export function settlement(scene, lens, hud, redraw, software, fractures) {
       const size = clamp(radius * 0.45, 18 * pixel, 32 * pixel);
       origin(side, event.index);
       const m = take(event, check, label);
+      m.inFlight = true;
       m.rolling = false;
       // A Membrane catches the hit in its own socket. A true stop
       // deflects it above the intended victim, even on a self-guard.
@@ -385,6 +387,14 @@ export function settlement(scene, lens, hud, redraw, software, fractures) {
   return {
     rebuild,
     update,
+    // Keep the check visible through impact and the market disc visible as it moves.
+    spotlight(focus, objects) {
+      for (const m of pool) {
+        if (!m.root.visible) continue;
+        const active = m.check ? ['check', 'end', 'hold'] : ['work', 'gain', 'hold'];
+        if (m.inFlight || focus === 'roll' || active.includes(focus)) objects.push(m.root);
+      }
+    },
     get spinning() {
       return spinning;
     }

@@ -244,23 +244,6 @@ main.inspecting .anatomy {
 main.inspecting p {
   text-shadow: 0 2px 5px #000;
 }
-.observing #app,
-.observing #route,
-.observing #title,
-.observing #sound,
-.observing #screen {
-  visibility: hidden;
-}
-.observing #console {
-  position: fixed;
-}
-.observing #observe {
-  opacity: 0.52;
-}
-.observing #glass {
-  opacity: 0.3;
-}
-
 @media (max-width: 760px) {
   #title {
     font-size: 17px;
@@ -843,21 +826,6 @@ body[data-mode='escape'] #route {
     content: '';
   }
 }
-.observing #world {
-  pointer-events: auto;
-  z-index: 0;
-  cursor: grab;
-  touch-action: none;
-}
-.observing #world:active {
-  cursor: grabbing;
-}
-.observing #glass {
-  z-index: 1;
-}
-.observing {
-  overflow: hidden;
-}
 #console [hidden] {
   display: none;
 }
@@ -873,8 +841,7 @@ body[data-mode='escape'] #route {
 .stage .card.look-0 .name {
   color: var(--panel);
 }
-.offline #world,
-.offline #observe {
+.offline #world {
   display: none;
 }
 .offline #glass {

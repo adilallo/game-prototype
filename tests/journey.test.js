@@ -31,6 +31,7 @@ function presentation(journey, store = new Map()) {
   for (const name of ['dialogue', 'channel', 'engine', 'testlog', 'icons']) run(name);
   if (journey) run('journey/glyphs');
   run('knowledge');
+  if (journey) run('journey/journal');
   const game = realm.PLEB_ENGINE;
   const log = realm.PLEB_LOG;
   const data = realm.PLEB_DATA;
@@ -45,8 +46,152 @@ function presentation(journey, store = new Map()) {
     run('ui');
     return view;
   };
-  return {realm, game, log, data, render};
+  return {realm, game, log, data, render, run};
 }
+
+test('guided practice uses legal moves, pays the shown costs and always reaches a big test', () => {
+  const store = new Map();
+  const {realm, game, run, log} = presentation(true, store);
+  run('journey/guide');
+  const opening = game.newRun(7, {layout: 24});
+  opening.intro = 'parts';
+  const saved = JSON.stringify(opening);
+  store.set(log.SAVE, saved);
+  const demo = realm.PLEB_GUIDE.lesson();
+  const s = demo.sample;
+  assert.ok(s.practice);
+  const next = (step, key) => {
+    assert.equal(demo.step, step);
+    assert.equal(demo.move?.key, key);
+    const text = demo.prompt();
+    assert.match(text, /Skip guidance/);
+    assert.doesNotMatch(text, /undefined|NaN/);
+    if (demo.move?.cost && !['repay', 'look'].includes(step)) assert.ok(text.includes(demo.move.cost));
+    if (step === 'bill') {
+      assert.doesNotMatch(text, /Lender|Assistant|Dispensary|<small>|pay off|clear /);
+      assert.match(text, /warning">2.*missed">4.*run ends/);
+    }
+    assert.equal(demo.advance(demo.move), true);
+    return text;
+  };
+  assert.equal(demo.advance({key: 'leave'}), false);
+  next('heap', 'get:0');
+  assert.equal(game.quote(s), 11);
+  assert.equal(demo.advance({...demo.move, target: 1}), false);
+  assert.match(demo.prompt(true), /Testament Gland/);
+  assert.match(next('carry', 'swap:4'), /Carried parts add no value/);
+  assert.equal(game.quote(s), 12);
+  assert.equal(s.parts[2].shown, false);
+  next('swap', 'leave');
+  next('goal', 'begin');
+  const tokens = next('roll');
+  assert.match(tokens, /guide-coin gain">\+2.*roll.*value/s);
+  assert.match(tokens, /check-stone">−1.*check.*Condition/s);
+  next('check');
+  assert.equal(demo.advance({key: 'hold'}), false);
+  next('choose', 'work:1');
+  assert.equal(s.bills.debt, 1);
+  assert.match(next('gain'), /12 → 17/);
+  assert.match(next('bill'), /Debt · 0 → 1.*payout/s);
+  next('end', 'end');
+  assert.equal(s.parts[1].cond, 1);
+  next('hold', 'hold');
+  next('end', 'end');
+  assert.equal(game.quote(s), 16);
+  assert.equal(s.bills.debt, 1);
+  next('choose', 'act:4');
+  assert.match(next('gain'), /16 → 19/);
+  assert.match(next('bill'), /Offload · 0 → 1.*roll or check/s);
+  next('end', 'end');
+  assert.equal(s.parts[1].cond, 0);
+  assert.equal(s.test.result.pass, true);
+  assert.equal(s.test.result.quote, 15);
+  assert.match(next('done'), /−4 value/);
+  assert.match(next('credit', 'continue'), /Credit · 3 → 6/);
+  assert.equal(s.stop.thing.id, 'lender');
+  assert.equal(s.credit, 6);
+  assert.equal(demo.move.cost, '3 Credit');
+  assert.equal(demo.advance({key: 'look'}), false);
+  assert.match(next('repay', 'repay:debt'), /Borrow Credit or repay Debt/);
+  assert.equal(s.credit, 3);
+  assert.equal(s.bills.debt, 0);
+  assert.equal(s.bills.offload, 1);
+  assert.equal(demo.move.cost, '1 Credit');
+  assert.match(next('look', 'look'), /Debt · 1 → 0/);
+  assert.equal(s.credit, 2);
+  assert.equal(s.stop.looks, 1);
+  assert.equal(s.stop.thing.id, 'dispensary');
+  assert.doesNotMatch(next('shop', 'buy:0'), /Load|clear/);
+  assert.equal(s.doses[0], 'insulation');
+  assert.equal(s.bills.load, 0);
+  assert.match(next('paid', 'leave'), /Credit · 2 → 0/);
+  assert.equal(s.test.variant, 'stress');
+  next('stress', 'begin');
+  next('check');
+  assert.equal(s.test.strength, 2);
+  next('dose', 'dose:0');
+  assert.equal(s.credit, 0);
+  assert.match(next('bill'), /Load · 0 → 1.*◆/s);
+  next('hold', 'hold');
+  next('end', 'end');
+  assert.ok(s.fx.some(e => e.kind === 'check' && e.stopped));
+  assert.equal(s.parts[0].cond, 1);
+  assert.equal(demo.step, 'finish');
+  assert.match(demo.prompt(), /Start game/);
+  assert.doesNotMatch(demo.prompt(), /real body|real game/);
+  assert.equal(demo.advance(), false);
+  assert.deepEqual([...store], [[log.SAVE, saved]]);
+});
+
+test('first-run guidance covers only the current stop or one changed meter and remembers dismissals', () => {
+  const {game, data, realm, run} = presentation(true);
+  run('journey/guide');
+  const {cue} = realm.PLEB_GUIDE;
+  const s = game.newRun(7, {layout: 24});
+  assert.equal(cue(s), '');
+  s.guidance = [];
+  for (const id of Object.keys(data.STOPS)) {
+    s.stop.thing = {kind: 'supply', id};
+    const tip = cue(s);
+    assert.ok(tip.includes('data-topic="' + id + '"'));
+    assert.doesNotMatch(tip, /undefined/);
+    assert.match(tip, /Skip guidance/);
+    s.guidance.push(id);
+    assert.equal(cue(game.resume(game.clone(s))), '');
+  }
+  s.credit++;
+  for (const id of Object.keys(game.BILL_NAMES)) {
+    s.bills[id] = 1;
+    const tip = cue(s);
+    assert.ok(tip.includes('data-topic="' + id + '"'));
+    assert.equal(tip.match(/data-topic/g).length, 1);
+    s.guidance.push(id);
+  }
+  assert.match(cue(s), /data-topic="credit"/);
+  s.phase = 'result';
+  assert.equal(cue(s), '');
+  s.phase = 'stop';
+  delete s.guidance;
+  assert.equal(cue(s), '');
+});
+
+test('a carried part is introduced when it can be swapped in before a test', () => {
+  const {game, realm, run} = presentation(true);
+  run('journey/guide');
+  const {cue} = realm.PLEB_GUIDE;
+  const s = game.newRun(7, {layout: 24});
+  s.guidance = ['heap'];
+  assert.equal(cue(s), '');
+  game.apply(s, game.legalActions(s).find(a => a.key === 'get:0'));
+  assert.match(cue(s), /Compliance Cortex.*Swap in/);
+  game.apply(s, {type: 'leave'});
+  assert.match(cue(s), /data-topic="carry"/);
+  s.guidance.push('carry');
+  assert.equal(cue(s), '');
+  game.apply(s, {type: 'begin'});
+  s.guidance = [];
+  assert.equal(cue(s), '');
+});
 
 test('the journey shares rules and IDs but keeps other saves and evidence intact', () => {
   const store = new Map();
@@ -272,6 +417,38 @@ test('cruise, pause, reverse and resume preserve position on the current crossin
   assert.equal(crossing(start, saved, true).distance, 0);
 });
 
+test('practice travels to the next stage, stays put during a swap and never moves a real run', async () => {
+  const {position, practicePassage} = await import('../game/journey/route.js');
+  const heap = {intro: 'lesson', phase: 'stop', stop: 'heap', step: 0};
+  const test = {...heap, stop: null, phase: 'setup'};
+  const result = {...test, phase: 'result'};
+  const lender = {...heap, stop: 'lender', step: 1};
+  const dispensary = {...lender, stop: 'dispensary'};
+  for (const [from, to] of [
+    [{intro: 'parts'}, heap],
+    [heap, test],
+    [result, lender],
+    [dispensary, {...test, step: 1}]
+  ]) {
+    const trip = practicePassage(from, to, position(from));
+    assert.equal(trip.inbound, to.phase === 'stop');
+    assert.equal(trip.advance(0), false);
+    assert.equal(trip.distance, 0);
+    assert.equal(trip.advance(500), false);
+    assert.ok(trip.distance > 0 && trip.distance < trip.span);
+    assert.equal(trip.advance(3000), true);
+    assert.equal(trip.origin + trip.distance, position(to));
+  }
+  const replacement = practicePassage(lender, dispensary, position(lender));
+  replacement.advance(100);
+  assert.ok(replacement.rise > 0);
+  replacement.advance(1000);
+  assert.equal(replacement.rise, 0);
+  assert.equal(replacement.distance, 0);
+  assert.equal(practicePassage(heap, heap, 0), null);
+  assert.equal(practicePassage(result, {...lender, intro: 'play'}, 0), null);
+});
+
 test('first approach and walk from a remnant resume without taking another step', async () => {
   const {crossing, position} = await import('../game/journey/route.js');
   for (const step of [0, 3]) {
@@ -345,18 +522,133 @@ test('the heart contracts around its sutures without moving the clinic or its co
   assert.equal(scene.children.length, 1);
 });
 
-test('the selected part keeps its projection across gaps, yields to Hold and respects hidden rolls', () => {
-  for (const hidden of [false, true]) {
+function practiceHUD(prepare) {
+  const store = new Map();
+  const {realm, game, run, log, render} = presentation(true, store);
+  run('journey/guide');
+  const app = realm.document.getElementById('app');
+  const opening = game.newRun(7, {layout: 24});
+  prepare(opening, game);
+  let click;
+  app.addEventListener = (event, listener, capture) => {
+    if (event === 'click' && !capture) click = listener;
+  };
+  const initial = render(opening);
+  const original = [...store];
+  const next = {textContent: ''};
+  const classList = {remove() {}, add() {}, toggle() {}};
+  const gauge = {
+    dataset: {q: 12, target: 12, max: 20},
+    classList,
+    querySelector: (selector) => (selector === '.g-next' ? next : {style: {}})
+  };
+  Object.assign(app, {
+    classList,
+    dataset: {},
+    querySelectorAll: () => [],
+    querySelector: (selector) => (selector === '.gauge' ? gauge : selector === '.status' ? app : null)
+  });
+  const target = (name, value) => ({
+    closest: (selector) => (selector === '[data-' + name + ']' ? {dataset: {[name]: value}} : null)
+  });
+  const press = (value, name = 'key') => click({target: target(name, value)});
+  const hud = realm.PLEB_VIEW;
+  return {app, hud, opening, log, store, original, initial, next, target, press};
+}
+
+test('replay returns to a hidden turn without spending it or updating storage', () => {
+  const {app, hud, store, original, initial, press} = practiceHUD((s, game) => {
+    s.bills.offload = 2;
+    game.apply(s, {type: 'leave'});
+    game.apply(s, {type: 'begin'});
+    assert.equal(game.sees(s), false);
+  });
+  let view;
+  hud.show = (_, v) => (view = v);
+  const ui = (cmd) => press(cmd, 'ui');
+  for (const exit of ['opening', 'skip', 'finish']) {
+    ui('replay-guide');
+    assert.equal(view.replaying, true);
+    assert.equal(view.intro, 'wake');
+    ui('inspect');
+    if (exit === 'opening') ui('full');
+    else {
+      ui('lesson');
+      press('get:0');
+      press('swap:4');
+      assert.equal(app.dataset.lesson, 'replace');
+      assert.match(app.innerHTML, /Return to game/);
+      if (exit === 'finish') {
+        press('3', 'pick');
+        for (const cmd of [
+          'leave', 'begin', 'next', 'next', 'work:1', 'next', 'next', 'end', 'hold', 'end',
+          'act:4', 'next', 'next', 'end', 'next', 'continue', 'repay:debt', 'look', 'buy:0',
+          'leave', 'begin', 'next', 'dose:0', 'next', 'hold', 'end'
+        ]) {
+          if (cmd === 'next') ui('advance');
+          else press(cmd);
+        }
+        assert.equal(app.dataset.lesson, 'finish');
+        assert.match(app.innerHTML, /Return to game/);
+        assert.doesNotMatch(app.innerHTML, /Start game|Skip guidance/);
+      }
+      assert.deepEqual([...store], original);
+      ui('heap');
+    }
+    assert.deepEqual(view, initial);
+    assert.deepEqual([...store], original);
+    assert.equal(app.dataset.lesson, undefined);
+  }
+});
+
+test('the practice HUD previews final values and discards the whole route on skip', () => {
+  const {app, hud, opening, log, store, original, next, target, press} = practiceHUD((s) => {
+    s.intro = 'parts';
+  });
+  press('lesson', 'ui');
+  press('get:0');
+  press('swap:4');
+  assert.equal(app.dataset.lesson, 'replace');
+  press('3', 'pick');
+  press('leave');
+  press('begin');
+  assert.equal(app.dataset.lesson, 'roll');
+  press('advance', 'ui');
+  press('advance', 'ui');
+  hud.preview(target('key', 'work:1'));
+  assert.equal(next.textContent, '→ 17');
+  hud.preview(app);
+  assert.equal(next.textContent, '');
+  press('work:1');
+  press('advance', 'ui');
+  press('advance', 'ui');
+  press('end');
+  assert.equal(app.dataset.lesson, 'hold');
+  assert.equal(next.textContent, '→ 16');
+  press('hold');
+  press('end');
+  hud.preview(target('key', 'act:4'));
+  // The Cortex reaches 19 but the last check takes 4 back.
+  assert.equal(next.textContent, '→ 15');
+  assert.deepEqual([...store], original);
+  press('heap', 'ui');
+  assert.equal(app.dataset.lesson, undefined);
+  assert.deepEqual(JSON.parse(store.get(log.SAVE)), {...JSON.parse(JSON.stringify(opening)), intro: 'play'});
+});
+
+test('real runs never preview selection or Hold, including saves with older guidance', () => {
+  for (const [guided, hidden] of [[false, false], [false, true], [true, true], [true, false]]) {
     const {game, render, realm} = presentation(true);
     const s = game.newRun(7, {layout: 24});
     if (hidden) s.bills.offload = 2;
+    if (guided) s.guidance = [];
     game.apply(s, {type: 'leave'});
     game.apply(s, {type: 'begin'});
     s.test.face = 1;
     s.test.aim = s.parts[0].uid;
     s.parts[0].cond = 1;
     render(s);
-    const next = {},
+    const next = {textContent: ''},
       pre = {style: {}},
       classList = {remove() {}, add() {}, toggle() {}};
     const gauge = {
@@ -374,16 +666,110 @@ test('the selected part keeps its projection across gaps, yields to Hold and res
     hud.selectedAction = () => ({dataset: {key: 'act:2'}});
     const before = realm.localStorage.getItem(realm.PLEB_LOG.SAVE);
     hud.preview(app);
-    assert.equal(next.textContent, hidden ? '' : '→ 13');
+    assert.equal(next.textContent, '');
     hud.preview({closest: (selector) => (selector === '[data-key]' ? {dataset: {key: 'hold'}} : null)});
-    assert.equal(next.textContent, hidden ? '' : '→ 7');
+    assert.equal(next.textContent, '');
     hud.preview(app);
-    assert.equal(next.textContent, hidden ? '' : '→ 13');
+    assert.equal(next.textContent, '');
     hud.selectedAction = () => null;
     hud.preview(app);
     assert.equal(next.textContent, '');
     assert.equal(realm.localStorage.getItem(realm.PLEB_LOG.SAVE), before);
   }
+});
+
+test('the journey remembers settled turns quietly without changing the deal or revealing the next roll', () => {
+  const {realm, game, render} = presentation(true);
+  const s = game.newRun(7, {layout: 24});
+  s.bills.offload = 2;
+  game.apply(s, {type: 'leave'});
+  game.apply(s, {type: 'begin'});
+  s.test.face = 1;
+  s.test.aim = s.parts[1].uid;
+  s.parts[1].cond = 1;
+  const known = {seen: {}, runs: 0};
+  const book = realm.PLEB_KNOWLEDGE;
+  const move = (key) =>
+    realm.PLEB_JOURNAL.record(
+      s,
+      game.legalActions(s).find((a) => a.key === key),
+      known
+    );
+  const baseline = game.clone(s);
+  move('hold');
+  assert.equal(known.examples, undefined);
+  assert.equal(s.test.review, undefined);
+  move('end');
+  for (const type of ['hold', 'end-turn']) game.apply(baseline, {type});
+  const resumed = game.resume(game.clone(s));
+  const row = resumed.test.review[1];
+  assert.equal(row.before, 12);
+  assert.equal(row.hits[0].broke, true);
+  assert.equal(row.lost[0], 'governor');
+  assert.equal(row.moves[0].type, 'hold');
+  assert.equal(known.examples.checks.where, 'Body 1 · Test 1 · Turn 1');
+  assert.match(known.examples.checks.text, /12 → 7/);
+  assert.equal(known.examples.hold.text, known.examples.market.text);
+  assert.equal(known.examples['part:governor'].text, known.examples.checks.text);
+  delete s.test.review;
+  assert.deepEqual(s, baseline);
+  book.remember(known, resumed, true);
+  assert.ok(known.seen.checks);
+  assert.equal(known.arrivals, undefined);
+  assert.equal(known.recent, undefined);
+  known.recent = ['checks'];
+  const html = book.html(resumed, known, String, realm.PLEB_ICON, [], 'part:governor');
+  assert.match(html, /selected-note/);
+  assert.match(html, /Body 1 · Test 1 · Turn 1/);
+  assert.doesNotMatch(html, / discovered/);
+  render(resumed);
+  assert.doesNotMatch(realm.document.getElementById('app').innerHTML, /class="discoveries"|class="dot"/);
+});
+
+test('dose, protection, payout and crossing records come from committed actions', () => {
+  const {realm, game} = presentation(true);
+  const s = game.newRun(7, {layout: 24});
+  s.doses = ['insulation'];
+  game.apply(s, {type: 'leave'});
+  game.apply(s, {type: 'begin'});
+  s.test.turn = 3;
+  s.test.quotes = [11, 12, 14];
+  s.parts[0].temp = 3;
+  s.test.face = 0;
+  s.test.aim = s.parts[1].uid;
+  const known = {seen: {}, runs: 0};
+  for (const key of ['dose:0', 'hold', 'end']) {
+    realm.PLEB_JOURNAL.record(
+      s,
+      game.legalActions(s).find((a) => a.key === key),
+      known
+    );
+  }
+  assert.equal(s.test.review[3].hits[0].blocker, 'Insulation');
+  assert.equal(s.test.review[3].lost.length, 0);
+  assert.equal(s.test.result.pass, true);
+  assert.match(known.examples.doses.text, /Insulation/);
+  assert.match(known.examples['bill:load'].text, /0 → 1/);
+  assert.match(known.examples.pay.text, /3 Credit/);
+  realm.PLEB_JOURNAL.record(s, {type: 'continue'}, known);
+  assert.equal(s.crossing.final, 14);
+  assert.equal(s.crossing.value, 11);
+  realm.PLEB_JOURNAL.record(s, {type: 'leave'}, known);
+  assert.equal(s.crossing, undefined);
+});
+
+test('Harvest collection is distinct from breakage in a practice recap', () => {
+  const {realm, game} = presentation(true);
+  const s = game.practice(12, 'harvest', 7);
+  s.parts = s.parts.slice(0, 1);
+  s.parts[0].id = 'eye';
+  s.test.market = [0, 0, 0, 0];
+  for (const type of ['begin', 'hold', 'end-turn']) realm.PLEB_JOURNAL.record(s, {type}, null);
+  const row = s.test.review[1];
+  assert.equal(row.hits[0].removed, true);
+  assert.equal(row.hits[0].id, 'eye');
+  assert.equal(row.before, 4);
+  assert.equal(s.test.quotes[1], 0);
 });
 
 test('the 3D roll follows a selection while checks, settled prices and field rolls keep their recipients', async () => {
@@ -479,7 +865,7 @@ test('only the journey previews every bill before discovery, in a fixed order', 
   }
 });
 
-test('the journey illustrates all six big tests and Harvest with the public odds', async () => {
+test('the journey shows the rule for each big test and Harvest without odds', async () => {
   const {testGuide} = await import('../game/journey/test-guides.js');
   const {TESTS} = require('../game/data.js');
   const parts = [
@@ -487,12 +873,15 @@ test('the journey illustrates all six big tests and Harvest with the public odds
     {id: 'relay', condition: 0},
     {id: 'lung', condition: 2}
   ];
-  const draw = (id, rules = TESTS) => testGuide(id, rules, parts, (key) => '[' + key + ']').diagram;
-  for (const id of Object.keys(TESTS)) assert.ok(draw(id));
-  assert.match(draw('stress'), /−1.*4 in 6.*−2.*1 in 6.*−3.*1 in 6/s);
-  assert.match(draw('multiple'), /50% chance/);
-  assert.match(draw('stress', {stress: {hits: [1, 2, 2]}}), /−1.*1 in 3.*−2.*2 in 3/s);
-  assert.match(draw('multiple', {multiple: {chance: 0.25}}), /25% chance/);
+  const guide = (id) => testGuide(id, TESTS, parts, (key) => '[' + key + ']');
+  const draw = (id) => guide(id).diagram;
+  for (const id of Object.keys(TESTS)) {
+    assert.ok(draw(id));
+    assert.doesNotMatch(draw(id) + (guide(id).description || TESTS[id].cue), /%|\d+ in \d+|chance/);
+  }
+  assert.match(draw('stress'), /Market roll.*guide-coin flat">\?.*Value.*Check roll.*check-stone">\?.*Condition/s);
+  assert.match(draw('multiple'), /Each turn.*One part.*Sometimes.*Second part/s);
+  assert.match(draw('pressure'), /Condition lost.*−2.*No loss.*−1/s);
   assert.match(draw('harvest'), /4 turns.*\[harvest\].*Taken.*0 ◆/s);
   const field = draw('open');
   assert.deepEqual(field.match(/\[\w+\]/g), ['[eye]', '[lung]']);

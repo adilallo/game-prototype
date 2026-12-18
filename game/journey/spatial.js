@@ -24,6 +24,7 @@ function introObject(p) {
 export function spatialHUD(hud, redraw) {
   let slots = [],
     selection = null,
+    cue,
     voyage,
     terminal,
     glance,
@@ -32,7 +33,7 @@ export function spatialHUD(hud, redraw) {
   const menu = () => app.querySelector('.run-menu[open]');
   const active = () =>
     !menu() &&
-    !hud.look &&
+    !document.body.classList.contains('practice-travel') &&
     !dialog() &&
     !app.querySelector('.reading') &&
     document.body.classList.contains('piloting');
@@ -56,7 +57,17 @@ export function spatialHUD(hud, redraw) {
     return uses.length === 1 ? uses[0] : null;
   }
   hud.selectedAction = previewAction;
+  // The inspector and the 3D pass share one focus, including when the
+  // player closes Work to return to model selection.
+  function spotlight() {
+    const intro = hud.current.intro;
+    if (intro === 'wake' || intro === 'parts') return intro;
+    if (intro === 'lesson') return selection ? 'work' : app.dataset.lesson;
+    if (!voyage?.course && cue?.isConnected) return cue.dataset.focus;
+  }
   function choose(slot) {
+    if (slot?.hit.disabled) return;
+    if (slot && cue?.isConnected && hud.dismissCue() === false) return;
     hint(null);
     if (selection === slot && slot) return;
     if (selection) {
@@ -72,6 +83,25 @@ export function spatialHUD(hud, redraw) {
       slot.element.classList.add('lit');
       slot.hit.setAttribute('aria-expanded', 'true');
       slot.info.scrollTop = 0;
+    }
+    const focus = spotlight();
+    if (focus) {
+      for (const item of slots) {
+        const on =
+          (focus === 'parts' && (!selection || selection === item)) ||
+          (focus === 'carry' && item.place === 'reserve' && item.info.querySelector('[data-key^="swap:"]')) ||
+          (['roll', 'check'].includes(focus) && item.element.classList.contains('targeted')) ||
+          (hud.current.intro === 'lesson' && !item.hit.disabled) ||
+          (focus === 'swap' && item.place === 'active' && item.id === 'cortex') ||
+          (focus === 'finish' && item.id === 'eye') ||
+          (['end', 'hold'].includes(focus) && item.element.classList.contains('targeted')) ||
+          (focus === 'work' && selection === item) ||
+          // The inspector closes on commitment. The settled roll identifies
+          // the recipient on the rebuilt HUD for both Work and Hold.
+          (focus === 'gain' && item.element.querySelector('.rolltoken.set')) ||
+          (focus === 'done' && item.element.classList.contains('broken'));
+        item.element.classList.toggle('spotlit', on);
+      }
     }
     if (gate) gate.classList.toggle('ready', !slot && active());
     hud.preview?.(previewAction() || app);
@@ -121,6 +151,15 @@ export function spatialHUD(hud, redraw) {
       if (flag.textContent === 'Check lands here') details.append(flag);
     }
     if (details.children.length > 1) info.append(details);
+    // A separate button never participates in targeting or E-to-confirm.
+    if (place !== 'offer' && app.querySelector('[data-ui="panel"]')) {
+      const link = make('button', 'object-note', 'What you know ↗');
+      link.dataset.ui = 'object-note';
+      link.dataset.note = (place === 'hand' ? 'dose:' : 'part:') + id;
+      link.setAttribute('aria-label', 'What you know about ' + title);
+      link.setAttribute('aria-haspopup', 'dialog');
+      info.append(link);
+    }
     const slot = {id, element, hit, info, place, index, count};
     if (place === 'offer') {
       slot.socket = Number(element.dataset.socket ?? index);
@@ -134,7 +173,9 @@ export function spatialHUD(hud, redraw) {
     const fallback = make('span', 'flat-object');
     fallback.innerHTML = window.PLEB_ICON(window.PLEB_DATA.DOSES[id] ? 'stop:dispensary' : id);
     pedestal.append(fallback);
-    hit.disabled = element.classList.contains('gone');
+    hit.disabled = element.classList.contains('gone') ||
+      (hud.current.intro === 'lesson' && (app.dataset.lesson === 'replace'
+        ? !element.hasAttribute('data-pick') : !info.querySelector('[data-key]')));
     if (place === 'active') hit.setAttribute('aria-keyshortcuts', String(index + 1));
     hit.append(pedestal, name);
     const nums = element.querySelector('.nums');
@@ -161,6 +202,7 @@ export function spatialHUD(hud, redraw) {
   });
   function build() {
     observeOverflow.disconnect();
+    cue = app.querySelector('.run-cue');
     slots = [];
     terminal = null;
     selection = null;
@@ -222,7 +264,10 @@ export function spatialHUD(hud, redraw) {
         row('offer', [...offered.querySelectorAll('.card')]);
         offered.remove();
       }
-      if (s.stop && instance && !s.ending) {
+      if (app.dataset.lesson === 'look') {
+        app.querySelector('.lesson').append(road.querySelector('[data-key="look"]'));
+      }
+      if (s.stop && !s.ending && (instance || app.dataset.lesson === 'repay')) {
         terminal = service(s.stop, road, slots, redraw);
       }
       gate = road.querySelector(
@@ -254,6 +299,10 @@ export function spatialHUD(hud, redraw) {
         menu.append(make('summary', '', 'Switch practice'), trials);
       }
       readout(app, s);
+      if (cue) {
+        const target = cue.dataset.focus === 'credit' ? '.credit' : '.bill[data-b="' + cue.dataset.topic + '"]';
+        app.querySelector('.status ' + target)?.classList.add('spotlit');
+      }
     }
     choose(null);
     instance?.rebuild(slots);
@@ -279,12 +328,12 @@ export function spatialHUD(hud, redraw) {
     true
   );
   app.addEventListener('pointerdown', (e) => {
+    if (dialog() || e.target.closest('.object-note')) return;
     if (terminal?.armed && !e.target.closest('.service,.instrument')) terminal.cancel();
     if (selection && !e.target.closest('.instrument,.insight') && !dialog()) choose(null);
   });
   window.addEventListener('keydown', (e) => {
     if (
-      hud.look ||
       dialog() ||
       e.repeat ||
       e.ctrlKey ||
@@ -332,6 +381,7 @@ export function spatialHUD(hud, redraw) {
     if (selection) choose(null);
     hint(next);
   }
+  hud.refreshGuide = redraw;
   window.addEventListener('journey', build);
   function point(index, commit) {
     const slot = slots.find((o) => o.place === 'active' && o.index === index);
@@ -340,6 +390,7 @@ export function spatialHUD(hud, redraw) {
   }
   return {
     active,
+    spotlight,
     connect(travel) {
       voyage = travel;
     },

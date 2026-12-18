@@ -189,6 +189,7 @@ test('blind snapshot, crossing at Cortex, and rescue after revelation', () => {
     A.ok(!E.sees(s));go(s,'rebid');A.ok(!E.sees(s));
     const before=health(s);hold(s);A.ok(E.sees(s));dose(s,'insulation');end(s);
     A.deepEqual(health(s),before);
+    A.ok(E.sees(s), 'the third turn is visible after a hidden second turn');
   }
 });
 const harvest = parts => ready('harvest',parts,5);

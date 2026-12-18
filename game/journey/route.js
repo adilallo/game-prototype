@@ -15,9 +15,37 @@ export function position(s) {
   return start;
 }
 
+// Follow the same waterway in practice without creating a saved crossing.
+// Replacing a stop changes the building at the same point on the route.
+export function practicePassage(from, to, origin) {
+  if (to.intro !== 'lesson') return null;
+  const inbound = to.phase === 'stop';
+  const replace = inbound && from.intro === 'lesson' && from.stop && from.stop !== to.stop;
+  const approachStop = inbound && (from.intro === 'parts' || from.phase === 'result');
+  if (!replace && !approachStop && !(from.phase === 'stop' && to.phase === 'setup')) return null;
+  const span = position(to) - origin;
+  const duration = replace ? 850 : span < length / 2 ? 1050 : 2000;
+  return {
+    origin,
+    inbound,
+    span,
+    distance: 0,
+    rise: 0,
+    advance(ms) {
+      const t = Math.min(1, Math.max(0, ms / duration));
+      const progress = t * t * (3 - 2 * t);
+      this.distance = span * progress;
+      this.rise = replace ? 1 - progress : 0;
+      return t === 1;
+    }
+  };
+}
+
 export function crossing(view, saved, inbound = false, short = false) {
   const leg = view.step * 2 - Number(inbound);
-  const key = [view.run, leg, view.stop || view.test || '', view.parts.map((p) => p.uid + '-' + p.id)].join('/');
+  const key = [view.run, leg, view.stop || view.test || '', view.parts.map((p) => p.uid + '-' + p.id)].join(
+    '/'
+  );
   const resume = saved?.key === key;
   const span = inbound && (view.step === 0 || short || (resume && saved.span === approach)) ? approach : length;
   const within = (v, min, max) => Math.max(min, Math.min(max, Number.isFinite(v) ? v : 0));

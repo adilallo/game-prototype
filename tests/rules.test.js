@@ -45,6 +45,39 @@ test('the opening heap preserves the deal, wear and random stream', () => {
   assert.equal(s.rng, -191823584);
 });
 
+test('Offload hides one turn per test, including across reloads and repeat charges', () => {
+  if (!R.offloadBlind || !R.showFirst) return;
+  let s = rig(['eye', 'cortex', 'furnace']);
+  s.bills.offload = R.billActsAt - 1;
+  toTest(s, 2, 'furnace');
+  assert.ok(E.sees(s));
+  useId(s, 'cortex');
+  assert.equal(s.bills.offload, R.billActsAt);
+  assert.ok(E.sees(s), 'the current turn stays revealed');
+  endTurn(s);
+  s = E.resume(E.clone(s));
+  assert.equal(s.test.turn, 2);
+  assert.equal(E.sees(s), false);
+  turn(s, 2, 'furnace');
+  useId(s, 'cortex');
+  assert.equal(s.bills.offload, R.billActsAt + 1);
+  assert.ok(E.sees(s));
+  endTurn(s);
+  s = E.resume(E.clone(s));
+  assert.equal(s.test.turn, 3);
+  assert.ok(E.sees(s), 'another charge cannot hide a second turn');
+  turn(s, 2, 'furnace');
+  go(s, 'hold');
+  endTurn(s);
+  assert.equal(s.test.result.pass, true);
+  go(s, 'continue');
+  toTest(s, 1, 'eye');
+  assert.equal(E.sees(s), false, 'high Offload hides the opening of the next test');
+  go(s, 'hold');
+  endTurn(s);
+  assert.ok(E.sees(s));
+});
+
 test('parts, bills, boons, progression and the key', () => {
   let s;
   if (R.rollOnUsedPart) {
@@ -239,7 +272,7 @@ test('parts, bills, boons, progression and the key', () => {
     s = rig(['eye', 'furnace', 'governor']); s.bills.offload = R.billActsAt;
     toTest(s, 1, 'furnace');
     for (let i = 0; i < R.turns && s.phase === 'act'; i++) {
-      if (E.sees(s)) fail('with Offload at the mark the roll and the aim are seen before acting');
+      assert.equal(E.sees(s), i > 0, 'only the first turn starts hidden at high Offload');
       go(s, 'hold');
       if (!E.sees(s)) fail('the roll and the aim stay hidden after acting');
       endTurn(s);

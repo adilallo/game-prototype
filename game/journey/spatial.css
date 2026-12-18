@@ -12,9 +12,6 @@
 .spatial #app :is(button, a, dialog, details, summary, select, input, .devbar, .insight, .stage, .trials, .log) {
   pointer-events: auto;
 }
-.spatial.observing #app * {
-  pointer-events: none;
-}
 .spatial #app dialog {
   color: var(--ink);
 }
@@ -1021,21 +1018,6 @@
     position: absolute;
     right: 12px;
     top: 0;
-  }
-  .spatial .road:not(.reading):has(.test-head) .unfold {
-    top: auto;
-    bottom: 0;
-  }
-  .spatial .stage .test-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-  }
-  .spatial .test-head .gauge {
-    flex: 1;
-    max-width: 57%;
-    margin: 0;
   }
   .spatial .stage .g-track {
     margin: 2px 9px 18px 0;

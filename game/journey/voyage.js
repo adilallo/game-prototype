@@ -7,11 +7,13 @@ export function voyage(hud, ui, redraw) {
   const storageKey = window.PLEB_LOG.PREFIX + 'crossing';
   let previous,
     course,
+    suspended,
     gate,
     panel,
     committing = false,
     signature;
   function persist() {
+    if (suspended) return;
     try {
       if (course) sessionStorage.setItem(storageKey, JSON.stringify(course.snapshot()));
       else sessionStorage.removeItem(storageKey);
@@ -134,13 +136,29 @@ export function voyage(hud, ui, redraw) {
       : 'W / S to travel  ·  A / D to steer  ·  Space to ' + (course.moving ? 'pause' : 'cruise');
   }
   function bind() {
-    const view = hud.current,
-      from = previous;
+    const view = hud.current;
+    // The walkthrough has its own camera passages. Keep the player's
+    // crossing paused, even if the page is reloaded during practice.
+    if (view.replaying) {
+      if (course) {
+        course.halt();
+        persist();
+        suspended = course;
+        course = panel = gate = null;
+        document.body.classList.remove('sailing');
+      }
+      return;
+    }
+    const from = previous;
     previous = view;
+    if (suspended) {
+      course = suspended;
+      suspended = null;
+    }
     // A stop is only drawn after the ordinary Continue or Walk action.
     // Don't inspect future draws to prepare the scenery.
     gate = app.querySelector('.beacon [data-key=leave]');
-    if (!gate || hud.current.ending || document.body.classList.contains('offline')) {
+    if (view.intro === 'lesson' || !gate || hud.current.ending || document.body.classList.contains('offline')) {
       if (course) stop();
       return;
     }
@@ -148,7 +166,7 @@ export function voyage(hud, ui, redraw) {
     const entering =
       from &&
       from.run === view.run &&
-      (from.phase === 'result' || from.phase === 'body' || (from.intro === 'parts' && view.intro === 'play'));
+      (from.phase === 'result' || from.phase === 'body' || (['parts','lesson'].includes(from.intro) && view.intro === 'play'));
     const inbound = entering || course?.inbound || (!from && saved?.inbound === true);
     const candidate = crossing(view, entering ? null : saved, Boolean(inbound), from?.phase === 'body');
     if (entering) {
@@ -180,7 +198,6 @@ export function voyage(hud, ui, redraw) {
   window.addEventListener('journey', bind);
   window.addEventListener('pagehide', persist);
   window.addEventListener('blur', pause);
-  window.addEventListener('look', pause);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause();
   });

@@ -6,11 +6,10 @@ import {apparatus} from './apparatus.js';
 import {vessel} from './vessel.js';
 import {spatialHUD} from './spatial.js';
 import {rig} from './rig.js';
-import {position} from './route.js';
+import {position, practicePassage} from './route.js';
 import {landmarks} from './landmarks.js';
 import {voyage} from './voyage.js';
 import {flight} from './flight.js';
-import {cameraControls} from './camera.js';
 
 const hud = window.PLEB_VIEW;
 const canvas = document.querySelector('#world');
@@ -36,7 +35,10 @@ function start() {
   const test = apparatus(scene),
     quay = stations(scene);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const controls = cameraControls(canvas, hud, schedule);
+  let pointerSway = 0;
+  addEventListener('pointermove', (e) => {
+    pointerSway = (e.clientX / innerWidth - 0.5) * 0.54;
+  });
   const ui = spatialHUD(hud, schedule);
   const mounts = rig(scene, hud, ui, schedule, software);
   const travel = voyage(hud, ui, schedule);
@@ -53,9 +55,7 @@ function start() {
   let open = Number(view.intro === 'parts'),
     free = Number(view.ending === 'escape');
   let magnify = 1,
-    lift = 0,
-    yaw = 0,
-    zoom = 1;
+    lift = 0;
   function schedule() {
     if (!frame && !document.hidden && !context.isContextLost()) frame = requestAnimationFrame(draw);
   }
@@ -74,9 +74,17 @@ function start() {
     schedule();
   }
   addEventListener('resize', resize);
+  let guidedTrip, departed;
+  function setPassage(next) {
+    guidedTrip = next;
+    departed = performance.now();
+    document.body.classList.toggle('practice-travel', Boolean(guidedTrip));
+  }
+  canvas.addEventListener('webglcontextlost', () => setPassage(null));
   addEventListener('journey', () => {
     const next = hud.current;
-    if (next.step < view.step || next.run !== view.run) distance = position(next);
+    setPassage(reduce.matches || context.isContextLost() ? null : practicePassage(view, next, distance));
+    if (next.replaying !== view.replaying || next.step < view.step || next.run !== view.run) distance = position(next);
     if (view.turn !== next.turn || view.score !== next.score || next.ending !== view.ending) hit = 1;
     view = next;
 
@@ -108,76 +116,55 @@ function start() {
     const wake = view.intro === 'wake',
       inspect = view.intro === 'parts';
     const mobile = innerWidth < 940,
-      look = hud.look,
       exit = view.ending === 'escape';
     const fallen = view.ending && !exit;
     open = ease(open, Number(inspect));
+    if (guidedTrip && (reduce.matches || guidedTrip.advance(stamp - departed))) {
+      distance = position(view);
+      setPassage(null);
+      if (document.activeElement === document.body)
+        document.querySelector('.lesson button, .service button:enabled, .beacon button, .rig .handle:enabled')?.focus({preventScroll:true});
+    }
     const drive = pilot.tick(dt, motionDt);
-    const course = travel.course;
+    const course = guidedTrip || travel.course;
     distance = course ? course.origin + course.distance : ease(distance, position(view), 2.25);
     level = ease(level, Math.floor(view.step / 2));
     free = ease(free, Number(exit), 1.45);
     hit = still ? 0 : ease(hit, 0, 4);
 
-    const traveling = !wake && !inspect && !look && !exit;
+    const traveling = !wake && !inspect && !exit;
     const bottom = mobile && traveling;
-    const docked = !course && !look && !wake && !inspect && view.phase === 'stop' && view.stop && !view.ending;
-    const scale =
-      (course || docked) && !look
-        ? mobile
-          ? 0.27
-          : 0.36
-        : look
-          ? 0.85
-          : wake
-            ? 0.95
-            : inspect
-              ? 0.65
-              : bottom
-                ? 0.37
-                : exit
-                  ? 0.52
-                  : 0.61;
-    const widthLimit = camera.aspect * (wake || inspect || look ? 1.65 : mobile ? 1.1 : 0.49);
+    const docked = !course && !wake && !inspect && view.phase === 'stop' && view.stop && !view.ending;
+    const scale = course || docked
+      ? mobile ? 0.27 : 0.36
+      : wake ? 0.95 : inspect ? 0.65 : bottom ? 0.37 : exit ? 0.52 : 0.61;
+    const widthLimit = camera.aspect * (wake || inspect ? 1.65 : mobile ? 1.1 : 0.49);
     magnify = ease(magnify, Math.min(scale, widthLimit));
-    const center = look ? 0.19 : wake ? 0.91 : inspect ? 1.72 : exit ? 1.04 : 0.34;
+    const center = wake ? 0.91 : inspect ? 1.72 : exit ? 1.04 : 0.34;
     // A phone has its own viewport between the status line and the controls.
     const mobileY = bottom ? (fallen ? -0.72 : -0.15) : null;
     lift = ease(
       lift,
-      docked ? (mobile ? -0.86 : -1.08) : course && !look ? -0.92 : (mobileY ?? (fallen ? -1.6 : center))
+      docked ? (mobile ? -0.86 : -1.08) : course ? -0.92 : (mobileY ?? (fallen ? -1.6 : center))
     );
-    yaw = ease(yaw, look ? controls.yaw : 0);
-    zoom = ease(zoom, look ? controls.zoom : 1);
-    const sway = still || look ? 0 : controls.sway;
+    const sway = still ? 0 : pointerSway;
     camera.position.set(
-      0,
+      sway + drive.x * 0.42,
       2.2 + Math.sin(elapsed * 0.3) * 0.04,
       -distance - drive.forward * (docked ? 0.82 : 2.6)
     );
     const z = camera.position.z - 8;
-    // The orbit stays inside the canal even with the lens zoomed in.
-    camera.position.x = Math.sin(yaw) * 1.65 + sway + drive.x * 0.42;
-    camera.position.z = z + 8 + (Math.cos(yaw) - 1) * 1.65;
-    camera.rotation.y = Math.atan2(camera.position.x, camera.position.z - z) - (sway + drive.x * 0.42) * 0.065;
-    camera.zoom = zoom;
-    camera.updateProjectionMatrix();
+    camera.rotation.y = Math.atan2(camera.position.x, 8) - camera.position.x * 0.065;
     below.copy(camera);
     below.position.y *= -1;
     mounts.fractures.update(performance.now(), still);
-    const axis = body(
-      elapsed,
-      view,
-      open,
-      hit,
-      free,
-      look ? null : ui.selection?.element.dataset.part,
-      mounts.fractures
-    );
-    const gate = test(view, z, elapsed, hit, mobileY, look);
+    const axis = body(elapsed, view, open, hit, free, ui.selection?.element.dataset.part, mounts.fractures);
+    // Keep the test ring at the destination as the camera approaches it.
+    const remaining = guidedTrip && !guidedTrip.inbound ? guidedTrip.span - guidedTrip.distance : 0;
+    const gate = test(view, z - remaining, elapsed, hit, mobileY);
     camera.updateMatrixWorld();
     const building = quay(view, camera, course, ui.controls, elapsed, mounts.repair(dt));
-    axis.rotation.y = -yaw * 0.75 + drive.x * 0.29;
+    axis.rotation.y = drive.x * 0.29;
     axis.rotation.z = drive.bank;
     axis.position.set(
       drive.x * Math.min(1.62, camera.aspect * 1.86),
@@ -197,9 +184,12 @@ function start() {
     renderer.render(scene, below);
     cave.pool.visible = true;
     renderer.setRenderTarget(null);
+    // During the opening the vessel itself is the foreground subject.
+    axis.visible = !wake;
     renderer.render(scene, camera);
-    mounts.draw(renderer);
-    if (!still) schedule();
+    axis.visible = true;
+    if (!guidedTrip) mounts.draw(renderer, wake ? axis : null, camera, building);
+    if (!still || guidedTrip) schedule();
   }
   ui.attach(mounts);
   travel.bind();

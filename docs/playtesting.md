@@ -63,7 +63,7 @@ Each part counts up in green or down in red. The signed number beside it shows t
 
 Eye, Payroll and Furnace each give +3 for 1 Debt, 1 Credit or 1 Condition respectively. Reusing a part costs 1 additional Condition each time in that test and must leave at least 1. An armed, working Valve can refuse a bill or Credit payment for 1 wear. Valve can cover Payroll at zero Credit. Condition costs stand. Cortex costs 1 Offload, adds 1 value and sets the roll to +2 before settlement. Transit Joint and Vault each need to be working and in view. Glitch repeats a part’s own benefit for one activation cost, with no extra market or check phase. Transit Joint gets no extra route. Mask doubles printed worth alone.
 
-Each of the first five passes pays 3 Credit. Passing Harvest ends the game without a payout. At 2 or 3, Debt cuts each payout by 1, Load risks 1 Condition on a working part at each test entry and Offload hides each qualifying turn’s new roll and aim until commitment. **Any bill at 4 ends the run immediately**, before the action grants its benefit. Repay a point for 3 Credit at the Lender, Dispensary or Assistant’s desk respectively.
+Each of the first five passes pays 3 Credit. Passing Harvest ends the game without a payout. At 2 or 3, Debt cuts each payout by 1, Load risks 1 Condition on a working part at each test entry and Offload hides the roll and aim on the first turn that starts at 2 or more in each test. **Any bill at 4 ends the run immediately**, before the action grants its benefit. Repay a point for 3 Credit at the Lender, Dispensary or Assistant’s desk respectively.
 
 ### Harvest
 
@@ -79,7 +79,7 @@ Saved runs keep their first two big tests, dialogue, boons and bodies. A Harvest
 
 ## Open questions
 
-Changes to the opening deal, carried passives, a protected look for Transit Joint, shorter Offload concealment and a wider role for old bodies remain open. Watch whether players notice the six new parts on body 3 and deliberately spend down Debt or Load during Harvest. Both bills still end the run at 4, even on the last action. No comparison here establishes a win rate.
+Changes to the opening deal, carried passives, a protected look for Transit Joint and a wider role for old bodies remain open. Watch whether players notice the six new parts on body 3 and deliberately spend down Debt or Load during Harvest. Both bills still end the run at 4, even on the last action. No comparison here establishes a win rate.
 
 ## Six big tests
 
@@ -92,7 +92,7 @@ Changes to the opening deal, carried passives, a protected look for Transit Join
 | [Unfavourable Market](http://127.0.0.1:8079/?try=unfavourable) | Two ordinary market dice roll. The higher is crossed out. The lower lands once, including ties. |
 | [Falling Market](http://127.0.0.1:8079/?try=falling) | After the first draw the market keeps the lower of the standing price and the new draw. Tender resets the price and Cortex sets it. Redline lasts one turn. |
 
-Offload at 2 or 3 hides new outcomes and aims until the first action or Hold. The known strength in Accumulating Pressure and previously established Falling Market price remain visible. A blind Tender reset hides the replacement. A dose or free move does not reveal the turn. Existing post-action responses remain available. The previous turn has a compact, expandable summary.
+Offload hides the roll and aim once per test, until the first action or Hold. Entering at 2 or 3 hides turn one. Reaching 2 during a test hides the next turn if no turn has been hidden yet. The known strength in Accumulating Pressure and previously established Falling Market price remain visible. A blind Tender reset hides the replacement. A dose or free move does not reveal the turn. Existing post-action responses remain available. The previous turn has a compact, expandable summary.
 
 ## Interaction details
 

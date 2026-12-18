@@ -14,14 +14,15 @@ function menuFor(top) {
       <details class="bindings"><summary>Controls</summary>
         <p>Drag or use WASD to steer. Space starts or pauses cruise.</p>
         <p>Select a part or press 1–5. E confirms a single action. Escape closes details.</p>
-        <p>H toggles the HUD.</p>
       </details>
-      <div class="options"></div></div>`;
+      <div class="options">
+        <button class="btn quiet" data-ui="replay-guide">Replay guided run</button>
+      </div></div>`;
   const info = menu.querySelector('.run-info');
   const options = menu.querySelector('.options');
   const move = (parent, selector) => parent.append(...top.querySelectorAll(selector));
   move(menu.querySelector('.identity'), '#route,.sub');
-  move(options, ':scope > a,[data-ui="new"],[data-ui="dev"]');
+  move(options, ':scope > a,[data-ui="new"],[data-ui="dev"],[data-ui="skip-guidance"]');
   for (const button of top.querySelectorAll('[data-ui="panel"],[data-ui="chat"]')) {
     if (!button.title) button.title = button.textContent.trim();
     if (!button.hasAttribute('aria-label')) button.setAttribute('aria-label', button.title);
@@ -94,13 +95,14 @@ export function readout(app, view) {
     const fill = meter.querySelector('.g-fill');
     if (
       previousBar?.run === view.run &&
+      previousBar.replaying === view.replaying &&
       previousBar.step === view.step &&
       previousBar.width !== fill.style.width &&
       !matchMedia('(prefers-reduced-motion:reduce)').matches
     ) {
       fill.animate([{width: previousBar.width}, {width: fill.style.width}], {duration: 390, easing: 'ease-out'});
     }
-    previousBar = {run: view.run, step: view.step, width: fill.style.width};
+    previousBar = {run: view.run, step: view.step, replaying: view.replaying, width: fill.style.width};
   }
   if (heading) {
     if (view.phase === 'setup') heading.querySelector('.eyebrow')?.remove();
@@ -118,11 +120,20 @@ export function readout(app, view) {
       }
     }
     if (turn) heading.querySelector('.eyebrow').replaceWith(turn.querySelector('.eyebrow'));
-    if (turn || result)
-      info.querySelector('.bindings').before(heading, turn || result, stage.querySelector('.turns'));
+    info.querySelector('.bindings').before(heading);
+    if (turn || result) heading.after(turn || result, stage.querySelector('.turns'));
     if (view.test && !result) explainTest(stage, info, view);
+    // Lift the same rule diagram into the spotlight during guided setup.
+    if (app.dataset.lesson === 'stress') {
+      app.querySelector('.lesson').append(stage.querySelector('.cue'));
+    }
   }
-  if (view.phase === 'stop') stage.querySelector(':scope > .eyebrow')?.remove();
+  if (view.phase === 'stop') {
+    stage.querySelector(':scope > .eyebrow')?.remove();
+    // A failed search has no location. Keep its outcome in the scene.
+    const place = stage.querySelector(':scope > h2');
+    if (view.stop && place) info.querySelector('.bindings').before(place);
+  }
   const step = document.createElement('span');
   step.textContent = 'Step ' + (view.step + 1);
   info.querySelector('.identity').append(step);

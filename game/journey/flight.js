@@ -31,7 +31,6 @@ export function flight(canvas, ui, redraw, mounts, voyage) {
     x = z = 0;
   }
   input.addEventListener('blur', stop);
-  input.addEventListener('look', stop);
   input.addEventListener('journey', stop);
   canvas.addEventListener('pointerdown', (e) => {
     if (!ui.active() || e.button !== 0) return;

@@ -1,7 +1,7 @@
 // Setup illustrations use public rules and visible parts only. Sample rolls
 // illustrate the comparison and never come from the player's market.
 const heading = (text) => `<span class="guide-heading">${text}</span>`;
-const check = (amount) => `<span class="check-stone">−${amount}</span>`;
+const check = (amount) => `<span class="check-stone">${amount === null ? '?' : '−' + amount}</span>`;
 const arrow = '<span class="guide-arrow"></span>';
 const fork = `<svg viewBox="0 0 24 80" preserveAspectRatio="none">
   <path d="M0 40H4 C16 40 8 20 20 20H24 M4 40 C16 40 8 60 20 60H24"/>
@@ -12,28 +12,24 @@ function coin(value) {
   return `<span class="guide-coin ${tone}">${sign}${value === null ? '?' : Math.abs(value)}</span>`;
 }
 
-function stress({hits}) {
-  const odds = [...new Set(hits)].map((n) => {
-    const count = hits.filter((hit) => hit === n).length;
-    return {n, odds: count + ' in ' + hits.length};
-  });
+function stress() {
   return {
-    description:
-      'Each check rolls for Condition loss. ' +
-      odds.map(({n, odds}) => `${odds} chance of losing ${n}.`).join(' '),
-    diagram: `${heading('Condition per check')}
-      <div class="guide-row">${odds.map(({n, odds}) => `<div class="guide-stack">${check(n)}${odds}</div>`).join('')}</div>`
+    description: 'Each turn, the market rolls for Value and the check rolls for Condition loss.',
+    diagram: `<div class="guide-row">
+      <div class="guide-stack">${heading('Market roll')}${coin(null)}Value</div>
+      <span class="guide-plus">+</span>
+      <div class="guide-stack">${heading('Check roll')}${check(null)}Condition</div>
+    </div>`
   };
 }
 
-function multiple({chance}) {
-  const odds = Math.round(chance * 100) + '%';
+function multiple() {
   return {
-    description: `Each turn, one part faces a check. There’s a ${odds} chance of a check on a second working part in view.`,
+    description: 'Each turn, a second working part may also face a check.',
     diagram: `<div class="guide-row">
       <div class="guide-stack">${heading('Each turn')}${check(1)}One part</div>
       <span class="guide-plus">+</span>
-      <div class="guide-stack optional">${heading(odds + ' chance')}${check(1)}Second part</div>
+      <div class="guide-stack optional">${heading('Sometimes')}${check(1)}Second part</div>
     </div>`
   };
 }
@@ -41,7 +37,7 @@ function multiple({chance}) {
 function pressure() {
   return {
     description:
-      'The first check threatens 1 Condition. If a check takes any Condition, the next threatens 2. Otherwise the next threatens 1.',
+      'Checks start at 1. Lose Condition to a check and the next hits for 2. Otherwise it resets to 1.',
     diagram: `<div class="guide-fork">
       ${heading('First check')}${heading('Next check')}
       <span class="first">${check(1)}</span>${fork}
@@ -71,9 +67,9 @@ function unfavourable() {
   return {
     description: 'Two rolls each turn. Only the lower one lands.',
     diagram: `<div class="guide-row">
-      <div class="guide-stack">${heading('2 sample rolls')}<div class="guide-pair">${pair.map(coin).join('')}</div></div>
+      <div class="guide-stack">${heading('Sample rolls')}<div class="guide-pair">${pair.map(coin).join('')}</div></div>
       ${arrow}
-      <div class="guide-stack">${heading('Lower lands')}${coin(Math.min(...pair))}</div>
+      <div class="guide-stack">${heading('Keep lower')}${coin(Math.min(...pair))}</div>
     </div>`
   };
 }
@@ -82,7 +78,7 @@ function falling() {
   const rolls = [1, -1, 2];
   const lowest = rolls.map((_, i) => Math.min(...rolls.slice(0, i + 1)));
   return {
-    description: 'Keep the lowest roll so far. A lower roll replaces it. A higher roll leaves it in place.',
+    description: 'Keep the lowest roll so far.',
     diagram: `<div class="guide-history">
       ${heading('Sample roll')}${rolls.map(coin).join(arrow)}
       ${heading('Lowest so far')}${lowest.map(coin).join(arrow)}
@@ -105,9 +101,9 @@ export function testGuide(id, tests, parts, icon) {
   const rule = tests[id];
   switch (id) {
     case 'stress':
-      return stress(rule);
+      return stress();
     case 'multiple':
-      return multiple(rule);
+      return multiple();
     case 'pressure':
       return pressure();
     case 'open':
