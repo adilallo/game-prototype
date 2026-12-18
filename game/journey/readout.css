@@ -316,15 +316,29 @@ main .wake-top > span {
 }
 .spatial #app .status .bill .pips {
   display: flex;
-  gap: 3px;
-  transform: skewX(-16deg);
+  align-items: center;
+  position: relative;
+  width: 64px;
+  gap: 4px;
+}
+.spatial #app .status .bill .pips::before {
+  content: '';
+  position: absolute;
+  inset: 50% 2px auto;
+  height: 1px;
+  background: #e0bd89aa;
 }
 .spatial #app .status .pip {
-  width: 10px;
-  height: 14px;
+  position: relative;
+  flex: 1;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
   border: 1px solid #c5a993;
-  background: linear-gradient(165deg, #190f1d 27%, #544051);
-  border-radius: 2px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 33% 22%, #dfd6c294, transparent 23%),
+    radial-gradient(circle at 56% 90%, #715465, #201524 56%, #0c0812);
   box-shadow: 0 1px 3px #0c0711;
 }
 .spatial #app .status .pip.mark {
@@ -335,7 +349,9 @@ main .wake-top > span {
 }
 .spatial #app .status .pip.on {
   border-color: var(--gem);
-  background: linear-gradient(140deg, #fff4cb 2%, var(--gem) 32%, var(--gem) 64%, #783022);
+  background:
+    radial-gradient(circle at 33% 24%, #fffcea 6%, transparent 32%),
+    radial-gradient(circle at 48% 42%, var(--gem) 29%, #8e321e 65%, var(--gem) 78%);
   box-shadow: 0 0 7px color-mix(in srgb, var(--gem) 65%, transparent);
 }
 .offline .symbol {
@@ -369,14 +385,99 @@ main .wake-top > span {
 .run-info .test-head .ink-mark {
   display: none;
 }
-.spatial .stage .test-head .eyebrow {
-  margin: 0;
-}
 .spatial .stage .test-head h2 {
   margin: 4px 0 10px;
 }
 .spatial .road .stage .test-head {
   display: block;
+}
+.spatial .stage > .cue {
+  font: 500 clamp(15px, 1.18vw, 17px)/1.4 var(--title);
+  color: var(--ice);
+}
+.pressure-guide {
+  display: grid;
+  grid-template-columns: 3em minmax(12px, 1fr) auto 3em;
+  grid-template-rows: auto repeat(2, 2.65em);
+  align-items: center;
+  justify-items: center;
+  max-width: 18em;
+  font-size: clamp(13px, 1.1vw, 16px);
+  filter: drop-shadow(0 1px 2px #140917);
+}
+.guide-heading {
+  justify-self: start;
+  color: var(--gold);
+  font: 650 0.73em/1.4 var(--title);
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.guide-heading.next {
+  grid-column: 4;
+  justify-self: end;
+}
+.pressure-guide > svg,
+.pressure-guide .first {
+  grid-row: 2 / 4;
+}
+.pressure-guide > svg {
+  grid-column: 2;
+  width: 100%;
+  height: 100%;
+  stroke: var(--gold);
+  fill: none;
+}
+.pressure-guide path {
+  vector-effect: non-scaling-stroke;
+}
+.pressure-guide .consequence {
+  justify-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding-left: 0.5em;
+  white-space: nowrap;
+}
+.pressure-guide .consequence::after {
+  content: '';
+  flex: 1;
+  min-width: 1em;
+  height: 0.55em;
+  background: var(--gold);
+  clip-path: polygon(
+    0 43%,
+    calc(100% - 5px) 43%,
+    calc(100% - 8px) 0,
+    100% 50%,
+    calc(100% - 8px) 100%,
+    calc(100% - 5px) 57%,
+    0 57%
+  );
+}
+.check-stone {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 2em;
+  height: 2.4em;
+  padding-bottom: 0.15em;
+  font-weight: 700;
+  color: white;
+  filter: drop-shadow(0 2px 3px #12040f);
+}
+.check-stone::before,
+.check-stone::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(50% 0, 100% 28%, 92% 59%, 50% 100%, 8% 59%, 0 28%);
+  background: linear-gradient(130deg, #806d65, #fffcea 30%, #825c60 53%, #ffe7c7 73%, #66403a);
+}
+.check-stone::after {
+  inset: 2px;
+  background: linear-gradient(150deg, #ffb3a4, #be3039 30%, #510c24 65%, #fa554c);
 }
 .run-info .turnbox {
   margin: 0;
@@ -754,10 +855,7 @@ main .wake-top > span {
   }
   .spatial #app .status .bill .pips {
     gap: 2px;
-  }
-  .spatial #app .status .pip {
-    width: 7px;
-    height: 11px;
+    width: clamp(38px, 12vw, 50px);
   }
   .spatial #app .road {
     padding: 7px var(--margin) 0;
@@ -819,17 +917,13 @@ main .wake-top > span {
     height: 14px;
   }
   .spatial #app .stage .test-head > div:first-child {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    flex-direction: row-reverse;
-    justify-content: flex-end;
     padding-right: 50px;
   }
-  .spatial #app .stage .test-head .eyebrow {
-    font-size: 11px;
-    letter-spacing: 0.07em;
-    white-space: nowrap;
+  .spatial .stage > .cue {
+    margin-top: 6px;
+  }
+  .pressure-guide {
+    font-size: clamp(13px, 1.75svh, 15px);
   }
   .spatial #app .stage .test-head h2 {
     font-size: 19px;
@@ -889,7 +983,18 @@ main .wake-top > span {
     padding: 6px 14px;
   }
 }
+@media (max-width: 939px) and (min-height: 511px) and (max-height: 595px) {
+  .spatial #app:has(.pressure-guide) {
+    max-height: 46svh;
+  }
+  .pressure-guide {
+    grid-template-rows: auto repeat(2, 2.4em);
+  }
+}
 @media (max-width: 939px) and (max-height: 510px) {
+  .spatial .road:not(.reading) .scene:has(.pressure-guide) {
+    width: max(26vw, 216px);
+  }
   #app > .gauge {
     --seal: 35px;
     --gap: 7px;

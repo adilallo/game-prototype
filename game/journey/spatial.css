@@ -1492,12 +1492,6 @@
 }
 
 @media (max-height: 730px) and (orientation: portrait) {
-  .spatial #app:has([data-key='leave']) .status {
-    gap: 2px 7px;
-  }
-  .spatial #app:has([data-key='leave']) .bill .pips {
-    display: none;
-  }
   .spatial #app:has([data-key='leave']) .stage > .eyebrow:first-child {
     display: inline;
     font-size: 10px;
@@ -1506,15 +1500,6 @@
   .spatial #app:has([data-key='leave']) .stage > h2 {
     display: inline;
     font-size: 18px;
-  }
-  .spatial #app:has([data-key='leave']) .status .bill {
-    flex-wrap: nowrap;
-    justify-content: center;
-    padding-block: 1px;
-  }
-  .spatial #app:has([data-key='leave']) .bill .k {
-    flex: none;
-    width: auto;
   }
 }
 

@@ -372,6 +372,8 @@
   // Preview a cost in its own context. Only actually incurring the bill
   // teaches its rule and keeps the meter across tests and bodies.
   function visibleBills() {
+    // The journey previews all three rules without recording discoveries.
+    if (window.PLEB_JOURNEY) return BILLS;
     const known = readKnown().seen;
     const relevant = new Set();
     if (current.borrow) relevant.add('debt');

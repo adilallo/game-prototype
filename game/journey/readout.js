@@ -31,6 +31,22 @@ function menuFor(top) {
   return {info, options};
 }
 
+// Use the same silhouette and sign as a check on a part. The fork describes
+// the rule before play, never the outcome of an upcoming roll.
+function pressureGuide(cue) {
+  cue.innerHTML = `<span class="meter-label">The first check threatens 1 Condition. If a check takes any Condition, the next threatens 2. Otherwise the next threatens 1.</span>
+    <div class="pressure-guide" aria-hidden="true">
+      <span class="guide-heading">First check</span>
+      <span class="guide-heading next">Next check</span>
+      <span class="check-stone first">−1</span>
+      <svg viewBox="0 0 24 80" preserveAspectRatio="none">
+        <path d="M0 40H4 C16 40 8 20 20 20H24 M4 40 C16 40 8 60 20 60H24" />
+      </svg>
+      <span class="consequence">Condition lost</span><span class="check-stone">−2</span>
+      <span class="consequence">No loss</span><span class="check-stone">−1</span>
+    </div>`;
+}
+
 let previousBar;
 export function readout(app, view) {
   const top = app.querySelector('.top');
@@ -81,6 +97,11 @@ export function readout(app, view) {
     previousBar = {run: view.run, step: view.step, width: fill.style.width};
   }
   if (heading) {
+    if (view.phase === 'setup') {
+      heading.querySelector('.eyebrow')?.remove();
+      const cue = stage.querySelector(':scope > .cue');
+      if (cue && view.test === 'pressure') pressureGuide(cue);
+    }
     const result = stage.querySelector('.result');
     const turn = stage.querySelector('.turnbox');
     // Preserve the full receipt, including any Lender cut, behind the

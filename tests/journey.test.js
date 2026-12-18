@@ -457,3 +457,24 @@ test('the journey uses the same scale on approach and reports only the actual pa
     assert.equal(app.innerHTML.includes('to Lender'), debt > 0);
   }
 });
+
+test('only the journey previews every bill before discovery, in a fixed order', () => {
+  for (const journey of [false, true]) {
+    const {game, render, realm, log} = presentation(journey);
+    const s = game.newRun(7, {layout: 24});
+    const app = realm.document.getElementById('app');
+    const meters = () => Array.from(app.innerHTML.matchAll(/data-ui="meter" data-b="(\w+)"/g), (m) => m[1]);
+    render(s);
+    const bills = ['debt', 'offload', 'load'];
+    assert.deepEqual(meters(), journey ? bills : []);
+    assert.doesNotMatch(realm.localStorage.getItem(log.PREFIX + 'known') || '', /bill:/);
+    assert.doesNotMatch(realm.localStorage.getItem(log.SAVE), /"bill:/);
+    if (!journey) continue;
+    game.apply(s, {type: 'leave'});
+    game.apply(s, {type: 'begin'});
+    s.bills.offload = 2;
+    render(s);
+    assert.deepEqual(meters(), bills);
+    assert.match(app.innerHTML, /aria-label="Offload, 2 of 4/);
+  }
+});
