@@ -20,6 +20,8 @@ Hardware rendering runs the passage continuously. Reduced motion and detected so
 
 The shell next to the bar represents body Value. The crosshair and pin mark the target. The Lender’s coin shows spendable Credit. Debt, Offload and Load stay in that order below Value. Each lit bead represents one point. Select a bill to read its effects. A checkmark replaces the crosshair after a pass. The gain beside the coin is already included in the balance. Open the upper left menu for the receipt, any deduction and the scores by turn.
 
+In a test, watch the part that responds. A turquoise arc leads from a defender to the shield that stops a roll or check. The Membrane opens and moves into the hit, so it can still lose Condition. Gold travels between parts when they share Value. A turquoise sweep marks a repair. These movements play on committed actions with hardware acceleration and motion enabled.
+
 Before a big test, the diagram shows the rule. Open the upper left menu for the full explanation, including during play. In Harvest practice, **Practice boon** is in the same menu.
 
 - [Stress Test](http://127.0.0.1:8093/journey.html?try=stress) shows the odds below each possible hit. [Multiple Checks](http://127.0.0.1:8093/journey.html?try=multiple) shows the chance that a second part faces a check.
@@ -52,11 +54,11 @@ All paths below are relative to [game/journey](../game/journey/). [journey.html]
 | World | `passage.js` | `passage(scene, mirrorTexture, drawingBufferSize)` adds the scenery and returns a reflective `pool` mesh plus `update(camera, seconds, depthIndex, escapeFraction)`. The waterline is y = 0 and travel is toward negative z. Hide the surface in the mirror pass. |
 | Materials | `materials.js` | The first three palettes set sky, dusk, haze, stone and light. The fourth is the exit. Custom shaders use display RGB and a private procedural texture. |
 | Body | `vessel.js` | `vessel(scene)` returns an update function. Return a group centered on the local origin, roughly three units across. The director sets its position, scale and inspection angle. The satellite loop receives only the exposed parts. |
-| Parts and doses | `organs.js` | `organ(id)` returns an independently movable group centered at the origin and two units across its longest axis. Replace an assembly by public ID. Meshes share geometry and materials across mounts. |
+| Parts and doses | `organs.js` | `organ(id)` returns an independently movable group centered at the origin and two units across its longest axis. Replace an assembly by public ID. Meshes share geometry and materials across mounts. Wrap moving pieces in a joint. `articulate` drives its local transform and restores the rest pose. |
 | 3D controls | `rig.js`, `spatial.js`, `spatial.css` | Place offers in the mirrored world and project their hit targets. Draw the other models through a second perspective camera after clearing depth. Transparent buttons set their positions. Keep the original availability, preview, costs, target selection and action handlers. |
 | Readout | `readout.js`, `readout.css` | Arrange the original gauge, rolls and menu controls. The HUD uses variable Space Grotesk from `vendor/space-grotesk/` with its [OFL license](../game/journey/vendor/space-grotesk/LICENSE). |
 | Meters | `rig.js`, `vessel.js`, `growths.js` | The gauge mounts `valueMark()` with the same casing as the vessel. The balance and payout use the Lender’s `creditCoin()`. Their positions follow the two symbol sockets in the readout. |
-| Rolls and checks | `counters.js`, `settlement.js` | Replace the disc and cut stone in `counter(check)`. The foreground pass uses the visible UI for previews and committed effects for landings. Match part UIDs even when a check is intercepted. |
+| Rolls and checks | `counters.js`, `settlement.js`, `defense.js` | Replace the disc and cut stone in `counter(check)`. The foreground pass uses the visible UI for previews and committed effects for landings. Match part UIDs even when a check is intercepted. |
 | Crossings | `route.js`, `voyage.js` | The route sets the distance between encounters. The voyage controller owns the controls and tab checkpoint. |
 | Passage | `landmarks.js` | Draw the arrival ring and lights along the water. |
 | Stops | `stations.js` | Each public stop ID has a builder. Local coordinates place the site, controls and parts together. Update `socket` when moving the two heap parts or the three dispensary bottles. |

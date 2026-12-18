@@ -1,5 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {counter} from './counters.js';
+import {barrier, transfer} from './defense.js';
+import {articulate} from './organs.js';
 
 // The shared controls already express the visible recipients, including
 // interception, paired checks, field rolls and the Hold fallback. Never
@@ -59,6 +61,9 @@ export function flightPoint(from, to, age, side, blocked, unit, out) {
 
 export function settlement(scene, lens, hud, redraw, software) {
   const app = document.getElementById('app');
+  const guardLight = new T.MeshBasicMaterial({color: 0x80ffed});
+  const actionLight = new T.MeshBasicMaterial({color: 0xffda88});
+  const currents = [];
   const pool = [],
     slots = new Map();
   let previews = [],
@@ -90,19 +95,56 @@ export function settlement(scene, lens, hud, redraw, software) {
   hud.refreshCounters = refresh;
   // The UI calls this only for individual, committed effects that it would
   // animate itself. The fallback still owns motion without hardware WebGL.
-  hud.land = ({uid, label, check = false, hit = true, removed = false}, delay) => {
+  function activate(item, at, defending = false) {
+    if (!item) return;
+    if (item.play?.defending && at - item.play.at < 200) return;
+    item.play = {at, defending};
+  }
+  hud.perform = (actions) => {
+    if (software || document.body.classList.contains('offline')) return;
+    let next = 0;
+    const now = performance.now();
+    for (const {uid, active, heal, from} of actions) {
+      const item = slots.get(String(uid));
+      if (!item) continue;
+      const source = slots.get(String(from));
+      if (source && source !== item) {
+        currents[next] ??= transfer(scene);
+        currents[next++].start(source, item, now, heal);
+      }
+      if (active) activate(item, now);
+      if (heal) item.mend = now;
+    }
+    redraw();
+  };
+  hud.land = ({uid, label, check = false, hit = true, removed = false, blocker, stopped, intercepted}, delay) => {
     if (software || document.body.classList.contains('offline')) return false;
     if (!slots.has(String(uid))) return false;
     const {run, step} = hud.current;
     const at = performance.now() + delay;
     // Keep the gate origin fixed as earlier flights finish and leave the pool.
     const index = events.filter((e) => e.check === check).length;
-    events.push({run, step, uid: String(uid), label, check, blocked: !hit, removed, at, index});
+    const guarded = stopped || blocker != null;
+    events.push({
+      run,
+      step,
+      uid: String(uid),
+      label,
+      check,
+      blocked: guarded || !hit,
+      guarded,
+      blocker: String(blocker),
+      intercepted: String(intercepted),
+      removed,
+      at,
+      index
+    });
     redraw();
     return true;
   };
   function rebuild(items) {
     slots.clear();
+    for (const current of currents) current.clear();
     // A dose can leave End turn available immediately after a part is
     // played. Finish its price even if the player ends the turn right away.
     events = events.filter(
@@ -161,9 +203,38 @@ export function settlement(scene, lens, hud, redraw, software) {
       } else start.set(0, 0, 0);
       start.z = -depth;
     }
-    for (const m of pool) m.root.visible = m.tail.visible = m.ring.visible = m.used = false;
+    for (const m of pool) {
+      m.root.visible = m.tail.visible = m.ring.visible = m.used = false;
+      m.barrier?.hide();
+    }
+    for (const current of currents) current.update(now, still);
     if (still) events = [];
     events = events.filter((e) => e.removed || now - e.at < 900);
+    for (const event of events) {
+      if (event.started || now < event.at) continue;
+      event.started = true;
+      if (event.guarded) activate(slots.get(event.blocker), event.at, true);
+      if (slots.has(event.intercepted)) activate(slots.get(event.uid), event.at, true);
+    }
+    for (const item of slots.values()) {
+      if (item.play) {
+        const t = still ? 1 : clamp((now - item.play.at) / 790, 0, 1);
+        const stroke = Math.sin(t * pi);
+        articulate(item.model, t);
+        item.model.position.y += stroke * (item.play.defending ? 0.55 : 0.27);
+        item.group.scale.multiplyScalar(1 + 0.13 * stroke);
+        item.gimbal.rotation.z += t * pi;
+        item.gimbal.rotation.x -= stroke * 0.52;
+        item.gimbal.material = item.play.defending ? guardLight : actionLight;
+        if (t === 1) item.play = null;
+      }
+      if (item.mend !== undefined) {
+        const t = still ? 1 : clamp((now - item.mend) / 760, 0, 1);
+        item.collar.material = guardLight;
+        item.collar.position.y = -0.98 + 1.82 * Math.sin(t * pi);
+        if (t === 1) delete item.mend;
+      }
+    }
     let die = 0;
     for (const preview of previews) {
       const {uid, label, check} = preview;
@@ -229,6 +300,27 @@ export function settlement(scene, lens, hud, redraw, software) {
       origin(side, event.index);
       const m = take(event, check, label);
       m.rolling = false;
+      // A Membrane catches the hit in its own socket. A true stop
+      // deflects it above the intended victim, even on a self-guard.
+      const original = slots.get(event.intercepted);
+      if (original) {
+        const reach = Math.sin(Math.PI * clamp(age / 790, 0, 1));
+        const dx = original.group.position.x * (-depth / original.group.position.z) - end.x;
+        // Meet one incoming check partway. Stay centered to catch a pair.
+        const shift = events.some((e) => e !== event && e.check && e.uid === uid)
+          ? 0
+          : clamp(dx * 0.35, -radius * 1.25, radius * 1.25) * reach;
+        if (radius) item.model.position.x = shift / (radius * 0.75);
+        end.x += shift;
+        end.y += radius * 0.41 * reach;
+      }
+      if (event.guarded) {
+        const source = slots.get(event.blocker);
+        end.y += radius * (source === item ? 1.82 : 1.4);
+        m.barrier ??= barrier(scene);
+        m.barrier.show(source === item ? null : source, end, radius, age, side);
+        end.y += size;
+      }
       const t = clamp(age / 400, 0, 1),
         wave = Math.sin(t * pi);
       const impact = smoothstep(age, 400, 820);
@@ -263,8 +355,8 @@ export function settlement(scene, lens, hud, redraw, software) {
       m.ring.position.copy(end);
       m.ring.scale.setScalar(radius * (0.34 + 1.21 * impact));
       if (!blocked && age >= 400) {
-        item.model.position.y -= recoil * 0.23;
-        item.model.rotation.x += recoil * 0.49;
+        item.model.position.y -= recoil * (check ? 0.34 : 0.09);
+        item.model.rotation.x += recoil * (check ? 0.55 : 0.12);
         if (removed) item.group.scale.multiplyScalar(1 - smoothstep(age, 460, 780));
       }
     }

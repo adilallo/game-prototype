@@ -501,3 +501,68 @@ test('the journey illustrates all six big tests and Harvest with the public odds
   assert.deepEqual(coins('unfavourable'), ['+2', '−1', '−1']);
   assert.deepEqual(coins('falling'), ['+1', '−1', '+2', '+1', '−1', '−1']);
 });
+
+test('every part has moving components and settles back without moving its twin', async () => {
+  const {organ, articulate} = await import('../game/journey/organs.js');
+  const pose = (part) => {
+    const matrices = [];
+    part.updateMatrixWorld(true);
+    part.traverse((node) => {
+      if (node.isMesh) matrices.push(node.matrixWorld.toArray());
+    });
+    return matrices;
+  };
+  for (const id of Object.keys(require('../game/data.js').PARTS)) {
+    const a = organ(id),
+      b = organ(id),
+      rest = pose(a);
+    articulate(a, 0.4);
+    assert.notDeepEqual(pose(a), rest, id);
+    assert.deepEqual(pose(b), rest, id);
+    articulate(a, 1);
+    assert.deepEqual(pose(a), rest, id);
+  }
+});
+
+test('only resolved defenses identify a source, with distinct catches, stops and prevented losses', () => {
+  const {game, data} = presentation(true);
+  function resolve(id, face = 1, paired = false) {
+    const s = game.newRun(7, {layout: 24});
+    const [eye, defender, other] = s.parts;
+    defender.id = id;
+    defender.max = defender.cond = data.PARTS[id].cond;
+    game.apply(s, {type: 'leave'});
+    game.apply(s, {type: 'begin'});
+    s.test.face = face;
+    s.test.aim = eye.uid;
+    if (paired) s.test.second = other.uid;
+    const action = game
+      .legalActions(s)
+      .find((a) => (id === 'plate' ? a.type === 'hold' : a.uid === defender.uid && a.type === 'act'));
+    game.apply(s, action);
+    const roll = s.fx.find((x) => x.kind === 'roll');
+    const next = game.clone(s);
+    game.apply(next, {type: 'end-turn'});
+    const checks = next.fx.filter((x) => x.kind === 'check');
+    return {roll, checks, source: defender.uid, aim: eye.uid};
+  }
+  for (const id of ['governor', 'metabolic']) {
+    const {checks, source} = resolve(id, 1, true);
+    assert.equal(checks.length, 2);
+    assert.ok(checks.every((x) => x.stopped && !x.hit && x.blocker === source));
+    assert.notEqual(checks[0].uid, checks[1].uid);
+  }
+  const caught = resolve('membrane');
+  assert.equal(caught.checks[0].intercepted, caught.aim);
+  assert.equal(caught.checks[0].uid, caught.source);
+  assert.equal(caught.checks[0].hit, true);
+  assert.equal(caught.checks[0].blocker, undefined);
+  const price = resolve('plate', -2);
+  assert.equal(price.roll.blocker, price.source);
+  assert.equal(price.checks[0].hit, true);
+  assert.equal(price.checks[0].blocker, undefined);
+  const check = resolve('plate');
+  assert.equal(check.roll.blocker, undefined);
+  assert.equal(check.checks[0].blocker, check.source);
+  assert.equal(check.checks[0].hit, false);
+});

@@ -154,7 +154,7 @@
   }
   function damage(s, p, n, why) {
     const plate = defender(s, 'restore');
-    if (plate) { fire(s, plate); say(s, `${def(p).name} would lose ${n} Condition${why ? ' (' + why + ')' : ''}. ${def(plate).name} prevents it.`, 'good'); return; }
+    if (plate) { fire(s, plate); say(s, `${def(p).name} would lose ${n} Condition${why ? ' (' + why + ')' : ''}. ${def(plate).name} prevents it.`, 'good'); return plate; }
     if (p.cond <= 0) return;
     const took = Math.min(n, p.cond);
     p.cond -= took;
@@ -207,7 +207,7 @@
   }
   function lose(s, p, n, why) {
     const plate = defender(s, 'restore');
-    if (plate) { fire(s, plate); say(s, `${def(p).name} would lose ${n} value${why ? ' (' + why + ')' : ''}. ${def(plate).name} prevents it.`, 'good'); return; }
+    if (plate) { fire(s, plate); say(s, `${def(p).name} would lose ${n} value${why ? ' (' + why + ')' : ''}. ${def(plate).name} prevents it.`, 'good'); return plate; }
     p.temp -= n;
     say(s, `${def(p).name} −${n} value${why ? ' (' + why + ')' : ''}.`, 'hurt');
   }
@@ -912,9 +912,13 @@
     return base + (uid === recipient ? t.mod : 0);
   }
   function landOne(s, p, by) {
-    s.fx.push({kind: 'roll', uid: p.uid, n: by});
+    const event = {kind: 'roll', uid: p.uid, n: by};
+    s.fx.push(event);
     if (by > 0) gain(s, p, by, 'the market roll');
-    else if (by < 0) lose(s, p, -by, 'the market roll');
+    else if (by < 0) {
+      const plate = lose(s, p, -by, 'the market roll');
+      if (plate) event.blocker = plate.uid;
+    }
   }
   // Snapshot the settlement before a response can remove a recipient or
   // change a future standing price. Older mid-turn saves have no receipt yet.
@@ -1128,12 +1132,16 @@
   function resolveCheck(s) {
     const t = s.test;
     const stopped = turnStop(s);
+    // Keep the actual source on the visual effect, even when a new turn
+    // clears the guard. A dose or an older saved stop can have no source.
+    const blocker = t.stops[0] ? t.stopSources?.[0] : t.guard?.uid;
     t.stops.shift();
+    t.stopSources?.shift();
     let damaged = false;
     for (const uid of checkAims(t)) {
       if (stopped) {
         t.blocked = true;
-        s.fx.push({kind: 'check', uid, n: t.strength, hit: false});
+        s.fx.push({kind: 'check', uid, n: t.strength, hit: false, stopped: true, blocker});
       } else if (resolveHit(s, uid)) damaged = true;
     }
     if (stopped) say(s, `${stopped} stops the check.`, 'check');
@@ -1148,6 +1156,7 @@
     if (passed) t.blocked = true;
     const taken = `The check was aimed at ${def(aimed).name}. ${def(target).name} takes it`, was = target.cond;
     const event = {kind: 'check', uid: target.uid, n: t.strength, hit: false};
+    if (passed) event.intercepted = uid;
     s.fx.push(event);
     // No check can land on such a part, however it got there: aimed, or passed on. The check is lost.
     if (boonKind(target) === 'unseen') {
@@ -1161,6 +1170,7 @@
       const plate = defender(s, 'restore');
       if (plate) {
         fire(s, plate);
+        event.blocker = plate.uid;
         say(s, `${def(plate).name} prevents the harvest of ${def(target).name}.`, 'good');
         return false;
       }
@@ -1170,7 +1180,8 @@
       removePart(s, target);
     } else {
       // A bond keeps the part on the board. Normal healing and scoring still apply.
-      damage(s, target, t.variant === 'harvest' ? was : t.strength, 'the check');
+      const plate = damage(s, target, t.variant === 'harvest' ? was : t.strength, 'the check');
+      if (plate) event.blocker = plate.uid;
       event.lost = was - target.cond;
       event.hit = event.lost > 0;
     }
@@ -1301,7 +1312,10 @@
         if (ad.type === 'insulate') {
           // Index zero covers this whole turn. Only an explicit repeat reaches ahead.
           const turns = Math.min(ad.count * times(p), t.turns - t.turn + 1);
-          for (let i = 0; i < turns; i++) t.stops[i] ??= def(p).name;
+          for (let i = 0; i < turns; i++) if (t.stops[i] == null) {
+            t.stops[i] = def(p).name;
+            (t.stopSources ??= [])[i] = p.uid;
+          }
           say(s, turns === 1 ? `${def(p).name} covers this turn.` : `${def(p).name} covers ${turns} turns including this one.`, 'good');
           again(s, p, () => {
             const n = ad.heal ? healMostDamaged(s, ad.heal) : 0;

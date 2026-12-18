@@ -136,6 +136,24 @@
     }
     return confirm(lines.join('\n'));
   }
+  // Only committed actions drive the 3D mechanisms. Capture passive
+  // responses before an automatic end-turn can reset their counters.
+  function partResponses(a, activity) {
+    const responses = [];
+    for (const p of state.parts) {
+      const prev = activity.get(p.uid);
+      if (!prev) continue;
+      const used = p.uid === a.uid && ['work', 'act', 'hold', 'prime', 'rebid', 'arm', 'aim', 'shunt', 'transit', 'route'].includes(a.type);
+      const echo = p.echo > prev.echo, heal = p.cond > prev.cond;
+      // Plate is timed to the specific roll or check it prevented.
+      const active = used || echo || (p.once && !prev.once) ||
+        (p.fired > prev.fired && E.def(p).trigger?.type !== 'restore');
+      const shared = a.kind === 'share' && p.uid !== a.uid && E.isShown(p) && E.working(p);
+      const from = echo || shared || heal ? a.uid : undefined;
+      if (active || heal || shared) responses.push({uid: p.uid, active, heal, from});
+    }
+    return responses;
+  }
   function dispatch(a) {
     if (after) return;
     if (a.at === 'channel') {
@@ -152,7 +170,10 @@
       ? new Map(state.parts.filter(p => E.counts(state, p)).map(p => [p.uid, cardValue(p)]))
       : null;
     let before = a.type === 'end-turn' && canShow() ? E.clone(state) : null;
+    const activity = window.PLEB_VIEW?.perform && canShow() && (state.phase === 'act' || a.type === 'route')
+      ? new Map(state.parts.map(p => [p.uid, {fired: p.fired, echo: p.echo, once: p.once, cond: p.cond}])) : null;
     state = E.apply(state, a);
+    const actions = activity && !state.over ? partResponses(a, activity) : [];
     // With no working part in view and only a plain Hold, nothing can take
     // a price or a check. Still run each turn, checking for choices anew.
     while (state.phase === 'act' && !state.over) {
@@ -178,11 +199,13 @@
       before.fx = moves;
       state = before; after = next;
       render(true);
+      if (actions.length) window.PLEB_VIEW.perform(actions);
       showValueChanges(prior, moves);
       setTimeout(() => { state = after; after = null; state.fx = (state.fx || []).filter(x => x.kind !== 'roll' && x.kind !== 'check'); render(true); }, moves.length > 1 ? 1750 : 1100);
       return;
     }
     render(true);
+    if (actions.length) window.PLEB_VIEW.perform(actions);
     showValueChanges(prior, moves);
   }
 
@@ -1167,7 +1190,7 @@
     };
     for (const roll of rolls) {
       const n = roll.n;
-      if (window.PLEB_VIEW?.land?.({uid: roll.uid, label: signed(n)}, at)) continue;
+      if (window.PLEB_VIEW?.land?.({uid: roll.uid, label: signed(n), blocker: roll.blocker}, at)) continue;
       fly((n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n), 'rolltoken ' + (n > 0 ? 'up' : n < 0 ? 'down' : 'flat'), app.querySelector(`[data-part="${roll.uid}"]`), '.value', at);
     }
     if (rolls.length) at += 650;
@@ -1177,7 +1200,8 @@
       const harvest = state.test.variant === 'harvest';
       const drawn = window.PLEB_VIEW?.land?.({
         uid: check.uid, label: harvest ? 'harvest' : signed(-check.n), check: true,
-        hit: check.hit, removed: Boolean(check.removed)
+        hit: check.hit, removed: Boolean(check.removed), blocker: check.blocker,
+        stopped: check.stopped, intercepted: check.intercepted
       }, start);
       if (harvest) {
         if (!drawn) fly(emblem('harvest'), 'checktoken harvest', card, '.name', start, check.hit);

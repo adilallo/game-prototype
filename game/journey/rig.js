@@ -305,7 +305,7 @@ export function rig(scene, hud, ui, redraw, software) {
       }
       group.scale.setScalar(size * (1 + f * (compact ? 0.1 : 0.21)) * (broken ? 0.72 : 1));
       group.visible = !slot.element.classList.contains('gone');
-      model.position.y = 0.052 * bob;
+      model.position.set(0, 0.052 * bob, 0);
       model.rotation.set(
         0.105 * Math.sin(time + slot.index),
         0.18 * Math.sin(time * 0.8 + slot.index) + 0.23 + f * 0.41,
