@@ -1,3 +1,5 @@
+import {testGuide} from './test-guides.js';
+
 // The fixed meter and the part inspector share the original gauge nodes.
 // Keep optional reading off the water, with all of the game's buttons intact.
 const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -31,20 +33,17 @@ function menuFor(top) {
   return {info, options};
 }
 
-// Use the same silhouette and sign as a check on a part. The fork describes
-// the rule before play, never the outcome of an upcoming roll.
-function pressureGuide(cue) {
-  cue.innerHTML = `<span class="meter-label">The first check threatens 1 Condition. If a check takes any Condition, the next threatens 2. Otherwise the next threatens 1.</span>
-    <div class="pressure-guide" aria-hidden="true">
-      <span class="guide-heading">First check</span>
-      <span class="guide-heading next">Next check</span>
-      <span class="check-stone first">−1</span>
-      <svg viewBox="0 0 24 80" preserveAspectRatio="none">
-        <path d="M0 40H4 C16 40 8 20 20 20H24 M4 40 C16 40 8 60 20 60H24" />
-      </svg>
-      <span class="consequence">Condition lost</span><span class="check-stone">−2</span>
-      <span class="consequence">No loss</span><span class="check-stone">−1</span>
-    </div>`;
+function explainTest(stage, info, view) {
+  const tests = window.PLEB_DATA.TESTS;
+  const cue = stage.querySelector(':scope > .cue');
+  const guide = testGuide(view.test, tests, view.parts, window.PLEB_ICON);
+  const rule = document.createElement('p');
+  rule.className = 'test-rule';
+  rule.textContent = guide?.description || tests[view.test].cue;
+  info.querySelector('.bindings').before(rule);
+  if (!cue || !guide) return;
+  cue.innerHTML = `<span class="meter-label"></span><div aria-hidden="true" class="test-guide guide-${view.test}">${guide.diagram}</div>`;
+  cue.firstChild.textContent = rule.textContent;
 }
 
 let previousBar;
@@ -57,6 +56,13 @@ export function readout(app, view) {
   const status = app.querySelector('.status');
   for (const stat of status?.querySelectorAll(':scope > .stat:not(.credit):has(.n)') || []) options.before(stat);
   for (const node of app.querySelectorAll('.outlook,.practice-menu,.traits,.logfold')) options.before(node);
+  const boon = app.querySelector('.practice-boon');
+  if (boon) {
+    const settings = document.createElement('details');
+    settings.innerHTML = '<summary>Practice boon</summary>';
+    settings.append(boon);
+    options.before(settings);
+  }
   const stage = app.querySelector('.road .stage');
   if (!stage) return;
   const credit = status?.querySelector('.credit');
@@ -97,11 +103,7 @@ export function readout(app, view) {
     previousBar = {run: view.run, step: view.step, width: fill.style.width};
   }
   if (heading) {
-    if (view.phase === 'setup') {
-      heading.querySelector('.eyebrow')?.remove();
-      const cue = stage.querySelector(':scope > .cue');
-      if (cue && view.test === 'pressure') pressureGuide(cue);
-    }
+    if (view.phase === 'setup') heading.querySelector('.eyebrow')?.remove();
     const result = stage.querySelector('.result');
     const turn = stage.querySelector('.turnbox');
     // Preserve the full receipt, including any Lender cut, behind the
@@ -118,6 +120,7 @@ export function readout(app, view) {
     if (turn) heading.querySelector('.eyebrow').replaceWith(turn.querySelector('.eyebrow'));
     if (turn || result)
       info.querySelector('.bindings').before(heading, turn || result, stage.querySelector('.turns'));
+    if (view.test && !result) explainTest(stage, info, view);
   }
   if (view.phase === 'stop') stage.querySelector(':scope > .eyebrow')?.remove();
   const step = document.createElement('span');

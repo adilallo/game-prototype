@@ -20,7 +20,11 @@ Hardware rendering runs the passage continuously. Reduced motion and detected so
 
 The shell next to the bar represents body Value. The crosshair and pin mark the target. The Lender’s coin shows spendable Credit. Debt, Offload and Load stay in that order below Value. Each lit bead represents one point. Select a bill to read its effects. A checkmark replaces the crosshair after a pass. The gain beside the coin is already included in the balance. Open the upper left menu for the receipt, any deduction and the scores by turn.
 
-[Accumulating Pressure](http://127.0.0.1:8093/journey.html?try=pressure) shows a fork before you begin. The first check threatens 1 Condition. Follow the upper path whenever a check takes Condition. The next check threatens 2. If the check takes nothing, follow the lower path back to 1. During play the pointed stone shows the current threat.
+Before a big test, the diagram shows the rule. Open the upper left menu for the full explanation, including during play. In Harvest practice, **Practice boon** is in the same menu.
+
+- [Stress Test](http://127.0.0.1:8093/journey.html?try=stress) shows the odds below each possible hit. [Multiple Checks](http://127.0.0.1:8093/journey.html?try=multiple) shows the chance that a second part faces a check.
+- [Open Market](http://127.0.0.1:8093/journey.html?try=open) pairs an unrolled disc with each working part in view. [Unfavourable Market](http://127.0.0.1:8093/journey.html?try=unfavourable) compares two sample rolls. [Falling Market](http://127.0.0.1:8093/journey.html?try=falling) tracks the lowest roll across three example turns. These examples reveal no future rolls.
+- [Accumulating Pressure](http://127.0.0.1:8093/journey.html?try=pressure) shows a fork. The first check threatens 1 Condition. Follow the upper path whenever a check takes Condition. The next check threatens 2. If the check takes nothing, follow the lower path back to 1. During play the pointed stone shows the current threat.
 
 Each stop leads to a test. After passing a test, **Continue** commits the existing Continue action at departure. The game can then show the destination it actually dealt. Reversing on that approach moves you back along the passage without undoing the decision. There are no extra encounters between stops.
 

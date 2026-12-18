@@ -478,3 +478,26 @@ test('only the journey previews every bill before discovery, in a fixed order', 
     assert.match(app.innerHTML, /aria-label="Offload, 2 of 4/);
   }
 });
+
+test('the journey illustrates all six big tests and Harvest with the public odds', async () => {
+  const {testGuide} = await import('../game/journey/test-guides.js');
+  const {TESTS} = require('../game/data.js');
+  const parts = [
+    {id: 'eye', condition: 1},
+    {id: 'relay', condition: 0},
+    {id: 'lung', condition: 2}
+  ];
+  const draw = (id, rules = TESTS) => testGuide(id, rules, parts, (key) => '[' + key + ']').diagram;
+  for (const id of Object.keys(TESTS)) assert.ok(draw(id));
+  assert.match(draw('stress'), /−1.*4 in 6.*−2.*1 in 6.*−3.*1 in 6/s);
+  assert.match(draw('multiple'), /50% chance/);
+  assert.match(draw('stress', {stress: {hits: [1, 2, 2]}}), /−1.*1 in 3.*−2.*2 in 3/s);
+  assert.match(draw('multiple', {multiple: {chance: 0.25}}), /25% chance/);
+  assert.match(draw('harvest'), /4 turns.*\[harvest\].*Taken.*0 ◆/s);
+  const field = draw('open');
+  assert.deepEqual(field.match(/\[\w+\]/g), ['[eye]', '[lung]']);
+  assert.equal(field.match(/>\?<\/span>/g).length, 2);
+  const coins = (id) => [...draw(id).matchAll(/class="guide-coin \w+">([^<]+)/g)].map((m) => m[1]);
+  assert.deepEqual(coins('unfavourable'), ['+2', '−1', '−1']);
+  assert.deepEqual(coins('falling'), ['+1', '−1', '+2', '+1', '−1', '−1']);
+});
