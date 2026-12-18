@@ -150,7 +150,7 @@
         (p.fired > prev.fired && E.def(p).trigger?.type !== 'restore');
       const shared = a.kind === 'share' && p.uid !== a.uid && E.isShown(p) && E.working(p);
       const from = echo || shared || heal ? a.uid : undefined;
-      if (active || heal || shared) responses.push({uid: p.uid, active, heal, from});
+      if (active || heal || shared) responses.push({uid: p.uid, active, heal, from, restored: heal && prev.cond === 0});
     }
     return responses;
   }
@@ -1201,7 +1201,7 @@
       const drawn = window.PLEB_VIEW?.land?.({
         uid: check.uid, label: harvest ? 'harvest' : signed(-check.n), check: true,
         hit: check.hit, removed: Boolean(check.removed), blocker: check.blocker,
-        stopped: check.stopped, intercepted: check.intercepted
+        stopped: check.stopped, intercepted: check.intercepted, broke: check.broke
       }, start);
       if (harvest) {
         if (!drawn) fly(emblem('harvest'), 'checktoken harvest', card, '.name', start, check.hit);
@@ -1213,7 +1213,12 @@
       if (after) hearts.reverse();
       const skip = lost.get(check.uid) || 0;
       for (const heart of hearts.slice(skip, skip + check.lost)) {
-        heart.animate([{transform: 'rotate(45deg) scale(1)'}, {transform: 'rotate(45deg) scale(1.9)', background: '#b3402e'}, {transform: 'rotate(45deg) scale(1)'}], {duration: 520, delay: start + 400});
+        const frames = [{transform: 'rotate(45deg) scale(1)'}, {transform: 'rotate(45deg) scale(1.9)', background: '#b3402e'}, {transform: 'rotate(45deg) scale(1)'}];
+        if (drawn) {
+          frames[0].background = '#ff755f';
+          frames[2].background = 'transparent';
+        }
+        heart.animate(frames, {duration: 520, delay: start + 400, fill: drawn ? 'both' : 'none'});
       }
       lost.set(check.uid, skip + check.lost);
     }

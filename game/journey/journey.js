@@ -164,7 +164,16 @@ function start() {
     camera.updateProjectionMatrix();
     below.copy(camera);
     below.position.y *= -1;
-    const axis = body(elapsed, view, open, hit, free, look ? null : ui.selection?.element.dataset.part);
+    mounts.fractures.update(performance.now(), still);
+    const axis = body(
+      elapsed,
+      view,
+      open,
+      hit,
+      free,
+      look ? null : ui.selection?.element.dataset.part,
+      mounts.fractures
+    );
     const gate = test(view, z, elapsed, hit, mobileY, look);
     camera.updateMatrixWorld();
     const building = quay(view, camera, course, ui.controls, elapsed, mounts.repair(dt));

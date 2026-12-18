@@ -1184,6 +1184,7 @@
       if (plate) event.blocker = plate.uid;
       event.lost = was - target.cond;
       event.hit = event.lost > 0;
+      if (event.hit && !working(target)) event.broke = true;
     }
     return event.hit;
   }

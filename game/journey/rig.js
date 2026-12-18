@@ -4,6 +4,7 @@ import {socket, workshop} from './stations.js';
 import {creditCoin} from './growths.js';
 import {valueMark} from './vessel.js';
 import {organ} from './organs.js';
+import {fracture, fractureTrack} from './fracture.js';
 import {metal, surface} from './materials.js';
 
 // The HUD is a second perspective pass. It shares lighting with the journey,
@@ -30,7 +31,8 @@ function mount(slot) {
 export function rig(scene, hud, ui, redraw, software) {
   const foreground = new T.Scene(),
     lens = new T.PerspectiveCamera(42, 1, 0.1, 30);
-  const counters = settlement(foreground, lens, hud, redraw, software);
+  const fractures = fractureTrack();
+  const counters = settlement(foreground, lens, hud, redraw, software, fractures);
   // These two models belong to the same perspective pass as the parts.
   // Read their sockets only on layout changes, never on a preview frame.
   const mint = workshop();
@@ -150,6 +152,18 @@ export function rig(scene, hud, ui, redraw, software) {
           )
       );
     treatment = patient ? {slot: patient, t: 0} : null;
+    fractures.rebuild(
+      hud.current.run,
+      slots
+        .filter((slot) => slot.element.dataset.part)
+        .map((slot) => ({
+          uid: slot.element.dataset.part,
+          id: slot.id,
+          broken: slot.element.classList.contains('broken'),
+          clinic: slot === patient
+        })),
+      performance.now()
+    );
     items = slots.map(mount);
     counters.rebuild(items);
     if (source) {
@@ -261,7 +275,8 @@ export function rig(scene, hud, ui, redraw, software) {
       const selected = slot === ui.selection;
       const targeted = !counters.spinning && slot.element.classList.contains('targeted');
       const pick = slot.element.hasAttribute('data-pick') || slot.element.classList.contains('eligible');
-      const broken = slot.element.classList.contains('broken');
+      const damage = fractures.get(slot.element.dataset.part);
+      fracture(model, slot.id, damage);
       item.focus = dt ? T.MathUtils.damp(item.focus || 0, Number(selected), 12, dt) : Number(selected);
       const f = item.focus;
       const bob = Math.sin(time * 1.7 + slot.index * 0.78);
@@ -303,7 +318,7 @@ export function rig(scene, hud, ui, redraw, software) {
         size = T.MathUtils.lerp(startSize, size, f);
         if (move.t === 1) delete item.transfer;
       }
-      group.scale.setScalar(size * (1 + f * (compact ? 0.1 : 0.21)) * (broken ? 0.72 : 1));
+      group.scale.setScalar(size * (1 + f * (compact ? 0.1 : 0.21)) * (1 - 0.21 * (damage?.open || 0)));
       group.visible = !slot.element.classList.contains('gone');
       model.position.set(0, 0.052 * bob, 0);
       model.rotation.set(
@@ -334,5 +349,5 @@ export function rig(scene, hud, ui, redraw, software) {
     }
     return 1 - treatment.t;
   }
-  return {rebuild, update, draw, locate, repair};
+  return {rebuild, update, draw, locate, repair, fractures};
 }

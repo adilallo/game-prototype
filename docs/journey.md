@@ -22,6 +22,8 @@ The shell next to the bar represents body Value. The crosshair and pin mark the 
 
 In a test, watch the part that responds. A turquoise arc leads from a defender to the shield that stops a roll or check. The Membrane opens and moves into the hit, so it can still lose Condition. Gold travels between parts when they share Value. A turquoise sweep marks a repair. These movements play on committed actions with hardware acceleration and motion enabled.
 
+At zero Condition the part splits into six fragments. It stays in its socket and can still be selected for repairs. Restoring even one Condition draws the pieces back together. The same broken pose appears on a saved body and in reduced motion. An unbound part taken by Harvest leaves the socket entirely.
+
 Before a big test, the diagram shows the rule. Open the upper left menu for the full explanation, including during play. In Harvest practice, **Practice boon** is in the same menu.
 
 - [Stress Test](http://127.0.0.1:8093/journey.html?try=stress) shows the odds below each possible hit. [Multiple Checks](http://127.0.0.1:8093/journey.html?try=multiple) shows the chance that a second part faces a check.
@@ -55,6 +57,7 @@ All paths below are relative to [game/journey](../game/journey/). [journey.html]
 | Materials | `materials.js` | The first three palettes set sky, dusk, haze, stone and light. The fourth is the exit. Custom shaders use display RGB and a private procedural texture. |
 | Body | `vessel.js` | `vessel(scene)` returns an update function. Return a group centered on the local origin, roughly three units across. The director sets its position, scale and inspection angle. The satellite loop receives only the exposed parts. |
 | Parts and doses | `organs.js` | `organ(id)` returns an independently movable group centered at the origin and two units across its longest axis. Replace an assembly by public ID. Meshes share geometry and materials across mounts. Wrap moving pieces in a joint. `articulate` drives its local transform and restores the rest pose. |
+| Breakage | `fracture.js` | Cut the assembled model in its rest pose and cache the geometry by part ID. The HUD and orbit share one timeline per part UID. A check starts the split at impact. |
 | 3D controls | `rig.js`, `spatial.js`, `spatial.css` | Place offers in the mirrored world and project their hit targets. Draw the other models through a second perspective camera after clearing depth. Transparent buttons set their positions. Keep the original availability, preview, costs, target selection and action handlers. |
 | Readout | `readout.js`, `readout.css` | Arrange the original gauge, rolls and menu controls. The HUD uses variable Space Grotesk from `vendor/space-grotesk/` with its [OFL license](../game/journey/vendor/space-grotesk/LICENSE). |
 | Meters | `rig.js`, `vessel.js`, `growths.js` | The gauge mounts `valueMark()` with the same casing as the vessel. The balance and payout use the Lender’s `creditCoin()`. Their positions follow the two symbol sockets in the readout. |

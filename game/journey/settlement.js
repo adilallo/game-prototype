@@ -59,7 +59,7 @@ export function flightPoint(from, to, age, side, blocked, unit, out) {
   return out;
 }
 
-export function settlement(scene, lens, hud, redraw, software) {
+export function settlement(scene, lens, hud, redraw, software, fractures) {
   const app = document.getElementById('app');
   const guardLight = new T.MeshBasicMaterial({color: 0x80ffed});
   const actionLight = new T.MeshBasicMaterial({color: 0xffda88});
@@ -104,7 +104,7 @@ export function settlement(scene, lens, hud, redraw, software) {
     if (software || document.body.classList.contains('offline')) return;
     let next = 0;
     const now = performance.now();
-    for (const {uid, active, heal, from} of actions) {
+    for (const {uid, active, heal, from, restored} of actions) {
       const item = slots.get(String(uid));
       if (!item) continue;
       const source = slots.get(String(from));
@@ -114,14 +114,26 @@ export function settlement(scene, lens, hud, redraw, software) {
       }
       if (active) activate(item, now);
       if (heal) item.mend = now;
+      if (restored && item.breakAt) fractures.restoreBeforeStrike(String(uid), now);
     }
     redraw();
   };
-  hud.land = ({uid, label, check = false, hit = true, removed = false, blocker, stopped, intercepted}, delay) => {
+  hud.land = (
+    {uid, label, check = false, hit = true, removed = false, blocker, stopped, intercepted, broke},
+    delay
+  ) => {
     if (software || document.body.classList.contains('offline')) return false;
     if (!slots.has(String(uid))) return false;
     const {run, step} = hud.current;
     const at = performance.now() + delay;
+    if (broke) {
+      // The shared UI may already show the next turn or may be holding a
+      // final frame. In both cases change the socket label at contact.
+      const item = slots.get(String(uid));
+      item.breakAt = at + 400;
+      item.slot.element.classList.remove('broken');
+      fractures.strike(String(uid), item.breakAt);
+    }
     // Keep the gate origin fixed as earlier flights finish and leave the pool.
     const index = events.filter((e) => e.check === check).length;
     const guarded = stopped || blocker != null;
@@ -217,6 +229,10 @@ export function settlement(scene, lens, hud, redraw, software) {
       if (slots.has(event.intercepted)) activate(slots.get(event.uid), event.at, true);
     }
     for (const item of slots.values()) {
+      if (item.breakAt && (still || now >= item.breakAt)) {
+        item.slot.element.classList.add('broken');
+        delete item.breakAt;
+      }
       if (item.play) {
         const t = still ? 1 : clamp((now - item.play.at) / 790, 0, 1);
         const stroke = Math.sin(t * pi);

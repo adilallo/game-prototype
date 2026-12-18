@@ -1,3 +1,4 @@
+import {fracture} from './fracture.js';
 import * as T from './vendor/three.module.min.js';
 import {organ} from './organs.js';
 import {metal, tissue, generator} from './materials.js';
@@ -283,7 +284,7 @@ export function vessel(scene) {
   relic.scale.setScalar(0.62);
   relic.rotation.set(0.2, 0.32, 1.25);
   axis.add(relic);
-  return function update(time, view, focus, hit, freedom, focused) {
+  return function update(time, view, focus, hit, freedom, focused, fractures) {
     const {parts, ending} = view;
     const fallen = ending && ending !== 'escape';
     relic.visible = view.phase === 'body';
@@ -309,12 +310,16 @@ export function vessel(scene) {
       const radius = 1.43 + focus * 0.26;
       g.position.set(Math.cos(a) * radius, Math.sin(a) * radius, 0.4 * Math.sin(a * 3));
       const selected = String(p.uid) === focused;
-      g.scale.setScalar((selected ? 1.9 : 1) * (0.79 + Math.min(10, p.value) * 0.057) * (p.condition ? 1 : 0.53));
+      const damage = fractures.get(String(p.uid));
+      g.scale.setScalar(
+        (selected ? 1.9 : 1) * (0.79 + Math.min(10, p.value) * 0.057) * (1 - 0.32 * (damage?.open || 0))
+      );
       if (kernel.userData.id !== p.id) {
         kernel.clear();
         kernel.add(organ(p.id));
         kernel.userData.id = p.id;
       }
+      fracture(kernel.children[0], p.id, damage);
       kernel.rotation.y = 0.29 * Math.sin(a + time);
       g.userData.slot = i;
       const family = window.PLEB_DATA.PARTS[p.id].family;

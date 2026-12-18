@@ -566,3 +566,96 @@ test('only resolved defenses identify a source, with distinct catches, stops and
   assert.equal(check.checks[0].blocker, check.source);
   assert.equal(check.checks[0].hit, false);
 });
+
+test('each broken model separates into real pieces and reassembles without changing its twin', async () => {
+  const {organ} = await import('../game/journey/organs.js');
+  const {fracture} = await import('../game/journey/fracture.js');
+  const {Box3} = await import('../game/journey/vendor/three.module.min.js');
+  const bounds = (group) => new Box3().setFromObject(group);
+  for (const id of Object.keys(require('../game/data.js').PARTS)) {
+    const model = organ(id),
+      twin = organ(id),
+      intact = bounds(twin);
+    fracture(model, id, {open: 1, burst: 0, progress: 1});
+    const [shell, debris] = model.children;
+    const pieces = debris.children[0];
+    assert.equal(shell.visible, false, id);
+    assert.equal(pieces.children.length, 6, id);
+    for (const piece of pieces.children) {
+      assert.ok(
+        piece.children.some((m) => m.isMesh && m.geometry.attributes.position.count > 0),
+        id
+      );
+      assert.ok(piece.children.at(-1).geometry.attributes.position.count > 0, id);
+      assert.ok(piece.position.toArray().every(Number.isFinite), id);
+    }
+    assert.ok(!intact.containsBox(bounds(model)), id);
+    assert.equal(twin.children.length, 1, id);
+    fracture(model, id, null);
+    assert.equal(shell.visible, true, id);
+    assert.equal(debris.visible, false, id);
+    assert.ok(bounds(shell).equals(intact), id);
+  }
+});
+
+test('fracture waits for impact, survives redraws and only runs backward from zero', async () => {
+  const {fractureTrack} = await import('../game/journey/fracture.js');
+  const track = fractureTrack();
+  const rebuild = (broken, now, clinic = false) => track.rebuild(1, [{uid: '1', id: 'eye', broken, clinic}], now);
+  const frame = (now, still = false) => {
+    track.update(now, still);
+    return track.get('1');
+  };
+  rebuild(false, 0);
+  rebuild(true, 100);
+  track.strike('1', 1150);
+  assert.equal(frame(1149).open, 0);
+  assert.ok(frame(1300).burst > 0.9);
+  rebuild(true, 1350);
+  assert.equal(frame(1800).burst, 0);
+  assert.equal(frame(1800).open, 1);
+  rebuild(false, 2100, true);
+  assert.equal(frame(2250).open, 1);
+  assert.ok(frame(2700).repair);
+  assert.ok(frame(2700).open < 1);
+  assert.equal(frame(3120), null);
+  rebuild(false, 3200);
+  assert.equal(frame(3201), null);
+  // A final check lands against a held frame that still shows the working part.
+  track.strike('1', 3800);
+  assert.ok(frame(4000).burst > 0);
+  rebuild(true, 4420);
+  assert.equal(frame(4500).burst, 0);
+  rebuild(false, 5000);
+  assert.equal(frame(5001, true), null);
+  track.rebuild(2, [{uid: '1', id: 'eye', broken: true}], 5100);
+  assert.equal(frame(5100).burst, 0);
+  track.strike('1', 6200);
+  track.restoreBeforeStrike('1', 5200);
+  assert.ok(frame(5500).repair);
+  assert.equal(frame(6100).open, 0);
+  assert.ok(frame(6400).burst > 0.9);
+});
+
+test('only the check taking the last Condition breaks the part, including a double catch', () => {
+  const {game} = presentation(true);
+  const s = game.newRun(7, {layout: 24});
+  game.apply(s, {type: 'leave'});
+  game.apply(s, {type: 'begin'});
+  const [first, guard, second] = s.parts;
+  guard.id = 'membrane';
+  guard.cond = 2;
+  s.test.aim = first.uid;
+  s.test.second = second.uid;
+  game.apply(
+    s,
+    game.legalActions(s).find((a) => a.uid === guard.uid && a.type === 'act')
+  );
+  game.apply(s, {type: 'end-turn'});
+  const hits = s.fx.filter((e) => e.kind === 'check');
+  assert.equal(hits.length, 2);
+  assert.equal(hits[0].broke, undefined);
+  assert.equal(hits[1].broke, true);
+  assert.equal(hits[1].uid, guard.uid);
+  assert.equal(guard.cond, 0);
+});
