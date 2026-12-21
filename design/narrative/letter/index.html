@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The letter from Nell · Harvest</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><span>Harvest <i>✦</i> The Descent</span><span class="study">Dialogue study</span>
+<button id="history" aria-haspopup="dialog">Transcript</button><button id="notes" aria-haspopup="dialog">Design notes</button></header>
+<main>
+<aside>
+<svg viewBox="0 0 400 325" role="img" aria-label="A violet creature with a single luminous eye suspended above the water">
+<defs>
+  <radialGradient id="bell" cx=".45" cy=".58" r=".56"><stop stop-color="#10112a"/><stop offset=".63" stop-color="#573993"/><stop offset=".87" stop-color="#9970cf"/><stop offset="1" stop-color="#eedffc"/></radialGradient>
+  <linearGradient id="tail" x2="0" y2="1"><stop stop-color="#edcaff"/><stop offset=".6" stop-color="#a985e9"/><stop offset="1" stop-color="#927ab4" stop-opacity=".15"/></linearGradient>
+  <pattern id="lines" width="4" height="6" patternUnits="userSpaceOnUse"><path d="M0 0L4 6" stroke="#f9eaff" opacity=".2" stroke-width="1"/></pattern>
+  <path id="shape" d="M95 149C78 123 113 39 181 29Q200 4 219 29C287 39 322 123 305 149C290 177 266 157 246 170Q200 197 154 170C134 157 110 177 95 149Z"/>
+  <g id="side" fill="none" stroke-linecap="round">
+    <g stroke="url(#tail)">
+    <path d="M103 144C82 233 158 205 103 273M109 143C118 184 159 183 128 233S159 271 151 294M132 155C115 186 183 227 148 259M154 161Q147 188 169 217T159 268M180 158C127 217 221 254 173 291M193 164C208 218 157 233 193 309" stroke-width="2"/>
+    <path d="M119 150C73 223 157 228 92 248M161 167Q201 224 168 243T186 302M140 147Q121 202 149 212T141 281M182 159C219 208 153 233 185 267" stroke-width="4" opacity=".63"/>
+    </g><g stroke="#ebd6ff" opacity=".69">
+    <path d="M181 29Q101 77 110 155M189 26Q119 71 132 163M194 24Q142 72 153 170M198 24Q164 87 177 178"/>
+    <path d="M95 146Q115 120 133 156Q148 141 164 164Q183 149 200 170" stroke-width="2"/></g>
+  </g>
+</defs>
+<g stroke="#ba96de" fill="none" opacity=".34"><ellipse cx="200" cy="292" rx="160" ry="18"/><ellipse cx="200" cy="292" rx="125" ry="11"/><ellipse cx="200" cy="292" rx="69" ry="6"/></g>
+<g class="float">
+<use href="#shape" fill="url(#bell)"/><use href="#shape" fill="url(#lines)"/>
+<use href="#side"/><use href="#side" transform="translate(400 0) scale(-1 1)"/>
+<circle cx="200" cy="123" r="52" fill="none" stroke="#e4bbff"/><circle cx="200" cy="123" r="47" fill="#160f29" stroke="#e9c081" stroke-width="2"/>
+<ellipse cx="200" cy="123" rx="15" ry="27" fill="#b0f3e8"/><ellipse cx="200" cy="123" rx="4" ry="21" fill="#311834"/>
+<path d="M200 3L204 19L214 22L204 25L200 42L196 25L186 22L196 19Z" fill="#ffeccc"/>
+</g></svg>
+<div class="identity"><div class="label">After your first fall</div><h1>The letter<br>from Nell</h1>
+<div class="caption">A conversation on the road</div></div>
+<div class="tools"><button id="quick">Write now ↗</button><button id="back">↶ Undo</button><button id="restart">Start over</button></div>
+</aside>
+<section aria-label="Conversation"><div id="scene" tabindex="-1"></div><div id="choices"></div></section>
+</main>
+<dialog id="drawer"><form method="dialog"><button autofocus aria-label="Close">×</button></form><div id="content"></div></dialog>
+<script src="story.js"></script>
+<script src="play.js"></script>
+</body>
+</html>

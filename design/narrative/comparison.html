@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Game Prototype · Dialogue branches</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1c302d;--muted:#556560;--edge:#cdd4cd;--paper:#f7f7f2;--accent:#146253;--light:#e3f0e9}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1160px;margin:auto;padding:36px 34px}
+h1,h2,p{margin:0}h1{font:normal 38px/1.2 Georgia,serif;letter-spacing:-.035em;margin:5px 0}
+h2{font-size:19px;font-weight:600;letter-spacing:-.02em}
+small,.hint,footer{font-size:14px;color:var(--muted)}.tag{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+header,.row,.tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tools{gap:8px}header{margin-bottom:26px}
+button,select{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid var(--edge);border-radius:7px;padding:8px 12px;font-size:14px}
+button:enabled:hover,select:hover{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #ae681f;outline-offset:3px}
+button:disabled{cursor:default;color:var(--muted);background:transparent;border-style:dashed}
+.stage{border-block:1px solid var(--edge);padding:20px 0 16px}
+#flow{display:grid;grid-template-columns:1fr 1.04fr 1.12fr .85fr;column-gap:5%;position:relative;margin:22px 0 16px}
+#flow section{display:grid;grid-template-rows:auto 1fr;gap:12px;z-index:1;min-width:0}
+.label{font-size:14px;font-weight:600;color:var(--muted)}
+.stack{display:grid;gap:8px;align-content:center}
+.box{background:#ebeee8;border-radius:8px;padding:19px 16px}
+.box strong{display:block;font-size:17px;line-height:1.3;margin-bottom:4px}
+#flow section:first-of-type .box{background:var(--light)}
+#flow button{font-size:16px;font-weight:550;text-align:left;padding:12px 14px}
+#flow .reply{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:51px}
+.reply small{font-size:13px;font-weight:400;text-align:right}
+.reply[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}
+.reply[aria-pressed=true] small{color:white}
+#flow .follow{display:flex;align-items:center;justify-content:space-between;gap:5px;padding:16px 14px}
+.follow:enabled{color:var(--accent);border-color:#77a497}
+#forks{gap:20px}#lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.wire{fill:none;stroke:#aebdb5;stroke-width:1.4}.wire.on{stroke:var(--accent);stroke-width:2}
+#feedback{min-height:48px;background:#edeee8;padding:12px 16px;border-radius:7px}
+#feedback.offer{background:#f6ebd0;color:#614512}
+#feedback p+p{margin-top:3px}
+#past{margin:24px 0}#past .hint{margin-top:4px}
+table{border-collapse:collapse;width:100%;margin-top:12px;font-variant-numeric:tabular-nums}
+td,th{text-align:left;border-bottom:1px solid var(--edge);padding:10px 8px 10px 0}
+th{font-size:13px;font-weight:500;color:var(--muted)}
+td:last-child,th:last-child{text-align:right;padding-right:0}
+td button{border:0;background:transparent;text-decoration:underline;text-underline-offset:3px;color:var(--accent);padding:3px}
+td small{display:block;font-size:12px}
+details{border-top:1px solid var(--edge);padding:15px 0}
+summary{cursor:pointer;font-weight:550}details p{margin:10px 0;max-width:78ch}
+footer{margin-top:8px}
+@media(max-width:920px){
+ main{padding:22px 18px}#flow{column-gap:4%;grid-template-columns:.9fr 1.15fr 1.15fr .85fr}
+ #flow button,#flow .follow,.box{padding:11px 9px;font-size:15px}.label{font-size:13px}.box strong{font-size:16px}
+}
+@media(max-width:730px){
+ main{padding:18px 15px}h1{font-size:31px}header{margin-bottom:16px}.tools{gap:6px}
+ #flow{grid-template-columns:1fr;gap:14px;margin:12px 0}#lines{display:none}#flow section{gap:6px}
+ #flow .stack{grid-template-columns:1fr 1fr;gap:7px}.box{grid-column:1/-1}.box strong{display:inline;margin-right:7px}
+ #flow .reply{min-height:47px}.reply small{font-size:12px}#flow .follow{height:100%}
+ #feedback{padding:10px;font-size:14px}#past{margin-top:16px}
+ table,tbody{display:block}thead{display:none}tr{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;border-bottom:1px solid var(--edge);padding:10px 0}
+ td{border:0;padding:0}td:before{content:attr(data-col);font-size:12px;color:var(--muted);display:block}
+ td:first-child{grid-column:1/-1;font-weight:600}td:last-child{grid-column:2;grid-row:1}td small{display:inline;margin-left:4px}
+}
+
+#flow{grid-template-columns:.86fr 1.19fr 1fr;column-gap:5%}
+#flow.two{grid-template-columns:.85fr 1.12fr 1fr .85fr;column-gap:4%}
+#flow.three{grid-template-columns:.78fr 1.04fr .96fr .93fr .75fr;column-gap:3%}
+#flow button{padding:10px 12px}#flow .reply{min-height:54px}
+#flow .reply span{display:block}#flow .reply small{display:block;font-size:12px;text-align:left}
+#flow .reply .total{font-size:13px;white-space:nowrap;text-align:right}
+#flow .reply .total.earned{font-weight:600}
+#flow .reply[aria-pressed=true] small{color:#f3fff9}
+#flow .stack{gap:8px}
+#feedback strong{font-weight:600}
+#log td:nth-child(3){font-weight:500}#log tr.highlight td{background:#f6ebd0}
+#log tr.highlight td:first-child{padding-left:8px}
+#log tr.highlight td:last-child{padding-right:8px}
+#log td:last-child button{color:var(--accent)}
+#sampleNote{margin:10px 0;background:var(--light);padding:10px 14px;border-radius:7px}
+#version{font-variant-numeric:tabular-nums}
+@media(max-width:960px){
+ #flow.three{grid-template-columns:.8fr 1fr 1fr 1fr .8fr;column-gap:2%}
+ #flow .reply{flex-wrap:wrap;padding:8px}#flow .reply .total{font-size:12px}
+}
+@media(max-width:760px){
+ #flow,#flow.two,#flow.three{grid-template-columns:1fr;gap:13px}
+ #flow .stack{grid-template-columns:1fr 1fr}
+ #flow section{gap:5px}#lines{display:none}
+ .box{grid-column:1/-1}
+ #flow .reply{height:100%;padding:8px 10px}#flow .reply .total{text-align:left}
+ #flow .stack>button:only-child{grid-column:1/-1}
+ .tools{gap:5px}button,select{padding:8px}
+ #log td:nth-child(3){font-weight:400}
+}
+#progress{display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap}
+#body{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:14px 0 0;padding:11px 14px;background:var(--light);color:var(--accent);border-radius:8px}
+#growthHint{font-size:14px;color:var(--ink)}
+#flow .connection{background:#f1f7f3;border-color:#68a18f;color:var(--accent)}
+#flow .connection:hover{border-color:var(--accent)}
+#flow .growth small:last-child,#flow .connection small:last-child{color:var(--accent);font-weight:600}
+#log tr.grew td{background:var(--light)}
+#log tr.grew td:first-child{padding-left:8px}
+#log tr.grew td:last-child{padding-right:8px}
+#past{margin-top:15px}
+#pattern{margin-left:10px;font-weight:400}
+#log td{vertical-align:top}
+@media(min-width:731px) and (max-width:960px){#log td,#log th{font-size:13px}#log td small{font-size:12px}}
+@media(max-width:730px){
+ #log tr.highlight{background:#f6ebd0;padding:10px}#log tr.grew{background:var(--light);padding:10px}
+ #log tr.highlight td:first-child,#log tr.grew td:first-child{padding-left:0}
+ #log td:last-child{grid-column:2;grid-row:1}
+ #log td small{display:block;margin:2px 0}
+ #flow .connection{grid-column:1/-1}
+ #body{padding:9px 11px}
+ .tools{width:100%;justify-content:flex-start}
+ #example{width:100%}
+}
+</style></head>
+<body><main>
+<header><div><div class="tag">Earlier experiment · <a href="./">Return to the two voices</a></div>
+<h1>Comparison · Dialogue growth</h1><p>Follow a track toward a boon or connect two tracks. Returning to an earlier reply can grow the body.</p></div>
+<div class="tools">
+<select id="example" aria-label="Try an example">
+<option value="">Try an example</option>
+<option value="growth">Grow without a boon point</option>
+<option value="early">Grow before the first boon</option>
+<option value="connected">After connecting two tracks</option>
+<option value="glitchGhost">Glitch and Ghost on run 7</option>
+<option value="maskGhost">After Mask and Ghost</option>
+<option value="ghost">After earning Ghost</option>
+<option value="convergence">Choose your first boon</option>
+<option value="mixed">Explore all four tracks</option>
+<option value="switch">Earn a second boon</option>
+<option value="yourPath">Your Mask and Occult path</option>
+</select>
+<button id="reset">Start over</button><button id="shuffle">New branches</button></div></header>
+<div class="stage">
+<div class="row"><h2><span id="run"></span><span class="hint" id="pattern"></span></h2><div id="progress"><span class="hint" id="held"></span>
+</div></div>
+<div id="body"><strong>Body · <span id="capacity"></span></strong><span id="growthHint"></span></div>
+<div id="flow"></div>
+<div id="feedback" role="status"></div>
+</div>
+<section id="past"><div class="row"><h2>Your path</h2><button id="undo">Undo last run</button></div>
+
+<p class="hint" id="pathHelp"></p><div id="log"></div></section>
+<details><summary>How does the body grow?</summary>
+<p>Every body starts with three places. End a conversation on a track you mentioned in an earlier conversation to raise the maximum to four. Even a middle reply can be the one you return to.</p>
+<p>For the fifth place, start again with the conversations after the first increase. For example, if you grew on run 4 and mentioned Glitch on run 5, you can return to Glitch on run 6. Connecting another track to Glitch also works.</p>
+<p>The higher maximum lasts across runs. In a run, the fourth place becomes usable after test 2 and the fifth after test 4. This preview only models the conversations.</p>
+</details>
+<details><summary>How do boons and connections work?</summary>
+<p>A track ending gives that track one point. End on the same track twice for your first boon. If runs 2 and 3 end differently, run 4 lets you start anywhere and return to either earlier ending. Later boons take three points each, including earlier progress.</p>
+<p>After your first boon, look for <b>Connect</b>. It brings an earlier reply into this conversation and opens the next run with both tracks. You keep your progress and earn no point. Each pair can connect once, in either order. At five parts you can still connect tracks from any earlier run.</p>
+<p>Held tracks can appear in connections and earlier replies. They can’t earn another point. The preview ends when all four boons are held. In the game, passing the Harvest is what lets you escape.</p>
+<div id="powers"></div>
+</details>
+<details><summary>How do branches vary?</summary>
+<p>Conversations last one to four replies. Every choice can change later branches. Each option is a place for a written reply.</p>
+<p><b>Start over</b> repeats the starting layout. <b>New branches</b> draws a different one. Both clear your path.</p>
+</details>
+<footer>Proposed timing and branches · Separate from the game and its saves</footer>
+</main>
+<script src="./scenes.js"></script><script src="./map.js"></script>
+</body></html>

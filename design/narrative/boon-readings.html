@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ten playthroughs · Two voices</title>
+<link rel="stylesheet" href="reading.css?v=5">
+<style>
+header,main{max-width:1080px}
+h1{margin-top:30px}
+p{max-width:76ch}
+nav{gap:7px;margin-top:22px}
+nav a{border:1px solid #c6d6d0;padding:7px 12px;border-radius:6px}
+nav a[aria-current]{background:#164e45;color:#fff;border-color:#164e45}
+#intro{display:grid;grid-template-columns:1.65fr 1fr;gap:30px;border-block:1px solid #b8cdc6;padding:22px 0}
+#intro p{margin:6px 0}
+#effect{background:#eaf1ed;padding:14px 17px;border-radius:6px}
+#effect small{color:#256052}
+.tools{display:flex;align-items:center;gap:18px;flex-wrap:wrap;font-size:14px;margin:15px 0 22px}
+.tools label{margin-right:auto}
+input{accent-color:#14594e}
+#intro a,.tools a,aside a{text-decoration:underline;text-underline-offset:3px}
+details{color:#405953;font-size:14px}
+summary{cursor:pointer;width:fit-content;color:#116053}
+section{padding:15px 0 22px}
+h3{margin:0 0 8px;font:600 12px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;color:#35665d}
+.row{display:grid;grid-template-columns:1.65fr 1fr;gap:30px;align-items:start}
+.line{padding:6px 14px;border-left:2px solid var(--ink);border-radius:0;margin:7px 0}
+.line>span{font-size:21px}
+.annotated .noted .line{background:var(--wash)}
+aside{margin:7px 0 12px;padding:8px 14px;border-left:2px solid #c39752;color:#594820;font-size:15px}
+aside small{color:#815e24}
+aside a{display:inline-block;font-size:13px;margin-top:6px}
+#reading:not(.annotated) aside{display:none}
+#reading:not(.annotated) .row{display:block;max-width:700px}
+footer{border-top:1px solid #b8cdc6;padding:16px 0}
+@media(max-width:720px){.row,#intro{display:block}#effect{margin-top:16px}nav a{padding:6px 9px}aside{margin-left:12px}.line>span{font-size:19px}.tools{gap:12px}header span{font-size:18px}}
+</style>
+<header><a href="atlas/?view=connected">Narrative Atlas ↗</a><span>Two voices</span><a href="connected.html">Play from the start ↗</a></header>
+<main>
+<h1>What changes after a boon?</h1>
+<p>Ten playthroughs of the connected conversation. Seven reach a boon and return in another body. Three end without one. Read with or without notes, or play from the decision that interests you.</p>
+<details><summary>How timing works in the 3D prototype</summary>
+<p>The first boon can arrive on Body 5 or 6 with three completed exchanges that advance the same trajectory. From Body 7, two can earn the first boon. Later boons take three. The body that received the question determines eligibility. Waiting to answer an older question cannot change its offer.</p>
+<p>The Atlas has no scores. A round here can include several questions, and an individual reply needn’t advance a trajectory. The prototype can space these conversations across more bodies. A player can earn a boon and choose a sign for it later. If a discovery comes too early, let a later question return to it. These readings use one example sign and a later body where it can appear. The player can try a boon, wait, or leave it unused. The scenes illustrate the rules without running a test or saving a game.</p></details>
+<nav id="routes" aria-label="Playthroughs"></nav>
+<div id="intro" aria-live="polite"></div>
+<div class="tools"><label><input type="checkbox" id="notes" checked> Show notes</label><a id="moment">Jump to the key exchange ↓</a><a id="open" target="_blank" rel="noopener">Open in play ↗</a></div>
+<div id="reading" class="annotated"></div>
+<footer><a id="next"></a></footer>
+</main>
+<script src="framework.js?v=dialogue-11"></script>
+<script src="connected.js?v=9"></script>
+<script src="atlas/graph.js?v=dialogue-3"></script>
+<script src="drafts.js?v=dialogue-2"></script>
+<script>
+const routes = {
+ "welcome": "purpose work mask.start mask.easy mask.fun audience.easy audience.show c.impress c.admit ritual.glad after.real c.invite c.yes c.tellMe c.wasI c.history c.past c.beforeTests c.questions c.again c.use c.yours c.useFor c.trade c.askPlace",
+ "private": "private audience.respect c.hide c.mine audience.private audience.boundary c.listen ghost.start c.keep c.between asking.know asking.recognize c.early c.else c.remember c.timeOff c.earlier c.finish c.last c.missing c.stillHere c.day c.next ghost.visit ghost.use ghost.carried ghost.back ghost.notice ghost.task ghost.chose",
+ "quiet": "private audience.respect c.hide c.mine audience.private audience.boundary c.listen ghost.start c.keep c.between c.own c.free c.gone c.far c.watch c.hush c.silent c.check c.proof c.trust",
+ "test": "purpose work mask.start c.collect c.benefit c.point c.origin c.before c.long c.like c.play c.try c.experiment c.moreTime c.rethink c.finish c.only c.memory c.firstPlace c.everywhere c.next",
+ "we": "worth c.doubt c.body mask.easy c.easy c.especially c.act c.guess c.surprise c.bet c.correct asking.recognize c.curiosity c.forYou c.visit c.near c.side c.from c.imagined c.speak heard.far heard.who heard.you c.trade c.changed occult.sign occult.use occult.carried occult.hold occult.apart occult.pair occult.yes occult.askAgain occult.farther",
+ "permission": "worth c.doubt c.body mask.easy c.easy c.especially c.act c.guess c.surprise c.bet c.correct asking.recognize c.curiosity c.forYou c.visit c.near c.side c.from c.imagined c.release heard.go heard.waiting heard.yours heard.prompt c.trade c.changed occult.sign occult.wait occult.ready occult.try occult.bound occult.pair occult.permission occult.free",
+ "roles": "worth c.doubt c.body mask.easy c.easy c.especially c.act c.guess m.flip m.one m.why m.alone m.really m.play again.ask again.test again.pass again.later again.now m.visit m.you m.report m.another m.who m.visitMe mask.sign mask.use mask.carried mask.call mask.why mask.who mask.order",
+ "return": "purpose work mask.start mask.easy mask.fun audience.easy audience.show c.impress c.admit ritual.glad after.real c.invite c.yes c.tellMe c.wasI c.history c.past g.visit g.remember g.already g.no g.turn g.wait g.again g.listen g.here g.glad glitch.sign glitch.wait glitch.ready glitch.hold glitch.notYet glitch.ask",
+ "both": "worth c.doubt c.body c.unsure c.mine audience.private audience.boundary c.listen g.add g.ask g.place g.together g.first g.try c.experiment c.enoughFor c.done g.more g.explore g.test g.every next.love next.use next.work glitch.sign glitch.use glitch.carried glitch.twice glitch.sure glitch.risk glitch.worth glitch.toYou",
+ "near": "private audience.respect c.hide c.mine audience.private audience.boundary c.listen ghost.start c.keep c.between m.sound m.choose c.where c.location c.bothPlaces c.simultaneous c.imagined c.speak heard.far heard.who heard.you c.usAgain occult.sign occult.use occult.carried occult.try occult.bound occult.pair occult.enough occult.unscripted"
+};
+const readings={
+  welcome:{
+    label:'1 · A welcome',title:'Who gets to see the effort?',track:'Mask',moment:'c.admit',
+    finding:'The player discovers who the performance was for. By the third round they want to know whether the welcome was sincere. I’d let the relationship develop here and return to Mask later.',
+    proposal:'This visit ends with the first memory. In “Trading places” the same desire to impress someone turns into a chance to try another role.',
+    effect:'The chosen sign doubles printed value. While it’s in view, the body has a name of its own. The next body can have a different name.',
+    notes:{
+      'mask.fun':['Round 1 · Pleasure','The effort is part of the pleasure. Someone has to appreciate what went into the performance.'],
+      'c.admit':['Round 2 · A change of audience','The player wanted to be welcomed. Giving a multiplier here would make that admission feel like a good answer on another test.'],
+      'c.memoryOf':['Round 3 · A different question','The voice now pictures the player in a past they may never have shared. This is a good reason to leave the performance alone for a while.'],
+      'c.questions':['Another possibility','Here the player returns to their question about the place. Compare the visit where they try two different roles in it.','#roles','Compare the two roles'],
+      'c.already':['What this ending offers','The player learns something strange about how the voice remembers its own existence. That discovery can stand without a boon.']
+    }
+  },
+  private:{
+    label:'2 · A visit',title:'What would we talk about without the tests?',track:'Ghost',moment:'c.day',
+    finding:'An early refusal becomes a voluntary visit. By the fifth round the player has found something worth doing here even if the assessment disappears.',
+    proposal:'A part can work in private. The voice asks for an account of the day, and the player can notice how the request changed what they did with their time.',
+    effect:'A part bearing the sign is beyond the reach of checks and cannot be certified. The player can still work and earn rewards.',
+    notes:{
+      'c.mine':['Round 1 · A boundary','The player wants control over who knows their reasons. That alone tells us very little about what they value.'],
+      'c.keep':['Round 2 · A private conversation','The player chooses to keep this conversation between them. Now there is a place to pursue a question for its own sake.'],
+      'c.earlyReply':['Round 3 · Recognition','The voice recognizes the visitor before they speak. It still needs them to say why they came.'],
+      'c.last':['Round 4 · The player takes the lead','The player leaves a question with the voice. They now have a reason of their own to come back.'],
+      'c.day':['Round 5 · A private visit','The voice would miss the player’s account of an assessment. The player offers an account of their day instead. Both have found something they want to continue.'],
+      'c.firstThought':['Before the check','The player’s attention can tell the environment something about itself. Keep this exchange available whether or not the player assigns the boon.'],
+      'ghost.back':['Round 6 · Another body','The voice remembers the offer to talk about the day. Try telling it about the pay or how you felt about coming back.'],
+      'ghost.assignment':['A new obligation?','The player spent their private time looking for something to report. They can enjoy having someone to tell or ask to come back unprepared.']
+    }
+  },
+  quiet:{
+    label:'3 · Silence',title:'Can I ask you to stop listening?',track:'Ghost',moment:'c.watch',
+    finding:'The first two rounds are identical to “A visit.” Then the player asks for distance from the voice itself. The question becomes one of trust.',
+    proposal:'Honor the silence immediately. Hold the offer here. Look for a later choice about how the player uses their private time. They never need to disclose what they did.',
+    effect:'Ghost affects what the System can check. The voice must respect a boundary even if the player never earns a boon.',
+    notes:{
+      'c.keep':['Shared beginning','Both players want privacy from the assistant. Compare where they take the conversation from here.','#private','Read the other visit'],
+      'c.watch':['Round 4 · An unexpected possibility','A question about how far to travel becomes a question of consent. This has the surprise of Glitch. The player’s next move is to ask for quiet. Let that be enough.'],
+      'c.hush':['Stop here','No interruption, follow-up question or reward screen. The player chose when to resume.'],
+      'c.trusted':['Round 5 · Trust','They cannot verify what the voice did. This ending would lose its uncertainty if the game issued a reward as proof.']
+    }
+  },
+  test:{
+    label:'4 · A different test',title:'Who decides when we’ve done enough?',track:'Glitch',moment:'c.moreTime',
+    finding:'The player discovers a pleasure in continuing after they could stop. Ghost is just as plausible here. Here the player leaves a new question for the voice instead of trying a second answer.',
+    proposal:'Hold the boon until the player pursues an unexpected possibility. Curiosity alone could take them in several directions.',
+    effect:'A part repeats its benefit for one activation cost. A route still has a single destination.',
+    notes:{
+      'c.more':['Round 1 · The assistant’s purpose','There is always a reason for the assistant to collect more. The rest of this route asks whether the player has a reason of their own to continue.'],
+      'c.play':['Round 3 · Shared curiosity','The voice never gets very far in its imagined test. It keeps finding more interesting things to try.'],
+      'c.moreTime':['Round 4 · A promising opening','The two replies are compatible. What if the player got what they came for, stopped the test and kept exploring? The player can still offer the other answer in the next exchange.'],
+      'c.rethink':['A second answer','There’s another reply here about stopping once you have what you came for. Compare what happens when the player follows both thoughts.','#both','Read both answers'],
+      'c.everywhere':['Round 5 · Where this route actually goes','The player learns that the voice can locate them more easily than it can locate itself. The test never comes up again. I’d leave Glitch open.']
+    }
+  },
+  we:{
+    label:'5 · We',title:'Who did you mean by “we”?',track:'Occult',moment:'c.nowBoth',
+    finding:'A player who first tried to fool the voice later invites it to pretend with them. The two speakers use the same word for two different relationships. Later the voice uses “we” without being asked.',
+    proposal:'The voice starts to include itself in “we.” The player makes a bond and then chooses to leave the next pair separate.',
+    effect:'A bound part at zero Condition can still contribute value while both are in view and its partner works. It cannot act. The boon persists across bodies, each bond lasts one body.',
+    notes:{
+      'c.guess':['Round 2 · Mask','The player enjoyed fooling the voice. That gives the two of them a history of trying things on each other.'],
+      'asking.recognize':['Round 3 · The connection','The voice can misread a performance and still know exactly who returned. This gives the next experiment a reason to happen.'],
+      'c.speak':['Round 4 · An invitation','The player supplies the words. Compare what happens when the request is for permission instead.','#permission','Read the other request'],
+      'heard.you':['Round 5 · Two meanings','The player meant two bodies. The voice meant the two speakers. Give this answer a moment before showing anything else.'],
+      'c.nowBoth':['Round 5 · Imagining a departure','The voice now wonders how far they’ll get together. This particular answer requires asking about worth in Round 1 and revisiting the assessment here. Let any player who tried the fiction ask what stayed with the voice.'],
+      'occult.apart':['Round 6 · Another body','The bond has ended. The voice still pictures a pair. Try asking why, or whether it feels the same about the two speakers.'],
+      'occult.repeat':['The same question','The voice first asked about progress on behalf of an earlier body. Who wants to hear the answer now?']
+    }
+  },
+  permission:{
+    label:'6 · Permission',title:'Whose permission was I waiting for?',track:'Occult',moment:'heard.prompt',
+    finding:'The first four rounds match “We” up to the request. Here the player writes their own permission to leave, then finds themselves waiting for the voice to grant it.',
+    proposal:'The player hears what the voice imagined, waits a body to try a bond, then returns to the question of permission.',
+    effect:'The same bond is available on either reading. Neither speaker needs to settle who was entitled to let the player go.',
+    notes:{
+      'c.release':['Round 4 · The fork','The player chooses the exact words. The voice has no authority to decide whether they can leave.','#we','Compare the other request'],
+      'heard.waiting':['Round 5 · The risk','The player knew the words were invented and still felt their force. A boon here might feel like permission from a second authority.'],
+      'heard.prompt':['Round 5 · Recognition','The voice chose when to speak. The player supplied the words. By the time the player heard them, each thought the other had decided.'],
+      'c.nowGo':['Round 5 · Imagining a departure','The voice can picture leaving with the player. If the player ends the conversation earlier, the exchange about permission already gives them a reason to understand the bond.'],
+      'occult.go':['Round 6 · Another body','The voice felt responsible. Try asking for the same words again, or leave the fiction together.']
+    }
+  },
+  roles:{
+    label:'7 · Trading places',title:'Who did the voice hope would come back?',track:'Mask',moment:'m.report',
+    finding:'The voice chooses how close to sound. The player tries being the person testing the assistant, then a visitor. By the next meeting, the voice has a favorite.',
+    proposal:'The voice remembers the old name. Ask which role it prefers, then ask whether the order mattered. Try playing the visitor first.',
+    effect:'The name belongs to this body. The ability to take a new name and double the printed value of the chosen sign carries forward.',
+    notes:{
+      'c.guess':['Round 2 · The audience','The player briefly fools the voice. They can turn the question around here.'],
+      'm.include':['Round 3 · A choice of appearance','The voice confirms they are alone and says how far it can hear. The player can try a role or follow up on where they could meet again.','#near','Compare their memories'],
+      'again.now':['Round 4 · Ask again','The first answer stays in the conversation. The second one changes what the voice wants to know.'],
+      'm.report':['Round 5 · An expectation','Try being a visitor first. The greeting changes even if you give the same second answer about doing as little as possible.'],
+      'm.answer':['Round 5 · Trading places','The player can be the one who lives here. The voice gets to wonder whether it will be welcomed.'],
+      'mask.call':['Round 6 · Another body','The voice liked the previous name. Ask about its favorite role. Reverse the first two roles and compare which one the voice remembers.'],
+      'mask.firstReal':['First impressions','Both roles were invented. The voice took one of them as its point of comparison for the other.']
+    }
+  },
+  return:{
+    label:'8 · The late answer',title:'What changed while the question was open?',track:'Glitch',moment:'g.visit',
+    finding:'The player takes a detour before deciding whether they would visit. The conversation they have along the way gives them a reason to come back.',
+    proposal:'The voice tries a second answer. The player can leave the part alone twice and still try that discovery in conversation.',
+    effect:'One activation can produce a second benefit. In the conversation, one question can lead to two answers without undoing the first.',
+    notes:{
+      'c.tellMe':['Round 3 · An interruption','The player asks about the memory first. The invitation stays open.'],
+      'g.visit':['Round 4 · A return','Only a player who left the invitation unanswered can pick it up here.'],
+      'g.no':['Round 4 · An unexpected reason','The player can now say what they would have answered earlier. The voice never presumes they changed their mind.'],
+      'g.again':['Round 5 · Reciprocity','The voice answers differently depending on whether the player suggested waiting or leaving together. It wants to hear about a time here that only the player remembers.'],
+      'g.hear':['Round 5 · A welcome','The player first wanted to hear those words from the voice. Saying them back starts to feel like an experiment in Occult.'],
+      'glitch.notYet':['Round 6 · Another body','Both chances to use the boon have passed for now. The player can ask for two answers about leaving together.']
+    }
+  },
+  both:{
+    label:'9 · Two answers',title:'Can I finish the test and keep exploring?',track:'Glitch',moment:'g.which',
+    finding:'A private motive leads to a second answer about the assessment. Together the answers give the voice a question it would never have thought to ask.',
+    proposal:'The player tries the first conversation again and gives the same answer. Listen for the new question. Try a different opening to see how the voice remembers it.',
+    effect:'A part can repeat its benefit for one activation cost. The player still chooses a single route.',
+    notes:{
+      'g.add':['Round 2 · Reopen a question','The player can add to the first answer while keeping their reasons private.'],
+      'g.missed':['Round 3 · A new question','The voice can now ask whether the same choices would have a different value elsewhere.'],
+      'g.which':['Round 4 · Both answers stand','What looked like a choice between stopping and continuing becomes a distinction between the test and the player’s interest in it.'],
+      'next.use':['Round 5 · The cost of curiosity','The player can keep exploring even if the System benefits. They can also choose to optimize the test.'],
+      'glitch.twice':['Round 6 · Another body','Try telling the voice you expected the repeat. Compare pursuing the best result with wondering what else might be possible.'],
+      'glitch.toWhom':['A different question','The second attempt changes what the voice considers possible. The player can ask for a personal answer or point out how the question changed.']
+    }
+  },
+  near:{
+    label:'10 · Close enough',title:'Where is the other speaker?',track:'Ghost · Mask · Occult',moment:'m.choose',
+    finding:'The player wants a private conversation. Asking where to meet again brings back a memory of an earlier body.',
+    proposal:'The two speakers imagine leaving together. The player can choose a new bond, then end the pretense and ask which words the voice would have chosen for itself.',
+    effect:'Asking how the voice sounds can lead to a change of roles or to the fiction of two bodies. The question itself commits the player to neither.',
+    notes:{
+      'c.keep':['Round 2 · Privacy','The player chooses who has access to this conversation.'],
+      'm.choose':['Round 3 · Presentation','The voice takes care to sound close. Try changing roles here or ask where you could find it again.','#roles','Try changing roles'],
+      'c.imagined':['Round 4 · Participation','The player makes the imaginative leap. They could ask what the voice remembers instead.'],
+      'heard.you':['Round 5 · A difference','The voice includes itself in a word the player meant for two bodies. The surprise belongs to both of them.'],
+      'occult.over':['Round 6 · Another body','Even after making a second bond, the player can ask the voice to speak for itself.'],
+      'occult.singular':['Whose words?','Try the same question after asking for permission to leave. What the voice would have said depends on what it was asked to say.','#permission','Compare permission']
+    }
+  }
+};
+const graph=narrativeGraph(connectedBlueprint);
+const rounds=new Map(graph.groups.map(g=>[g.id,g.part]));
+const byId=id=>document.getElementById(id);
+const play=steps=>'connected.html#'+steps.join(',');
+function render(){
+  const keys=Object.keys(readings);
+  const key=keys.includes(location.hash.slice(1))?location.hash.slice(1):keys[0];
+  const entry=readings[key],steps=routes[key].split(' ');
+  const {path,turns}=connectedRun(graph,steps);
+  const next=keys[(keys.indexOf(key)+1)%keys.length];
+  byId('routes').innerHTML=keys.map(k=>'<a href="#'+k+'"'+(key===k?' aria-current="page"':'')+'>'+readings[k].label+'</a>').join('');
+  byId('next').href='#'+next;
+  byId('next').textContent='Next · '+readings[next].label+' →';
+  const decision=turns.findIndex(t=>t.options[0]?.role==='action');
+  byId('open').href=play(decision<0?steps:steps.slice(0,decision-1));
+  byId('open').textContent=decision<0?'Open in play ↗':'Play from the discovery ↗';
+  byId('intro').innerHTML='<div><h2>'+entry.title+'</h2><p>'+entry.finding+'</p></div>'+
+    '<div id="effect"><small>'+entry.track+' · Timing</small><p>'+entry.proposal+'</p><p>'+entry.effect+'</p></div>';
+  if(turns.length!==steps.length+1||turns.at(-1).options.length||!Object.keys(entry.notes).every(id=>path.includes(id))){
+    byId('reading').textContent='The dialogue has changed since this route was reviewed. Open in play to continue from the last matching reply.';
+    return;
+  }
+  const choices=new Map(turns.map((turn,i)=>[turn.at,i]));
+  const groups=new Map();
+  for(const [index,id] of path.entries()){
+    const row=graph.ids.get(id),round=rounds.get(row.section);
+    if(!groups.has(round))groups.set(round,[]);
+    const note=entry.notes[id],choice=choices.get(index);
+    const jump=choice!==undefined&&turns[choice].options.length>1?choice:turns.findLastIndex(t=>t.at<=index&&t.options.length>1);
+    const action=jump<0?'':'<a href="'+play(steps.slice(0,jump))+'" target="_blank" rel="noopener">Try another choice ↗</a>';
+    const extra=note?.[2]?'<br><a href="'+note[2]+'">'+note[3]+' →</a>':'';
+    const aside=note?'<aside><small>'+note[0]+'</small>'+note[1]+'<br>'+action+extra+'</aside>':'';
+    groups.get(round).push('<div class="row'+(note?' noted':'')+'" id="line-'+id+'"><a class="line '+row.role+
+      '" href="atlas/?view=connected#'+id+'" target="_blank" rel="noopener" title="Open in Atlas"><small>'+(row.boon?'Boon · '+row.boon:graph.roles[row.role])+'</small>'+
+      copyLine(row.text)+'</a>'+aside+'</div>');
+  }
+  byId('reading').innerHTML=Array.from(groups,([round,lines])=>'<section><h3>'+round+'</h3>'+lines.join('')+'</section>').join('');
+  byId('moment').href='#line-'+entry.moment;
+  byId('moment').onclick=e=>{
+    e.preventDefault();
+    byId('line-'+entry.moment).scrollIntoView({block:'center'});
+  };
+}
+byId('notes').onchange=e=>byId('reading').classList.toggle('annotated',e.target.checked);
+window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
+drafts.watch(render);
+render();
+</script>
+</html>
