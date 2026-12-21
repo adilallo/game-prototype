@@ -1,6 +1,6 @@
 import {crossing} from './route.js';
 
-// All movement is local to this tab. A redraw (including Messages or a swap)
+// All movement is local to this tab. A redraw (including a conversation or a swap)
 // remounts the controls without moving the ship or spending the departure.
 export function voyage(hud, ui, redraw) {
   const app = document.getElementById('app');

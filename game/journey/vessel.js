@@ -199,6 +199,40 @@ export function valueMark() {
   return heart;
 }
 
+// An empty setting opens like an iris. A segmented rim marks a place
+// earned for a future body, a continuous rim one this body can fill.
+const arc = new T.TorusGeometry(0.20, 0.015, 8, 12, TAU/9);
+const cradle = new T.TorusGeometry(0.222, 0.014, 8, 56);
+const glint = new T.MeshBasicMaterial({color:0xffdb85});
+const available = new T.MeshBasicMaterial({color:0x93ffeb});
+function aperture(parent) {
+  const frame = new T.Group();
+  const ring = new T.Mesh(cradle,available);
+  frame.add(ring);
+  const iris = new T.Group();
+  frame.add(iris);
+  for (let i=0; i<6; i++) {
+    const arm = new T.Group();
+    arm.rotation.z = TAU*i/6;
+    const arclet = new T.Mesh(arc,glint);
+    arm.add(arclet);
+    const blade = jewel(arm,0.11,0,0,0.033,brass,2.35);
+    blade.rotation.z = -0.42;
+    iris.add(arm);
+  }
+  parent.add(frame);
+  return (opened, usable) => {
+    ring.visible = usable;
+    iris.rotation.z = (1-opened)*1.8;
+    for (const arm of iris.children) {
+      arm.children[0].material = usable ? available : glint;
+      arm.children[1].position.x = 0.071 + opened*0.163;
+      arm.children[1].rotation.y = opened*1.12;
+    }
+    frame.scale.setScalar(0.32 + opened*0.68);
+  };
+}
+
 export function vessel(scene) {
   const axis = new T.Group(),
     heart = new T.Group(),
@@ -272,23 +306,14 @@ export function vessel(scene) {
     kernel.scale.setScalar(0.131);
     const rim = new T.Mesh(settings.circle, brass);
     g.add(rim);
-    orbs.push({g, kernel, rim});
+    const socket = new T.Group();
+    g.add(socket);
+    orbs.push({g, kernel, rim, socket, openSlot:i >= 3 ? aperture(socket) : null});
   }
 
-  // A replica appears only while the engine is showing a real saved tag.
-  // It shares the shell geometry and invents no lost equipment or identity.
-  const relic = heart.clone();
-  relic.traverse((obj) => {
-    if (obj.isMesh) obj.material = brass;
-  });
-  relic.scale.setScalar(0.62);
-  relic.rotation.set(0.2, 0.32, 1.25);
-  axis.add(relic);
   return function update(time, view, focus, hit, freedom, focused, fractures) {
     const {parts, ending} = view;
     const fallen = ending && ending !== 'escape';
-    relic.visible = view.phase === 'body';
-    relic.position.set(-0.32, innerWidth < 940 ? -1.35 : -2.4, 0.0);
     const sound = parts.filter((p) => p.condition > 0).length;
     seed.scale.y = 0.42 + sound * 0.085;
     seed.scale.x = 0.49 + Math.sin(time * 2.55) * 0.035 + hit * 0.07;
@@ -302,13 +327,29 @@ export function vessel(scene) {
     heart.rotation.y = 0.23 * Math.sin(time * 0.39) + 0.14;
     heart.rotation.z = fallen ? 1.19 : 0.058 * Math.sin(time * 0.45);
     heart.position.y = 0.04 * Math.cos(time * 0.92);
-    orbs.forEach(({g, kernel, rim}, i) => {
+    // A part taken at Harvest leaves the body. Its place cannot be refilled.
+    const count = view.test === 'harvest' ? parts.length : view.milestone?.count ?? view.capacity ?? parts.length;
+    const opened = T.MathUtils.smoothstep(view.reveal?.progress ?? 1, 0, 1);
+    const expansion = view.reveal ? Math.sin(opened*Math.PI) : 0;
+    const spacing = T.MathUtils.lerp(Math.max(count-1,parts.length),count,opened);
+    orbs.forEach(({g, kernel, rim, socket, openSlot}, i) => {
       const p = parts[i];
-      g.visible = !!p && !fallen;
+      g.visible = !fallen && (!!p || (i >= 3 && i < count && !ending));
       if (!g.visible) return;
-      const a = (TAU * i) / parts.length + 0.57 + time * 0.083;
-      const radius = 1.43 + focus * 0.26;
-      g.position.set(Math.cos(a) * radius, Math.sin(a) * radius, 0.4 * Math.sin(a * 3));
+      const newest = view.reveal && i === count-1;
+      const a = (TAU * i) / (newest ? count : spacing) + 0.57 + time * 0.083;
+      const radius = (1.43 + focus * 0.26) * (newest ? opened : 1);
+      const depth = 0.4 * Math.sin(a * 3);
+      g.position.set(Math.cos(a) * radius, Math.sin(a) * radius, newest ? T.MathUtils.lerp(1.1,depth,opened) : depth);
+      kernel.visible = !!p;
+      socket.visible = !p;
+      if (!p) {
+        delete g.userData.slot;
+        rim.visible = false;
+        openSlot(newest ? opened : 1, i < view.capacity);
+        g.scale.setScalar(newest ? opened + expansion*0.78 : 1);
+        return;
+      }
       const selected = String(p.uid) === focused;
       const damage = fractures.get(String(p.uid));
       g.scale.setScalar(
@@ -322,8 +363,8 @@ export function vessel(scene) {
       fracture(kernel.children[0], p.id, damage);
       kernel.rotation.y = 0.29 * Math.sin(a + time);
       g.userData.slot = i;
-      const family = window.PLEB_DATA.PARTS[p.id].family;
-      rim.geometry = settings[window.PLEB_DATA.SIGNS[family].shape] ?? settings.circle;
+      rim.visible = Boolean(p.sign);
+      rim.geometry = settings[p.sign] ?? settings.circle;
       rim.material = !p.condition ? tissue : selected || p.boon ? chrome : brass;
       rim.scale.y = p.condition / p.max;
       rim.rotation.z = 0.15 * Math.sin(time + a);

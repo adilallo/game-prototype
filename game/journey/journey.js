@@ -9,6 +9,8 @@ import {rig} from './rig.js';
 import {position, practicePassage} from './route.js';
 import {landmarks} from './landmarks.js';
 import {voyage} from './voyage.js';
+import {carcasses} from './carcasses.js';
+import {speakers} from './visitor.js';
 import {flight} from './flight.js';
 
 const hud = window.PLEB_VIEW;
@@ -19,6 +21,7 @@ if (context) start();
 else {
   document.body.classList.add('offline');
   spatialHUD(hud, () => {}).attach(null);
+  carcasses(null, hud);
 }
 
 function start() {
@@ -35,6 +38,7 @@ function start() {
   const test = apparatus(scene),
     quay = stations(scene);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const speak = speakers(scene, schedule, reduce);
   let pointerSway = 0;
   addEventListener('pointermove', (e) => {
     pointerSway = (e.clientX / innerWidth - 0.5) * 0.54;
@@ -42,6 +46,8 @@ function start() {
   const ui = spatialHUD(hud, schedule);
   const mounts = rig(scene, hud, ui, schedule, software);
   const travel = voyage(hud, ui, schedule);
+  hud.crossingPosition = () => travel.course && travel.course.origin + travel.course.distance;
+  const wrecks = carcasses(scene, hud, travel);
   const scenery = landmarks(scene);
   ui.connect(travel);
   const pilot = flight(canvas, ui, schedule, mounts, travel);
@@ -173,7 +179,9 @@ function start() {
     );
     axis.scale.setScalar(magnify);
     mounts.update(elapsed, camera, dt, axis, building, gate, still);
+    const speaker = speak(axis, camera, elapsed, course, mobile, docked, stamp);
     scenery(course, elapsed);
+    wrecks(camera, elapsed);
     uniforms.tm.value = elapsed;
     uniforms.pulse.value = hit;
     if (exit) atmosphere(2, 3, free);
@@ -185,10 +193,14 @@ function start() {
     cave.pool.visible = true;
     renderer.setRenderTarget(null);
     // During the opening the vessel itself is the foreground subject.
-    axis.visible = !wake;
+    if (speaker) speaker.visible = false;
+    axis.visible = !wake && speaker !== axis;
     renderer.render(scene, camera);
     axis.visible = true;
-    if (!guidedTrip) mounts.draw(renderer, wake ? axis : null, camera, building);
+    if (speaker) {
+      speaker.visible = true;
+      mounts.portrait(renderer, speaker, speaker === axis);
+    } else if (!guidedTrip) mounts.draw(renderer, wake ? axis : null, camera, building);
     if (!still || guidedTrip) schedule();
   }
   ui.attach(mounts);

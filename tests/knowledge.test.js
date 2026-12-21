@@ -123,11 +123,26 @@ test('the map records a departure without predicting contact or early access to 
   assert.ok(!keys(s,k).includes('laterParts'));
   assert.ok(!keys(s,k).includes('billsAtEnd'));
 
-  const next = E.newRun(7,{runs:2,way:s.way,bodies:s.bodies});
+  const third = E.newRun(7,{runs:2,way:s.way,bodies:s.bodies});
+  K.remember(k,third);
+  assert.ok(!k.recent.includes('laterParts'));
+  const next = E.newRun(7,{runs:7,way:third.way,bodies:s.bodies});
   K.remember(k,next);
   assert.ok(k.recent.includes('laterParts'));
   const parts = K.build(next,k).get('parts');
-  assert.match(parts.find(f=>f.key === 'laterParts').text,/From body 3/);
+  const update=parts.find(f=>f.key === 'laterParts').text;
+  assert.match(update,/Reciprocal Relay, Severance Clutch/);
+  assert.doesNotMatch(update,/Vault|Transit Joint/);
+  K.readClues(k,['laterParts']);
+  K.remember(k,next);
+  assert.ok(!k.recent.includes('laterParts'));
+  const pause=E.newRun(7,{runs:8,way:next.way,families:['Inheritance']});
+  K.remember(k,pause);
+  assert.ok(!k.recent.includes('laterParts'));
+  const later=E.newRun(7,{runs:9,way:pause.way,families:['Inheritance']});
+  K.remember(k,later);
+  assert.ok(k.recent.includes('laterParts'));
+  assert.match(K.build(later,k).get('parts').find(f=>f.key==='laterParts').text,/Pharmacopeia Vault/);
   assert.equal(E.slotsOf(next),3);
   k.seen['big:harvest'] = true;
   assert.ok(keys(next,k).includes('billsAtEnd'));

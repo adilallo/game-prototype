@@ -1,4 +1,4 @@
-// Setup illustrations use public rules and visible parts only. Sample rolls
+// Rule illustrations use public rules and visible parts only. Sample rolls
 // illustrate the comparison and never come from the player's market.
 const heading = (text) => `<span class="guide-heading">${text}</span>`;
 const check = (amount) => `<span class="check-stone">${amount === null ? '?' : '−' + amount}</span>`;
@@ -49,7 +49,7 @@ function pressure() {
 
 function openMarket(parts, icon) {
   const working = parts.filter((p) => p.condition > 0);
-  if (!working.length) return;
+  if (!working.length) return {diagram: heading('One roll per working part')};
   return {
     diagram: `${heading('One roll per working part')}
       <div class="guide-row">${working

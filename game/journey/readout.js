@@ -4,8 +4,15 @@ import {testGuide} from './test-guides.js';
 // Keep optional reading off the water, with all of the game's buttons intact.
 const icon = (path) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 const menuIcon = icon('M3 6h18M3 12h13M3 18h18');
-const mapIcon = icon('M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16');
-const messageIcon = icon('M5 4h14q2 0 2 2v10q0 2-2 2h-9l-5 3v-3q-2 0-2-2V6q0-2 2-2ZM7 11h2l2-3 2 6 2-3h2');
+// A small bound book with separate covers, page block, spine and inset.
+const book = `<span class="book-model" aria-hidden="true">
+  <i class="back-cover"></i><i class="paper-edge"></i><i class="paper-foot"></i>
+  <i class="binding"></i><i class="book-cover">
+    <svg viewBox="0 0 36 44">
+      <path d="M18 4V40M4 22H32M5 22Q18 3 31 22Q18 41 5 22Z"/>
+      <circle cx="18" cy="22" r="7"/><path fill="currentColor" d="M18 12Q19 21 26 22Q19 23 18 32Q17 23 10 22Q17 21 18 12"/>
+    </svg>
+  </i></span><span class="book-label">What you know</span>`;
 function menuFor(top) {
   const menu = document.createElement('details');
   menu.className = 'run-menu';
@@ -17,17 +24,26 @@ function menuFor(top) {
       </details>
       <div class="options">
         <button class="btn quiet" data-ui="replay-guide">Replay guided run</button>
+        ${top.querySelector('[data-ui="panel"]') ? '<details class="bindings"><summary>Saved progress</summary><button class="btn quiet" data-ui="forget">Forget everything</button></details>' : ''}
       </div></div>`;
   const info = menu.querySelector('.run-info');
   const options = menu.querySelector('.options');
   const move = (parent, selector) => parent.append(...top.querySelectorAll(selector));
   move(menu.querySelector('.identity'), '#route,.sub');
   move(options, ':scope > a,[data-ui="new"],[data-ui="dev"],[data-ui="skip-guidance"]');
-  for (const button of top.querySelectorAll('[data-ui="panel"],[data-ui="chat"]')) {
+  for (const button of top.querySelectorAll('[data-ui="panel"]')) {
     if (!button.title) button.title = button.textContent.trim();
     if (!button.hasAttribute('aria-label')) button.setAttribute('aria-label', button.title);
     const badge = button.querySelector('.dot,.badge');
-    button.innerHTML = button.dataset.ui === 'chat' ? messageIcon : mapIcon;
+    if (badge?.classList.contains('pin-alert')) {
+      button.dataset.baseTitle = button.title;
+      button.title += ' · ' + badge.getAttribute('aria-label');
+      button.setAttribute('aria-label',button.title);
+    }
+    button.className = 'book-control';
+    button.setAttribute('aria-haspopup','dialog');
+    button.innerHTML = book;
+    top.after(button);
     if (badge) button.append(badge);
   }
   top.prepend(menu);
@@ -43,6 +59,8 @@ function explainTest(stage, info, view) {
   rule.textContent = guide?.description || tests[view.test].cue;
   info.querySelector('.bindings').before(rule);
   if (!cue || !guide) return;
+  // The stage is rebuilt on each move. Animate the example only on arrival.
+  cue.classList.toggle('in-test', view.phase === 'act');
   cue.innerHTML = `<span class="meter-label"></span><div aria-hidden="true" class="test-guide guide-${view.test}">${guide.diagram}</div>`;
   cue.firstChild.textContent = rule.textContent;
 }
@@ -123,10 +141,9 @@ export function readout(app, view) {
     info.querySelector('.bindings').before(heading);
     if (turn || result) heading.after(turn || result, stage.querySelector('.turns'));
     if (view.test && !result) explainTest(stage, info, view);
-    // Lift the same rule diagram into the spotlight during guided setup.
-    if (app.dataset.lesson === 'stress') {
-      app.querySelector('.lesson').append(stage.querySelector('.cue'));
-    }
+    // The lesson replaces the stage, so keep its diagram beside the instruction.
+    const cue = stage.querySelector(':scope > .cue');
+    if (app.dataset.lesson && cue) app.querySelector('.lesson').append(cue);
   }
   if (view.phase === 'stop') {
     stage.querySelector(':scope > .eyebrow')?.remove();

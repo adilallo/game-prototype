@@ -79,8 +79,9 @@
     shunt: bar + pair(path('M22 30 12 20 5 26V7H22L17 13 24 20Z', silver)) + orb(24, 29, 7),
     transit: pair(path('M3 5H16L27 19 21 28 3 17Z', silver) + path('M3 43H16L27 29 21 20 3 31Z')) + orb(24, 24, 9),
     testament: drop(24, 1, 33, 44, silver) + drop(24, 15, 20, 26, red) + line('M24 16V5'),
-    system: eye,
-    signal: pair(line('M14 10Q-5 25 14 38M18 16Q7 24 18 32')) + drop(24, 4, 9, 36, red),
+    system: shell,
+    signal: pair(line('M15 18Q7 26 16 32T13 43M20 16Q17 22 21 30T20 45')) +
+      path('M5 21Q7 2 24 2T43 21Q24 27 5 21Z','#baa1fd') + orb(24,17,6,ink) + orb(24,17,3,silver),
     map: path('M3 10 17 4 31 10 45 4V37L31 44 17 38 3 44Z', silver) + line('M17 4V38M31 10V44') + orb(24, 24, 6),
     road: pair(path('M4 44Q27 30 17 5H24V44Z', silver)) + orb(24, 9, 6),
     stops: bowl + orb(24, 20, 11),

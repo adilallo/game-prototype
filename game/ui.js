@@ -5,6 +5,12 @@
   const D = window.PLEB_DATA, E = window.PLEB_ENGINE, L = window.PLEB_LOG, R = D.RULES;
   const knowledge = typeof module !== 'undefined' ? require('./knowledge.js') : window.PLEB_KNOWLEDGE;
   const journal = window.PLEB_JOURNAL;
+  const encounters = window.PLEB_ENCOUNTERS;
+  let assistantTurn, roadTurn, recallPin, assignedSign;
+  const families = window.PLEB_FAMILIES;
+  let learned = {};
+  const knows = family => !families || (!state.practice && families.known(learned, family));
+  let revealed = new Set();
   const SAVE = L.SAVE, KNOWN = L.PREFIX + 'known', BODIES = L.PREFIX + 'bodies', KEPT = L.PREFIX + 'kept', WAY = L.PREFIX + 'way';
   const params = new URLSearchParams(location.search);
   // For testing. ?all=1: replacement from the first stop, old bodies open on the first visit.
@@ -55,7 +61,7 @@
     lastSave = raw;
     replay = lesson = null;
     state = E.resume(newer);
-    if (state.over?.win) chatOpen = false;
+    if (encounters || state.over?.win) chatOpen = false;
     picking = picked = null;
     panel = false;
     render();
@@ -70,9 +76,14 @@
       return;
     }
     if (state.over?.win) chatOpen = false;
+    if (journal && state.over) journal.leaveTag(state, window.PLEB_VIEW?.crossingPosition?.());
     if (state.over || state.test?.result || state.step > 0) delete state.intro;
     const k = notes || readKnown();
+    const knownFamilies = families?.recognised(k);
     knowledge.remember(k, state, announce);
+    // Only a live move or a new body can announce a sign. Loading a save
+    // restores the same knowledge without replaying its discoveries.
+    if (families) revealed = new Set(families.recognised(k).filter(f => !knownFamilies.includes(f)));
     if (!journal) knowledge.settle(k, state);
     k.met = Math.max(k.met, state.met);
     if (state.over && !state.counted) { if (!state.over.nobody) k.runs = Math.max(k.runs, state.run); state.counted = true; }
@@ -88,18 +99,20 @@
     // During a wake the active run is authoritative, including when an old
     // save has no separate way, bodies or known key, or storage is full.
     const k = readKnown(), way = previous?.way ?? read(WAY, null);
+    if (journal && previous?.over) journal.leaveTag(previous);
     const runs = previous ? previous.run - Number(Boolean(previous.over?.nobody)) : k.runs;
     state = E.newRun(seed === undefined ? Math.floor(Math.random() * 1e9) : seed, {
       bodies: previous?.bodies ?? read(BODIES, []), kept: previous?.kept ?? read(KEPT, {}),
       way: given ? E.wayWith(way, given) : way, legacyWay: Boolean(way), runs,
-      met: previous?.met ?? k.met, all: ALL
+      families: families ? families.recognised(k) : Object.keys(k.families || {}), met: previous?.met ?? k.met, all: ALL
     });
+    journal?.approach(state);
     if (seed !== undefined || given || ALL || offer !== undefined) state.devFrom = 0;
     if (offer !== undefined) E.offerNow(state, offer);
     // Only a brand-new game opts in. Never interrupt an existing save or
     // a retry, even if it is still called Body 1.
     if (intro && !previous && !way && !runs && !state.bodies.length && !Object.keys(k.seen).length) state.intro = 'wake';
-    picking = null;
+    picking = picked = null;
     sync(Boolean(previous));
     render();
   }
@@ -118,16 +131,39 @@
   let after = null;
   const canShow = () => !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && typeof app.querySelector === 'function' && typeof document.createElement === 'function' && Boolean(document.body) && typeof document.body.animate === 'function';
   const cardValue = p => inTest() ? E.partValue(state, p) : E.baseValue(p);
-  function saveChannel() {
+  function recordConversation(exchange) {
     const k = readKnown();
-    knowledge.remember(k, state, true);
-    write(KNOWN, k);
+    if (encounters) encounters.watch(state,k,() => exchange(k));
+    else exchange(k);
+    write(KNOWN,k);
+    if (encounters) learned = k;
+  }
+  function applyChannel(action) {
+    recordConversation(k => {
+      E.apply(state,action);
+      if (action.type === 'reply') {
+        const next = window.PLEB_CONNECTED?.followup(state.way.channel);
+        if (next) E.apply(state,next);
+      }
+      if (encounters && !state.way.channel.connected && (action.type === 'read' || action.type === 'reply')) k.lastSpeaker = 'signal';
+      if (encounters && !state.way.channel.connected && action.type === 'reply') encounters.respond(k,state);
+      knowledge.remember(k,state,true);
+    });
     write(WAY, state.way);
     write(SAVE, state);
   }
+  // A boon can arrive before the player recognises any signs. Use one
+  // familiar part as the target without listing its undiscovered relatives.
+  function representative(family) {
+    const here = state.parts.find(p => E.def(p).family === family);
+    const id = here?.id || Object.keys(state.way.count).find(id =>
+      D.PARTS[id]?.family === family && (state.way.count[id].taken || state.way.count[id].offered));
+    return D.PARTS[id]?.name;
+  }
   function confirmAssignment(a) {
     const f = E.FAMILY_IDS[a.i], track = wording(E.TRACK_IDS[a.track] + '.topic');
-    const lines = [`Permanently assign ${track} to the ${D.SIGNS[f].shape} sign?`];
+    const target = knows(f) ? 'the ' + D.SIGNS[f].shape + ' sign' : 'the family of ' + representative(f);
+    const lines = [`Permanently assign ${track} to ${target}?`];
     const preview = E.assignmentPreview(state, a);
     if (!preview) lines.push('This applies to future bodies.');
     else {
@@ -160,10 +196,14 @@
     if (after) return;
     if (a.at === 'channel') {
       if (!chatOpen) return;
+      if (encounters && a.type === 'reply' && (chatOpen !== 'voice' || encounters.paused(state,learned))) return;
       if (a.type === 'later') chatOpen = false;
       if (a.type === 'assign' && (!confirmAssignment(a) || changedElsewhere())) return;
-      E.apply(state, a);
-      saveChannel();
+      if (a.type === 'ask-assistant' && (chatOpen !== 'assistant' || roadTurn?.reply || assistantTurn?.atlasAnswer)) return;
+      applyChannel(a);
+      if (a.type === 'ask-assistant') assistantTurn = {atlasAnswer:state.way.channel.connected.log.at(-1)};
+      if (a.type === 'reply' && window.PLEB_CONNECTED?.quiet(state.way.channel)) chatOpen = false;
+      assignedSign = encounters && a.type === 'assign' ? E.FAMILY_IDS[a.i] : null;
       return render(false, a.type === 'read');
     }
     // Compare the same part across the action and its market settlement.
@@ -174,6 +214,7 @@
     let before = a.type === 'end-turn' && canShow() ? E.clone(state) : null;
     const activity = window.PLEB_VIEW?.perform && canShow() && (state.phase === 'act' || a.type === 'route')
       ? new Map(state.parts.map(p => [p.uid, {fired: p.fired, echo: p.echo, once: p.once, cond: p.cond}])) : null;
+    const balances = window.PLEB_GUIDE?.balances(state);
     const notes = journal && !trial ? readKnown() : null;
     const commit = action => journal ? journal.record(state, action, notes) : E.apply(state, action);
     state = commit(a);
@@ -194,7 +235,7 @@
       state = commit(forced);
       state.fx = did.concat(state.fx);
     }
-    picking = null;
+    picking = picked = null;
     sync(true, notes);
     // A turn that ends the test or the run is seen first: the screen as it was, the roll and the check landing on it, then what follows.
     const moves = (state.fx || []).filter(x => x.kind === 'roll' || x.kind === 'check');
@@ -205,12 +246,35 @@
       render(true);
       if (actions.length) window.PLEB_VIEW.perform(actions);
       showValueChanges(prior, moves);
-      setTimeout(() => { state = after; after = null; state.fx = (state.fx || []).filter(x => x.kind !== 'roll' && x.kind !== 'check'); render(true); }, moves.length > 1 ? 1750 : 1100);
+      setTimeout(() => {
+        state = after;
+        after = null;
+        state.fx = (state.fx || []).filter(x => x.kind !== 'roll' && x.kind !== 'check');
+        if (!showOutcome()) render(true);
+      }, moves.length > 1 ? 1750 : 1100);
       return;
     }
+    if (showOutcome()) return;
     render(true);
+    if (balances) window.PLEB_GUIDE.showChanges(app, balances, state);
     if (actions.length) window.PLEB_VIEW.perform(actions);
     showValueChanges(prior, moves);
+  }
+
+  // Show a committed outcome only on the live move. Nothing has opened
+  // the recap or marked the assistant heard until the player sees it.
+  function showOutcome() {
+    if (!window.PLEB_GUIDE?.showOutcome || (!state.test?.result && state.over?.kind !== 'fall')) return false;
+    const bill = BILLS.find(b => state.bills[b] >= E.billLimit(state));
+    const shown = window.PLEB_GUIDE.showOutcome({
+      step: state.step, result: state.test?.result, escaped: state.over?.win, onRoad: !state.test,
+      bill: bill && E.BILL_NAMES[bill]
+    }, () => {
+      after = null;
+      if (!changedElsewhere()) render(true);
+    });
+    if (shown) after = state;
+    return shown;
   }
 
   // ---------- buttons
@@ -231,7 +295,7 @@
     return `<button class="${cls}" data-key="${esc(key)}" data-n="0">${esc(a.label)}${roll}${cost}</button>`;
   }
   const buttons = test => Object.keys(current).filter(k => test(current[k][0])).map(button).join('');
-  // A choice made in two picks (the Bud's two points): after the first, only what can follow it.
+  // After the first point the remaining parts are optional second targets.
   const pickFrom = () => (picked === null ? current[picking] : current[picking].filter(a => a.heal && a.heal[0] === picked && a.heal.length > 1));
   const pickOf = a => (picked !== null ? a.heal[1] : targetOf(a));
   const hearts = (on, max) => { let h = ''; for (let i = 1; i <= max; i++) h += `<i class="heart${i <= on ? ' on' : ''}"></i>`; return h; };
@@ -248,12 +312,17 @@
     circle: '<circle cx="8" cy="8" r="6.5"/>', square: '<rect x="2" y="2" width="12" height="12"/>', triangle: '<polygon points="8,1.5 15,14 1,14"/>',
     diamond: '<polygon points="8,1 15,8 8,15 1,8"/>', cross: '<path d="M6 1h4v5h5v4h-5v5H6v-5H1V6h5z"/>', bar: '<rect x="1" y="5.5" width="14" height="5"/>',
   };
-  const glyph = (fam, size) => `<svg class="sign" width="${size || 14}" height="${size || 14}" viewBox="0 0 16 16" fill="${D.SIGNS[fam].colour}" aria-hidden="true">${SHAPES[D.SIGNS[fam].shape]}</svg>`;
+  const glyph = (fam, size) => !knows(fam) ? '' : `<svg class="sign" width="${size || 14}" height="${size || 14}" viewBox="0 0 16 16" fill="${D.SIGNS[fam].colour}" aria-hidden="true">${SHAPES[D.SIGNS[fam].shape]}</svg>`;
   // A boon's look: which of the four lies over a family's cards, as a class that carries only its number.
   const kindOn = fam => (state.way.boons[fam] ? D.BOONS[state.way.boons[fam]].kind : null);
   const lookOf = fam => (state.way.boons[fam] ? ` look-${E.TRACK_IDS.indexOf(state.way.boons[fam])}` : '');
   // On a card: the sign. Printed twice where the family does things twice.
-  const signOf = fam => (R.familySigns ? `<span class="sign-box">${glyph(fam)}${kindOn(fam) === 'twice' ? glyph(fam) : ''}</span>` : '');
+  function signOf(fam) {
+    if (!R.familySigns || !knows(fam)) return '';
+    const shape = D.SIGNS[fam].shape;
+    const label = families ? fam + ' · ' + shape : shape;
+    return `<span class="sign-box${revealed.has(fam) ? ' new-sign' : ''}" role="img" aria-label="${esc(label)}">${glyph(fam)}${kindOn(fam) === 'twice' ? glyph(fam) : ''}</span>`;
+  }
   const boonKind = p => (p.boon ? D.BOONS[p.boon].kind : null);
   // What the last move did that the page may animate, and only straight after the move.
   let fresh = false;
@@ -331,7 +400,7 @@
     const inspecting = state.intro === 'parts';
     const parts = state.parts.filter(E.isShown);
     const body = inspecting ? `<div class="anatomy">
-      ${parts.map(p => `<div>${mark(p.id)}<strong>${esc(E.def(p).name)}</strong><b>${E.partValue(state,p)}</b></div>`).join('')}
+      ${window.PLEB_JOURNEY ? parts.map(partCard).join('') : parts.map(p => `<div>${mark(p.id)}<strong>${esc(E.def(p).name)}</strong><b>${E.partValue(state,p)}</b></div>`).join('')}
     </div>` : '';
     return `<main class="waking${inspecting ? ' inspecting' : ''}">
       <div class="wake-top"><span>${mark('map')}What you know</span><button data-ui="full">Skip intro</button></div>
@@ -386,7 +455,7 @@
     const restart = state.intro || state.over ? '' : '<button class="btn quiet" data-ui="new">New run</button>';
     const tools = state.intro ? '' : `<button class="btn quiet${dev ? ' active' : ''}" data-ui="dev" aria-pressed="${dev}">Dev</button>`;
     return `<header class="top"><div>${brand()} <span class="sub">Body ${state.run}</span></div>
-      <div class="tools"><button class="btn quiet" data-ui="panel">${mark('map')}What you know${!journal && readKnown().fresh ? '<i class="dot"></i>' : ''}</button>
+      <div class="tools"><button class="btn quiet" data-ui="panel">${mark('map')}What you know${journal ? window.PLEB_NOTEBOOK.badge(learned) : readKnown().fresh ? '<i class="dot"></i>' : ''}</button>
       ${chatButton()}${restart}${skip}</div>${tools}</header>`;
   }
   const emblem = id => knowledge.ink(id, 'emblem');
@@ -517,6 +586,7 @@
       `<div class="name">${esc(d.name)}${levelTag(p.lv)}</div>` +
       `<div class="nums"><span class="value">${value}</span>${sketch(p.id)}<span class="hearts" role="img" aria-label="${p.cond} of ${p.max} Condition" title="Condition">${hearts(p.cond, p.max)}</span></div>` +
       `<div class="text">${esc(d.text)}</div>` + changeLines(p) +
+      (families && p.boon ? `<div class="change boon-effect"><b>Boon</b> ${esc(D.BOONS[p.boon].text)}</div>` : '') +
       (flags.length ? `<div class="flags">${flags.map(f => `<span class="flag ${f[0]}">${esc(f[1])}</span>`).join('')}</div>` : '') +
       `<div class="card-actions">${buttons(a => a.at === 'part' && a.uid === p.uid)}${testing && E.whyNot(state, p) ? `<span class="na">${esc(E.whyNot(state, p))}</span>` : ''}` +
       '</div></div>';
@@ -529,8 +599,8 @@
       `<div class="nums"><span class="val">${E.baseValue(held)}</span>${sketch(rec.id)}<span class="hearts" role="img" aria-label="${cond} of ${pd.cond} Condition" title="Condition">${hearts(cond, pd.cond)}</span></div>` +
       `<div class="text">${esc(pd.text)}</div>${changeLines(held)}<div class="card-actions">${actions}</div></div>`;
   }
-  // A boon's sentence is said once, beside its sign and a small card in its look, and not on every card that has it.
-  const chip = (fam, size) => `<span class="chip${lookOf(fam)}">${glyph(fam, size)}${kindOn(fam) === 'twice' ? glyph(fam, size) : ''}</span>`;
+  // In the original card grid each active boon is summarized beside its sign.
+  const chip = (fam, size) => !knows(fam) ? '' : `<span class="chip${lookOf(fam)}">${glyph(fam, size)}${kindOn(fam) === 'twice' ? glyph(fam, size) : ''}</span>`;
   function boons() {
     const fams = Object.keys(state.way.boons);
     // Not on the sign screen, where the one just picked says its sentence itself.
@@ -657,7 +727,7 @@
     let html = `<div class="test-head"><div><div class="eyebrow">Step ${state.step + 1}</div><h2>${t.variant ? emblem(t.variant) + D.TESTS[t.variant].name : mark('tests') + 'A test'}</h2></div>` +
       gauge(q, t.target) + '</div>';
     if (t.name) html += nameBox();
-    if (state.phase === 'setup' && t.variant) html += `<div class="cue">${D.TESTS[t.variant].cue}</div>`;
+    if (t.variant && (state.phase === 'setup' || (window.PLEB_JOURNEY && state.phase === 'act'))) html += `<div class="cue">${D.TESTS[t.variant].cue}</div>`;
     if (state.phase === 'setup' && trial === 'harvest' && !lesson) html += practiceBoons();
     if (state.phase === 'setup') return html + `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
     html += turnStrip();
@@ -672,6 +742,8 @@
     return html;
   }
   function bodyStage() {
+    // The journey puts the tag on the actual wreck. Walking on stays optional.
+    if (journal) return `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
     const b = E.bodyHere(state);
     let html = `<div class="eyebrow">Step ${state.step + 1} · on the road</div><h2>${mark('fallen')}One of your bodies</h2>`;
     if (b) {
@@ -698,7 +770,7 @@
     if (g.picked) return `<div class="signs">${chip(g.picked, 56).replace('class="chip', 'class="chip big')}</div><p class="prompt">${esc(D.BOONS[g.track].text)}</p>` +
       `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
     return (R.boonToldAtPick ? `<p class="prompt">${esc(D.BOONS[g.track].text)}</p>` : '') +
-      `<div class="signs">${g.signs.map(f => `<button class="btn sign-btn" data-key="sign:${E.FAMILY_IDS.indexOf(f)}" data-n="0">${glyph(f, 64)}</button>`).join('')}</div>`;
+      `<div class="signs">${g.signs.map(f => `<button class="btn sign-btn" data-key="sign:${E.FAMILY_IDS.indexOf(f)}" data-n="0">${glyph(f, 64) || esc(representative(f) || 'Unknown family')}</button>`).join('')}</div>`;
   }
   const wording = id => esc(E.line(id).text);
   // Separate symbols for the two senders and four tracks. Family signs
@@ -710,13 +782,14 @@
   const symbol = key => !symbols[key] ? knowledge.ink(key, 'channel-icon') : `<svg class="channel-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${symbols[key]}"/></svg>`;
   function progress(c) {
     if (!c.talk.history.length && !c.talk.held.length) return '';
-    const goal = c.talk.held.length ? 3 : 2;
+    const goal = c.talk.held.length ? 3 : 0;
     const tracks = E.TRACK_IDS.map((t,i) => {
       const earned = c.talk.held.includes(i);
       const label = wording(t+'.topic');
-      const marks = earned ? '✓ Boon' : Array.from({length:goal},(_,j) =>
+      const visits = c.talk.counts[i] + (c.talk.counts[i] === 1 ? ' exchange' : ' exchanges');
+      const marks = earned ? '✓ Boon' : !goal ? visits : Array.from({length:goal},(_,j) =>
         `<i class="${j < c.talk.counts[i] ? 'filled' : ''}"></i>`).join('');
-      const description = earned ? 'Boon earned' : c.talk.counts[i] + ' of ' + goal + ' exchanges';
+      const description = earned ? 'Boon earned' : !goal ? visits : Math.min(c.talk.counts[i],goal) + ' of ' + goal + ' exchanges';
       return `<div class="track${earned ? ' earned' : ''}" title="${description}">
         ${symbol(t)}${label}<span role="img" aria-label="${description}">${marks}</span></div>`;
     }).join('');
@@ -799,17 +872,26 @@
   }
   function awards(c) {
     let html = '';
+    const active = assignedSign && state.way.boons[assignedSign];
+    if (active) html += `<p class="boon-receipt" role="status">${glyph(assignedSign,22)}
+      <span><b>${esc(wording(active+'.topic'))} · Active</b><br>${esc(D.BOONS[active].text)}</span></p>`;
     for (const [track, t] of E.TRACK_IDS.entries()) {
       const choices = Object.values(current).map(g => g[0]).filter(a => a.type === 'assign' && a.track === track);
       if (!choices.length) continue;
-      html += `<details class="award"><summary>${symbol(t)}Assign ${wording(t+'.topic')} · ${esc(D.BOONS[t].text)}</summary>
-        <p>Choose a permanent sign. Only one matching part can be in view.</p>
-        ${choices.map(a => {
+      const available = choices.filter(a => knows(E.FAMILY_IDS[a.i]) || representative(E.FAMILY_IDS[a.i]));
+      const summary = encounters && c.connected ? 'Assign ' + esc(wording(t+'.topic')) + ' permanently' :
+        'Assign ' + wording(t+'.topic') + ' · ' + esc(D.BOONS[t].text);
+      html += `<details class="award"><summary>${symbol(t)}${summary}</summary>
+        <p>${families ? 'Choose a part or a known family. The boon stays with the whole family permanently.' : 'Choose a permanent sign.'} Only one matching part can be in view.</p>
+        ${available.length ? '' : '<p>You can choose later, when you find a part without a boon.</p>'}
+        ${available.map(a => {
           const f = E.FAMILY_IDS[a.i], parts = state.parts.filter(p => E.def(p).family === f).map(p => E.def(p).name);
-          return `<button class="btn" data-key="${a.key}" aria-label="Assign to ${esc(D.SIGNS[f].shape)}">${glyph(f, 22)} ${esc(parts.join(', ') || D.SIGNS[f].shape)}</button>`;
+          const label = !families ? parts.join(', ') || D.SIGNS[f].shape :
+            knows(f) ? [f, ...parts].join(' · ') : representative(f);
+          return `<button class="btn" data-key="${a.key}" aria-label="Assign to ${esc(families ? label : D.SIGNS[f].shape)}">${glyph(f, 22)} ${esc(label)}</button>`;
         }).join('')}</details>`;
     }
-    for (const [f,t] of Object.entries(c.assignments)) html += `<p>${glyph(f)} From the next test · ${esc(D.BOONS[t].text)}</p>`;
+    for (const [f,t] of Object.entries(c.assignments)) html += `<p>${glyph(f)} ${state.over || state.step === E.STEPS - 1 ? 'From the next body' : 'After this test'} · ${esc(D.BOONS[t].text)}</p>`;
     return html;
   }
   const visibleNotice = m => m.id !== 'escape' && !m.id?.startsWith('wake.');
@@ -832,8 +914,23 @@
     lastUnread = count;
     lastQuestion = question;
   }
+  function announceSpeakers() {
+    const status = document.getElementById('message-alert');
+    if (!status) return;
+    if (chatOpen || panel) {
+      status.textContent = '';
+      return;
+    }
+    const labels = app.querySelectorAll?.('.presence.calling');
+    if (!labels) return;
+    const text = Array.from(labels).filter(el => el.getClientRects().length)
+      .map(el => el.getAttribute('aria-label')).join(' ');
+    if (text !== status.textContent) status.textContent = text;
+  }
+  // A native recap closes without rebuilding the HUD.
+  if (encounters) app.addEventListener('close', announceSpeakers, true);
   function chatButton() {
-    if (!canChat()) return '';
+    if (encounters || !canChat()) return '';
     const c = state.way.channel, won = state.over?.win;
     const pending = !won && c.pending;
     const notices = won || chatOpen || (journal && state.intro) ? 0 : unreadNotices(c);
@@ -853,25 +950,48 @@
     return `<button class="chat-button${mode}" data-ui="chat" aria-haspopup="dialog" aria-expanded="${chatOpen}" aria-controls="channel" aria-label="${label}" title="${label}">
       ${pending ? symbol('reply')+'Reply' : mark('signal')+'Messages'}${badge}</button>`;
   }
-  // Opening the panel is the read action. Collapsing it leaves a draft
-  // intact, independently of whether the player explicitly chose Later.
-  function toggleChat() {
-    if (!canChat()) return;
-    chatOpen = !chatOpen;
-    const c = state.way.channel;
-    if (chatOpen && !state.over?.win) {
-      const readAction = Object.values(current).find(g => g[0].type === 'read')?.[0];
-      const unseen = unreadNotices(c);
-      if (unseen) state.noticesSeen = c.assistant.length;
-      if (readAction) {
-        E.apply(state, readAction);
-        saveChannel();
-      } else if (unseen) write(SAVE, state);
+  // In the journey only meeting the visitor opens a question. Closing
+  // either conversation keeps the same draft and the same legal replies.
+  function openChat(speaker) {
+    assistantTurn = roadTurn = assignedSign = null;
+    const heardName = speaker === 'assistant' && !!state.renaming;
+    if (speaker === 'assistant') {
+      recordConversation(k => { assistantTurn = encounters.greet(state,k); });
+      if (heardName) delete state.renaming;
     }
+    chatOpen = encounters ? speaker || false : !chatOpen;
+    const c = state.way.channel;
+    let saveNotice = heardName;
+    if (chatOpen && !state.over?.win) {
+      const readAction = speaker !== 'assistant' && Object.values(current).find(g => g[0].type === 'read')?.[0];
+      const unseen = speaker !== 'voice' && unreadNotices(c);
+      if (unseen) {
+        state.noticesSeen = c.assistant.length;
+        saveNotice = true;
+      }
+      // Older saves can be between a reply and its automatic response.
+      const next = readAction || (speaker === 'voice' && window.PLEB_CONNECTED?.followup(c));
+      if (next) applyChannel(next);
+    }
+    if (saveNotice) write(SAVE, state);
+  }
+  function toggleChat(speaker) {
+    if (!canChat()) return;
+    if (speaker === 'voice' && (encounters.paused(state,learned) ||
+        !Object.values(current).some(g => encounters.dialogue(g[0])))) return;
+    openChat(speaker);
     render(false, chatOpen);
   }
   function bodyChannel() {
     if (!canChat()) return '';
+    if (encounters) {
+      if ((state.over?.win && !chatOpen) || after) return '';
+      return encounters.render(state, chatOpen, assistantTurn, {
+        known: learned, roadTurn,
+        esc, actions:Object.values(current).map(g => g[0]).filter(a => a.at === 'channel'),
+        awards:() => awards(state.way.channel), renderTag, glyph
+      });
+    }
     if (!chatOpen) return '<dialog id="channel"></dialog>';
     const c = state.way.channel, p = c.pending, won = state.over?.win;
     const status = p && !won && !p.open ? (p.read ? 'Reply pending' : '1 unread') : '';
@@ -919,7 +1039,7 @@
   }
   const winStage = () => `<div class="winscreen">${mark('you')}<p>You are out.</p>
     ${state.test?.result ? `<div class="final-value">${esc(D.TESTS[state.test.variant]?.name ?? "Final value")} <strong>${state.test.result.quote} / ${state.test.result.target}</strong></div>` : ''}
-    ${chatButton()}<button class="btn quiet" data-ui="panel">${mark('map')}What you know</button><button class="btn primary" data-ui="newgame">New game</button>
+    ${chatButton()}<button class="btn quiet" data-ui="panel">${mark('map')}What you know${window.PLEB_NOTEBOOK?.badge(learned) || ''}</button><button class="btn primary" data-ui="newgame">New game</button>
     <a class="run-log" href="log.html" target="_blank" rel="noopener">Review run ↗</a>${trace()}</div>`;
   function endStage() {
     const o = state.over, result = state.test && state.test.result ? resultLines(state.test.result) : '';
@@ -940,6 +1060,24 @@
   function log() {
     const lines = state.log.slice(-80);
     return `<details class="logfold"${logOpen ? ' open' : ''}><summary>${lastBox() || 'What happened'}</summary><div class="log" id="log">${lines.map(l => `<div class="line ${esc(l.kind)}">${esc(l.text)}</div>`).join('')}</div></details>`;
+  }
+  function savePins(pins, readQuestion) {
+    if (changedElsewhere()) return false;
+    const k = readKnown();
+    window.PLEB_NOTEBOOK.setPins(k,pins,readQuestion);
+    write(KNOWN,k);
+    if (panel) panel = k;
+    learned = k;
+    // The part inspector keeps its underlying HUD mounted.
+    if (!window.PLEB_NOTEBOOK.badge(k)) {
+      const button = app.querySelector?.('[data-ui="panel"]');
+      button?.querySelector('.pin-alert')?.remove();
+      if (button?.dataset.baseTitle) {
+        button.title = button.dataset.baseTitle;
+        button.setAttribute('aria-label',button.title);
+      }
+    }
+    return true;
   }
   function closeMap() {
     if (changedElsewhere()) return;
@@ -976,11 +1114,15 @@
     window.PLEB_VIEW.show(app, {
       run: state.run, step: state.step, phase: state.phase, intro: state.intro,
       ...(replay ? {replaying:true} : {}),
+      ...(journal && state.bodies.length && !trial && !lesson && !replay && !after && !['wake','parts'].includes(state.intro)
+        ? {remains:journal.remains(state, renderTag, esc)} : {}),
       ending: lesson ? undefined : state.over?.win ? 'escape' : state.over?.kind,
+      ...(window.PLEB_GUIDE ? {capacity:E.slotsOf(state), milestone:window.PLEB_GUIDE.milestone(state)} : {}),
       score: t?.result?.quote ?? E.quote(state), target: t?.target ?? E.targetOf(state.step),
       stop: state.phase === 'stop' ? state.stop.thing.id : null,
       test: t?.variant, turn: t?.turn || 0, turns: t?.turns, pass: t?.result?.pass,
       parts: state.parts.filter(E.isShown).map(p => ({
+        ...(families && knows(E.def(p).family) ? {sign:D.SIGNS[E.def(p).family].shape} : {}),
         id: p.id, uid: p.uid, condition: p.cond, max: p.max, value: cardValue(p), boon: p.boon
       }))
     });
@@ -993,6 +1135,7 @@
     state = lesson.sample;
     try {
       const prior = move && canShow() ? new Map(state.parts.map(p => [p.uid, cardValue(p)])) : null;
+      const balances = move && window.PLEB_GUIDE.balances(state);
       if (move && !lesson.advance(move)) return;
       fresh = Boolean(move);
       current = {};
@@ -1025,6 +1168,17 @@
         if (move.type !== 'begin') showMoves();
         if (['work','act'].includes(move.type) && canShow()) window.PLEB_VIEW.perform?.([{uid:move.uid,active:true}]);
         showValueChanges(prior, state.fx);
+        window.PLEB_GUIDE.showChanges(app, balances, state);
+      }
+      const closing = app.querySelector('.practice-close');
+      if (closing) {
+        // Let the blocked check land before returning to the opening speaker.
+        closing.oncancel = e => { e.preventDefault(); closing.querySelector('button').click(); };
+        setTimeout(() => {
+          if (!closing.isConnected) return;
+          closing.showModal();
+          window.PLEB_VIEW?.refreshGuide?.();
+        }, canShow() ? 1450 : 550);
       }
       app.querySelector('.lesson button, .service button:enabled, .beacon button, .rig .handle:enabled')?.focus({preventScroll:true});
     } finally {
@@ -1034,11 +1188,12 @@
   }
   // Animate a move once. Opening a sheet or reloading skips the animation.
   function render(moved, resumeReply = false) {
+    if (families) learned = readKnown();
     if (app.dataset) delete app.dataset.lesson;
     // A redraw replaces the animated dice with their settled faces.
     rolling = false;
     const previous = app.querySelector?.('#thread'), reading = previous?.scrollTop;
-    const wasOpen = app.querySelector?.('.chat-window[open]');
+    const wasOpen = app.querySelector?.('#channel[open]');
     fresh = Boolean(moved);
     current = {};
     const intro = replay?.intro ?? state.intro;
@@ -1065,11 +1220,18 @@
     else if (state.phase === 'stop') stage = stopStage();
     else stage = testStage();
     const PICK = {hold: 'Choose the part to heal.', aim: 'Choose where the check lands.', swap: 'Choose the part it replaces.', transit: 'Choose the part it replaces.', act: 'Choose the part to destroy.', dose: 'Choose the part to heal.', bind: 'Choose the part it binds to.'};
-    const pickBar = picking ? `<div class="pickbar">${picked !== null ? 'Choose the second part.' : PICK[current[picking][0].type] || 'Choose a part.'} <button class="btn quiet" data-ui="cancel">Cancel</button></div>` : '';
+    const pickBar = picking ? `<div class="pickbar">${picked !== null ? `<button class="btn primary" data-ui="finish-heal">Heal 1 and hold</button> or choose another heal.` : PICK[current[picking][0].type] || 'Choose a part.'} <button class="btn quiet" data-ui="cancel">Cancel</button></div>` : '';
     // At a turning the System's strip is not drawn: no Credit, no bills. Its name for you stays.
     const away = !state.over && state.phase === 'turning';
     const firstHeap = state.intro && state.phase === 'stop';
-    const sheet = panel ? knowledge.html(state, panel, esc, emblem, visibleBills()) : discoveryWindow();
+    // Let the last roll and check land before the shell comes forward.
+    // Reopening a saved result or closing a conversation isn't a new test.
+    if (encounters && moved && !after && !panel && !chatOpen && canChat() &&
+        (state.test?.result || state.over?.kind === 'fall')) openChat('assistant');
+    // The jellyfish is an invitation on the road. Only selecting it
+    // reads the Atlas opening, including after a recap or a reload.
+    let sheet = panel ? knowledge.html(state, panel, esc, emblem, visibleBills(), undefined, glyph) : discoveryWindow();
+    if (revealed.size && !after) sheet += families.banner(revealed,state,glyph,esc);
     // The sign screen is a screen of its own: the signs and your body, and nothing of the road, the System or the log.
     // It comes in after a yes with a short animation.
     if (!trial && state.over && state.over.win) app.innerHTML = winStage() + bodyChannel() + sheet;
@@ -1077,18 +1239,21 @@
     else app.innerHTML = header() + (dev && !state.intro ? devBar() : '') + outlook() + (away ? '' : status()) + (SHOW ? showLine() : '') +
       `<div class="cols road"><div class="scene">${away ? nameRow() : ''}<section class="stage${away ? ' voice' : ''}">${stage}${firstHeap || away ? '' : log()}</section></div>` +
       `<main>${pickBar}${body()}${hand()}</main></div>` + sheet + bodyChannel();
+    if (!after) revealed.clear();
     if (window.PLEB_GUIDE && state.guidance && !panel && !chatOpen && !picking && !after)
       app.insertAdjacentHTML('beforeend', window.PLEB_GUIDE.cue(state));
     present();
     if (window.PLEB_GUIDE) {
       const t = state.test;
-      if (t && state.over?.kind !== 'left' && (t.result || state.over?.kind === 'fall')) {
+      const inline = encounters && canChat();
+      if ((!inline || chatOpen === 'assistant' && assistantTurn?.recap) &&
+          (t?.result || state.over?.kind === 'fall') && state.over?.kind !== 'left') {
         const bill = BILLS.find(b => state.bills[b] >= E.billLimit(state));
         // Only settled turns go to the recap, never the deal or a future aim.
         window.PLEB_GUIDE.review(app, {
-          run:state.run, step:state.step, variant:t.variant, target:t.target, quotes:t.quotes,
-          review:t.review, result:t.result, bill:bill && {name:E.BILL_NAMES[bill], value:state.bills[bill], limit:E.billLimit(state)}
-        }, moved && !after && !chatOpen && !panel, esc);
+          run:state.run, step:state.step, variant:t?.variant, target:t?.target, quotes:t?.quotes || [],
+          review:t?.review, result:t?.result, bill:bill && {name:E.BILL_NAMES[bill], value:state.bills[bill], limit:E.billLimit(state)}
+        }, moved && !after && !chatOpen && !panel, esc, inline ? state.pastTests || [] : null);
       }
       if (state.crossing) window.PLEB_GUIDE.transition(app, state.crossing);
     }
@@ -1099,16 +1264,25 @@
       knowledge.readClues(k, keys);
       write(KNOWN, k);
       return true;
-    }, meterLink ? 'bills' : null);
-    updateMessageAlert();
-    const chat = app.querySelector?.('.chat-window');
-    if (chat) {
+    }, meterLink ? (journal ? 'bill:' + meterLink : 'bills') : recallPin, savePins);
+    recallPin = null;
+    if (encounters) announceSpeakers();
+    else updateMessageAlert();
+    const chat = app.querySelector?.('#channel');
+    if (chat && chatOpen) {
       chat.oncancel = e => {
         e.preventDefault();
         if (!changedElsewhere()) toggleChat();
       };
       chat.showModal();
-    } else if (wasOpen) app.querySelector('.chat-button')?.focus({preventScroll:true});
+      if (moved && chatOpen === 'assistant' && assistantTurn?.recap && !after) {
+        window.PLEB_GUIDE?.showMilestones(chat,window.PLEB_VIEW,state,learned);
+      }
+    } else if (wasOpen && !map) {
+      const opener = encounters ? (wasOpen.classList.contains('voice') ? '.presence.voice' : '.presence.assistant') : '.chat-button';
+      const target = app.querySelector(wasOpen.classList.contains('boons') ? '[data-ui="panel"]' : opener);
+      (encounters && !target?.getClientRects().length ? app.querySelector('.presence.assistant') : target)?.focus({preventScroll:true});
+    }
     const thread = app.querySelector?.('#thread');
     if (thread) {
       // Keep the reader's place on unrelated game moves. New messages
@@ -1395,6 +1569,7 @@
       app.querySelector?.('.run-menu > summary')?.focus({preventScroll:true});
       return;
     }
+    if (cmd === 'meet' && window.PLEB_GUIDE) return window.PLEB_GUIDE.meet(app);
     if (replay && cmd === 'inspect') {
       replay.intro = 'parts';
       render();
@@ -1458,14 +1633,53 @@
       if (cmd === 'object-note' && journal && !trial) {
         // Mount over the live inspector. Rebuilding the scene here would
         // release the selected model, cancel a target and interrupt rolls.
-        app.insertAdjacentHTML('beforeend', knowledge.html(state, readKnown(), esc, emblem, visibleBills(), ui.dataset.note));
+        app.insertAdjacentHTML('beforeend', knowledge.html(state, readKnown(), esc, emblem, visibleBills(), ui.dataset.note, glyph));
         const map = app.querySelector('.knowledge');
         const close = () => { map.close(); map.remove(); ui.focus({preventScroll:true}); };
         map.querySelector('.map-close').onclick = e => { e.stopPropagation(); close(); };
-        knowledge.mount(map, close, () => true, 'parts');
+        knowledge.mount(map, close, () => true, ui.dataset.note, savePins);
         return;
       }
       if (cmd === 'close') return closeMap();
+      if (encounters && (cmd === 'boons' || cmd === 'revisit-atlas')) {
+        const action = Object.values(current).map(g => g[0]).find(a => a.at === 'channel' &&
+          (cmd === 'boons' ? a.type === 'assign' : a.type === 'reply' && a.id === 'restart'));
+        if (!action || !canChat() || e.detail > 1) return;
+        panel = false;
+        meterLink = assignedSign = roadTurn = null;
+        if (cmd === 'revisit-atlas') {
+          chatOpen = 'voice';
+          return dispatch(action);
+        }
+        // Assigning a saved boon must never read a waiting Atlas line.
+        chatOpen = 'boons';
+        return render();
+      }
+      if (encounters && (cmd === 'assistant' || cmd === 'voice')) return toggleChat(cmd);
+      if (encounters && chatOpen === 'assistant' && cmd === 'road-ask' && !roadTurn) {
+        if (e.detail > 1) return;
+        recordConversation(k => {
+          roadTurn = window.PLEB_ROAD_TALK.ask(state,k,chatOpen,ui.dataset.topic,ui.dataset.kind);
+        });
+        return render();
+      }
+      if (encounters && chatOpen && cmd === 'road-back' && roadTurn?.reply) {
+        // Resume the same menu, including any unfinished reply or recap.
+        roadTurn = {done:true};
+        return render();
+      }
+      if (encounters && chatOpen === 'assistant' && cmd === 'ask') {
+        recordConversation(k => { assistantTurn = encounters.ask(k,state,assistantTurn,ui.dataset.topic); });
+        return render();
+      }
+      if (encounters && cmd === 'recall') {
+        recallPin = roadTurn?.id ? 'question:' + roadTurn.id : chatOpen === 'assistant' ? 'system' : 'signal';
+        chatOpen = false;
+        panel = readKnown();
+        delete panel.notebookFresh;
+        write(KNOWN,panel);
+        return render();
+      }
       if (cmd === 'chat') return toggleChat();
       if (cmd === 'latest') {
         const thread = app.querySelector?.('#thread');
@@ -1482,7 +1696,7 @@
           const prompt = state.step || state.test?.result
             ? 'Leave this body here? Its tag stays on the road.'
             : 'Stop here and retry the same body number?';
-          const waiting = state.way.channel.pending ? ' Your unfinished exchange will stay open.' : '';
+          const waiting = state.way.channel.pending || (state.way.channel.connected && !state.way.channel.connected.finished) ? ' Your unfinished exchange will stay open.' : '';
           if (!confirm(prompt + waiting) || changedElsewhere()) return;
           state = E.giveUp(state);
           sync();
@@ -1505,8 +1719,14 @@
         meterLink = cmd === 'meter' ? ui.dataset.b : null;
         panel = readKnown();
         knowledge.remember(panel, state);
+        if (journal && cmd === 'panel') delete panel.notebookFresh;
         panel.fresh = panel.recent?.length || 0; // Older saves had a count without keys.
         write(KNOWN, panel);
+      }
+      if (cmd === 'finish-heal' && picked !== null) {
+        const single = current[picking]?.find(a => a.heal?.length === 1 && a.heal[0] === picked);
+        if (single) return dispatch(single);
+        return;
       }
       if (cmd === 'cancel') { picking = null; picked = null; }
       if (cmd === 'dev') { dev = !dev; try { localStorage.setItem(DEVKEY, dev ? 'on' : 'off'); } catch (e) { /* blocked storage: the setting lasts until reload */ } }
@@ -1531,7 +1751,7 @@
   } else if (seeded || GIVEN) start({seed:seeded ? Number(asked) : undefined, given:GIVEN});
   else if (saved && saved.version === 50) {
     saved.way ??= read(WAY, null);
-    const legacy = !saved.way?.channel || Boolean(saved.way.channel.tip);
+    const legacy = !saved.way?.channel || Boolean(saved.way.channel.tip || (window.PLEB_CONNECTED && saved.way.channel.pending));
     state = E.resume(saved);
     if (legacy) {
       write(WAY, state.way);

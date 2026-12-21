@@ -53,33 +53,183 @@ function play(path,s=fresh()) {
   }
   return s;
 }
-const follow=['pass','fall','open',3,'wake','pass','pass','open',0,0,'fall',
-  'wake','pass','pass','pass','open',1,0,'sign:Mandate','fall','wake','open',3,3,'pass'];
-const six=[...follow,'open',0,3,3,'sign:Habitat','pass','pass','pass','fall',
-  'wake','pass','pass','pass','pass','open',2,0,1,'pass','fall','open',1,2,2,
-  'wake','pass','pass','pass','pass','pass'];
+// The same fixed layout from a later starting body exercises the full
+// callback, link and last-track menus once the first window is open.
+const late=()=>E.newRun(7,{layout:101,runs:6});
+const follow=['fall','open',3,'wake','fall','open',0,0,'wake','fall','open',1,0,
+  'sign:Mandate','wake','fall','open',3,3,'wake','fall'];
+const six=[...follow,'open',0,3,3,'sign:Habitat','wake','fall','open',2,0,1,
+  'wake','fall','open',1,2,2,'wake'];
 const ids=step=>step.choices.map(x=>x.id);
-test('live six-body example, exact sibling order, references, signs and escape',()=>{
-  const s=play([...six,'pass']), c=channel(s), h=c.talk.history;
+test('six bodies, exact menus, references, first earned sign and escape',()=>{
+  const s=play(['pass','fall','open',0,'wake','pass','pass','open',0,0,'fall',
+    'wake','pass','pass','pass','open',0,0,'fall','wake','open',0,2,0,
+    'pass','open',0,0,0,0,'pass','pass','pass','fall','wake',
+    'pass','pass','pass','pass','open',0,2,0,'sign:Mandate','pass','fall','open',0,1,
+    'wake','pass','pass','pass','pass','pass','pass']);
+  const c=channel(s),h=c.talk.history;
   A.ok(s.over.win);
   A.equal(s.run,6);
   A.deepEqual(h.map(x=>x.kind),['fall','return','growth','fall','follow','growth','fall']);
   A.deepEqual(h.map(x=>x.test),[2,2,2,4,1,4,6]);
   A.deepEqual(h.map(x=>x.steps.map(ids)),[
-    [[0,1,2,3]], [[0,1,2,3],[0,2]], [[0,1,2,3],[3,'end2:3',0,'end2:0']],
-    [[0,1,2,3],[3,2]], [[0,1,2,3],[3,1],[3,'end2:3',1]],
-    [[0,1,2,3],[0,3],[1,2]], [[0,1,2,3],[0,2],[1,2,'link']]
+    [[0,1,2,3]], [[0,1,2,3],[0,1]], [[0,1,2,3],[0,3,2]],
+    [[0,1,2,3],[2,1],[0,2]], [[0,1,2,3],[0,3],[0,3],[0,1]],
+    [[0,1,2,3],[2,1],[0,'end2:0',2]], [[0,1,2,3],[1,2]]
   ]);
-  A.deepEqual(h.map(x=>x.node),['Start','Start','B1','A','A1','Start','Start']);
+  A.deepEqual(h.map(x=>x.node),['Start','A','A','A','A','A1','Start']);
   A.equal(h[3].sent,'Body 3');
   A.equal(h[3].answered,'Body 4');
-  A.deepEqual(h[4].reference,{exchange:1,track:3});
-  A.equal(h[4].steps[0].choices[0].callback,3);
-  A.equal(h[4].from,4);
-  A.deepEqual(c.talk.counts,[2,1,1,3]);
-  A.deepEqual(s.way.boons,{Mandate:'mask',Habitat:'occult'});
+  A.deepEqual(h[4].reference,{exchange:1,track:0});
+  A.equal(h[6].steps[0].choices[0].callback,6);
+  A.equal(h[5].from,4);
+  A.deepEqual(c.talk.counts,[6,1,0,0]);
+  A.deepEqual(s.way.boons,{Mandate:'mask'});
   A.deepEqual(E.TRACK_IDS.map(t=>D.BOONS[t].kind),['worth','unseen','twice','bind']);
   A.deepEqual(E.legalActions(s),[]);
+});
+const additions=s=>Object.keys(channel(s).laterParts);
+test('the first pair arrives on Bodies 6 to 8, then quiet play adds a pair every third body',()=>{
+  for(const places of [3,4,5]){
+    const first=6+5-places;
+    let s=E.newRun(7,{runs:first-2,layout:101});
+    for(let i=0;i<(places-3)*2;i++)finish(s,true);
+    A.equal(channel(s).unlocked,places);
+    A.deepEqual(additions(reload(s)),[]);
+    for(const count of [2,2,2,4,4,4,6,6]){
+      const prior=additions(s);
+      finish(s,false);
+      s=wake(s);
+      A.equal(additions(s).length,count);
+      if(!prior.length)A.equal(s.run,first);
+      for(const id of prior)A.ok(E.arrived(s,id));
+      for(const id of Object.keys(D.PARTS))
+        A.equal(E.arrived(s,id),!D.PARTS[id].late || additions(s).includes(id));
+      if(s.phase==='body')go(s,'walk');
+      for(const p of [...s.parts,...s.stop.thing.parts])A.ok(E.arrived(s,p.id));
+      A.deepEqual(channel(reload(s)).laterParts,channel(s).laterParts);
+      const retry=wake(E.giveUp(E.clone(s)));
+      A.equal(retry.run,s.run);
+      A.deepEqual(channel(retry).laterParts,channel(s).laterParts);
+    }
+  }
+});
+test('an old full pool stays available, and a save still waiting for the first pair keeps waiting',()=>{
+  const old=E.newRun(7,{runs:2});
+  for(const flag of [true,undefined,false]){
+    if(flag===undefined)delete channel(old).laterParts;
+    else channel(old).laterParts=flag;
+    const count=flag===false?0:6;
+    A.equal(additions(reload(old)).length,count);
+    A.equal(additions(E.newRun(7,{runs:3,way:old.way})).length,count);
+  }
+});
+test('a new family and a completed voice track each affect the pair, even without a boon',()=>{
+  const first=t=>play(['fall','open',t],E.newRun(7,{runs:6,layout:101}));
+  const deal=(s,families)=>E.newRun(7,{runs:s.run,way:s.way,families});
+  const ghost=first(1),glitch=first(2);
+  const before=E.clone(ghost);
+  const known=['Mutual','Inheritance'];
+  const next=deal(ghost,known);
+  A.deepEqual(ghost,before);
+  A.deepEqual(additions(next),['vault','transit']);
+  A.equal(channel(next).laterParts.transit.track,'ghost');
+  A.deepEqual(additions(deal(glitch,known)),['vault','clutch']);
+  A.deepEqual(additions(deal(ghost,['Mandate'])),['shunt','transit']);
+  const wait=deal(next,[...known,'Habitat']);
+  A.deepEqual(additions(wait),['vault','transit']);
+  A.deepEqual(additions(deal(wait,[...known,'Habitat'])),['vault','transit','metabolic','shunt']);
+  A.deepEqual(channel(next).talk,channel(ghost).talk);
+  A.deepEqual(additions(deal(ghost,known)),additions(next));
+});
+test('one completed conversation shortens one gap, while an unfinished reply does not',()=>{
+  const first=E.newRun(7,{runs:7,layout:101});
+  const next=play(['fall','open',1,'wake'],first);
+  A.equal(additions(next).length,2);
+  const second=play(['fall','wake'],next);
+  A.equal(additions(second).length,4);
+  A.equal(channel(second).laterParts.transit.track,'ghost');
+  const pending=play(['fall','open',0,'wake','fall','wake'],E.newRun(7,{runs:7,layout:24}));
+  A.equal(additions(pending).length,2);
+  A.deepEqual(channel(pending).pending.replies,[0]);
+  A.equal(additions(play(['fall','wake'],pending)).length,4);
+  // A previous exchange can guide the selection but cannot shorten both gaps.
+  A.equal(additions(play(['fall','wake','fall','wake'],second)).length,4);
+});
+test('a family and a track can bring a pair forward together, with a break after back-to-back pairs',()=>{
+  const deal=(s,families)=>E.newRun(7,{runs:s.run,way:s.way,families});
+  const s=play(['fall','open',1],E.newRun(7,{runs:7,layout:101}));
+  const second=deal(s,['Inheritance']);
+  A.equal(second.run,9);
+  A.deepEqual(additions(second),['relay','clutch','vault','transit']);
+  const answered=play(['fall','open',0,1,3],second);
+  const pause=deal(answered,['Inheritance','Mandate']);
+  A.equal(additions(pause).length,4);
+  A.equal(additions(deal(reload(pause),['Inheritance','Mandate'])).length,6);
+});
+test('two distinct parts used in a known family count once across bodies and survive reload',()=>{
+  const deal=(s,families)=>E.newRun(7,{runs:s.run,way:s.way,families});
+  const before=E.newRun(7,{runs:6});
+  before.way.count={eye:{used:8},tender:{used:2}};
+  const known=['Yield'];
+  const first=deal(before,known);
+  first.way.count.eye.used+=3;
+  const next=reload(deal(first,known));
+  A.equal(additions(next).length,2);
+  // Prior uses and taking the other part do not qualify.
+  next.way.count.tender.taken=1;
+  A.equal(additions(deal(next,known)).length,2);
+  next.way.count.tender.used++;
+  A.equal(additions(deal(next,[])).length,2);
+  A.equal(additions(deal(next,known)).length,4);
+});
+test('a partial pool from an earlier save keeps its parts and counts time from their original arrival',()=>{
+  const old=E.newRun(7,{runs:7,layout:101});
+  delete channel(old).pairStart;
+  const next=play(['fall','wake'],reload(old));
+  A.deepEqual(additions(next),additions(old));
+  const later=play(['fall','wake','fall','wake'],next);
+  A.equal(later.run,11);
+  A.equal(additions(later).length,4);
+});
+test('a reserved boon steers the next pair and dialogue stays optional',()=>{
+  const s=play(['fall','open',0,'wake','fall','open',0,0,'sign:Habitat'],E.newRun(7,{runs:5,layout:101}));
+  A.equal(channel(s).assignments.Habitat,'mask');
+  const next=wake(s);
+  A.equal(channel(next).laterParts.metabolic.track,'mask');
+  A.equal(next.way.boons.Habitat,'mask');
+  const quiet=E.newRun(7,{runs:6,layout:24});
+  quiet.way.count={plate:{used:4},valve:{used:2},eye:{offered:50}};
+  finish(quiet,false);
+  go(quiet,'read');
+  go(quiet,'reply',a=>a.id===2);
+  const pending=E.clone(channel(quiet).pending);
+  const later=wake(quiet);
+  A.deepEqual(additions(later),['vault','transit']);
+  A.deepEqual(channel(later).pending,{...pending,fresh:false});
+});
+test('ordinary early replies can revisit a track or change direction without forcing an ending',()=>{
+  const s=play(['fall','open',0,'wake','fall','open',0,0,'wake','fall','open',0]);
+  A.deepEqual(channel(s).talk.held,[]);
+  A.ok(channel(s).pending.menu.some(m=>m.id!==0));
+  A.ok(channel(s).pending.menu.every(m=>typeof m.id==='number'));
+  const next=play([0,'wake','fall','open'],s);
+  const c=channel(next);
+  A.equal(c.pending.plan.goal,0);
+  const delayed=play(['later','wake','open'],next);
+  while(channel(delayed).pending)go(delayed,'reply');
+  A.deepEqual(channel(delayed).talk.held,[]);
+});
+test('a third matching reply can earn a first boon on Body 5, a second can earn it on Body 7',()=>{
+  const start=runs=>E.newRun(7,{runs,layout:101});
+  const focused=play(['fall','open',0,'wake','fall','open',0,0,'wake','fall','open',0,0],start(2));
+  A.deepEqual(channel(focused).talk.held,[0]);
+  const aside=play(['fall','open',0,'wake','fall','open',2,1,'wake','fall','open',1,0],start(2));
+  A.deepEqual(channel(aside).talk.held,[]);
+  const later=play(['fall','open',0,'wake','fall','open',0,0],start(5));
+  A.deepEqual(channel(later).talk.held,[0]);
+  const missed=play(['fall','open',0,'wake','fall','open',2,1,'wake','fall','open',1,3],start(5));
+  A.deepEqual(channel(missed).talk.held,[]);
 });
 test('two qualifications together, first heaps only on expansion, escape with original message unread',()=>{
   let s=fresh();
@@ -147,8 +297,8 @@ test('first openings have priority and two deliveries exhaust the body',()=>{
   A.equal(channel(s).pending,null);
 });
 test('delayed partial answer, later loss, no replay, safe assignment and exactly one result',()=>{
-  let s=play(['fall','open',0,'wake','pass','pass','fall','open',0,'later','wake','restart','restart']);
-  A.equal(channel(s).pending.sent,'Body 2');
+  let s=play(['fall','open',0,'wake','pass','pass','fall','open',0,'later','wake','restart','restart'],late());
+  A.equal(channel(s).pending.sent,'Body 8');
   A.deepEqual(channel(s).pending.replies,[0]);
   s=play(['pass','fall','open'],s);
   const snapshot=()=>E.clone([s.rng,s.parts,s.test,s.bodies,s.over,s.log,s.name,s.way.ended,L.results(s)]);
@@ -157,7 +307,7 @@ test('delayed partial answer, later loss, no replay, safe assignment and exactly
   const a=go(s,'reply',x=>x.id===0);
   E.apply(s,a);
   E.apply(s,{type:'continue'});
-  A.deepEqual(channel(s).talk.history.at(-1).replyBodies,['Body 2','Body 3 · attempt 3']);
+  A.deepEqual(channel(s).talk.history.at(-1).replyBodies,['Body 8','Body 9 · attempt 3']);
   A.deepEqual(channel(s).talk.held,[0]);
   A.deepEqual(snapshot(),before);
   s=reload(s);
@@ -180,22 +330,22 @@ test('four to three to two, no points en route or redraw on duplicate clicks',()
   A.deepEqual(c.talk.history[0].steps.map(ids),[[0,1,2,3],[3,1,0],[0,1]]);
   A.deepEqual(c.talk.counts,[0,1,0,0]);
 });
-test('first boon in two or three exchanges, four leaves and alternate callback ending',()=>{
-  A.deepEqual(channel(play(['fall','open',0,'wake','fall','open',0,0])).talk.held,[0]);
+test('a late first boon, four leaves and alternate callback ending',()=>{
+  A.deepEqual(channel(play(['fall','open',0,'wake','fall','open',0,0],late())).talk.held,[0]);
   for(const [via,branch] of [[1,'A'],[0,'B']])for(const [end,n] of [[1,1],['end2:1',2]]){
-    const s=play(['fall','open',0,'wake','fall','open',2,1,'wake','fall','open',via,end]);
+    const s=play(['fall','open',0,'wake','fall','open',2,1,'wake','fall','open',via,end],late());
     const h=channel(s).talk.history.at(-1);
     A.equal(h.node,branch+n);
     A.equal(h.steps.at(-1).choice,end);
     A.equal(h.steps.at(-1).selected.id,'ghost.'+branch+n);
   }
-  const c=channel(play([...follow,'open',0,3,'end2:3']));
+  const c=channel(play([...follow,'open',0,3,'end2:3'],late()));
   A.equal(c.talk.history.at(-1).callback,0);
   A.equal(c.talk.history.at(-1).node,'A2');
 });
 test('a connection changes the next opening without scoring',()=>{
   const s=play(['fall','open',0,'wake','fall','open',2,1,'wake','fall','open',1,0,'sign:Yield',
-    'wake','pass','pass','fall','open',2,'wake','pass','pass','open',1,3,'link']);
+    'wake','pass','pass','fall','open',2,'wake','pass','pass','open',1,3,'link'],late());
   const h=channel(s).talk.history.at(-1);
   A.deepEqual(h.link,{pair:[3,2],from:4});
   A.equal(h.steps.at(-1).choice,'link');
@@ -206,7 +356,7 @@ test('a connection changes the next opening without scoring',()=>{
 test('last track still has two endings, four resolutions silence only the interruption',()=>{
   const last=[...six,'fall','open',1,1,'wake','fall','open',0,2,1,2,
     'wake','fall','open',1,2,2,'sign:Exit','wake','fall','open',1];
-  const s=play(last);
+  const s=play(last,late());
   A.deepEqual(channel(s).pending.menu.map(m=>m.id),[1,'end2:1']);
   const c=channel(play(['end2:1','sign:Yield','wake','pass','pass','fall'],s));
   A.equal(c.talk.history.at(-1).node,'B2');
@@ -291,7 +441,7 @@ test('completed records are never delivered again, lost body count preserves leg
   A.equal(channel(next).largestUsed,4);
 });
 test('between tests a sign equips once and uses no game draw even when a new persona appears',()=>{
-  const s=play(['fall','open',0,'wake','fall','open',0,0,'wake']);
+  const s=play(['fall','open',0,'wake','fall','open',0,0,'wake'],late());
   const f=E.def(s.parts[0]).family;
   s.parts[1].id=s.parts[0].id;
   const rng=s.rng;
@@ -344,12 +494,13 @@ test('missing follow-up source falls back, fatal bills count and early stops ret
 test('follow-up cites an unscored mention on an open track and cannot reuse it',()=>{
   const s=play(['fall','open',0,'wake','fall','open',2,1,'wake','pass','fall','open',1,0,'wake']);
   const used=reload(s);
-  channel(used).recalled=[2];
+  channel(s).recalled=[1];
+  channel(used).recalled=[1,2];
   finish(s,true);
   finish(used,true);
   A.equal(channel(s).pending.kind,'follow');
   A.deepEqual(channel(s).pending.reference,{exchange:2,track:2});
-  A.deepEqual(channel(s).recalled,[2]);
+  A.deepEqual(channel(s).recalled,[1,2]);
   A.equal(channel(s).talk.counts[2],0);
   A.equal(channel(used).pending,null);
 });
@@ -414,7 +565,8 @@ test('a saved waking sign does not force assignment of other outstanding awards'
 });
 
 test('a delayed draft survives presets, even with alternate endings already on screen',()=>{
-  const s=play(['fall','open',0,'wake','fall','open',0,'later']);
+  const s=play(['fall','open',0,'wake','fall','open',0,'later'],late());
+  delete channel(s).pending.plan.goal; // A two-mark offer already visible in an older save.
   const draft=E.clone(channel(s).pending);
   const next=E.newRun(7,{runs:s.run,way:E.wayWith(s.way,{boons:{mask:'Yield'}})});
   A.deepEqual(channel(next).pending.menu,draft.menu);

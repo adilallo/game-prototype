@@ -61,7 +61,7 @@
   const slotsAt = (s, step) => Math.min(R.slots[Math.min(Math.floor(step / 2), R.slots.length - 1)], ceiling(s));
   const slotsOf = s => slotsAt(s, s.step + Number(Boolean(s.test?.result?.pass)));
   // Which parts exist yet: six of the 18 arrive later in the playthrough.
-  const arrived = (s, id) => !PARTS[id].late || !R.thirdPartsFromBody || s.run >= R.thirdPartsFromBody;
+  const arrived = (s, id) => !PARTS[id].late || Object.hasOwn(s.way.channel.laterParts,id);
   // The count behind the Dev button: how each kind of part fared over the whole playthrough.
   const tally = (s, id, what) => { const c = s.way.count[id] = s.way.count[id] || {offered: 0, taken: 0, shown: 0, used: 0, broke: 0}; c[what] += 1; };
   const isBig = s => s.step % 2 === 1;
@@ -199,6 +199,8 @@
     learn(s, p);
     const f = def(p).family;
     s.evidence[f] = (s.evidence[f] || 0) + 1;
+    // Keep the actual example, including parts that stepped in on their own.
+    if (D.identity && !s.practice) (s.lastUse ??= {})[f] = R.nameMarks && boonKind(p) === 'unseen' ? null : p.id;
   };
   function gain(s, p, n, why) {
     if (!isShown(p)) return;
@@ -458,7 +460,7 @@
       step: 0, phase: 'stop', meet: null, stop: null, route: null, test: null, name: null, maskName: null, labels: [],
       turning: null, sign: null, fx: [],
       evidence: {}, bodies: clone(o.bodies || []), kept: clone(o.kept || {}), way: newWay(o.way), metRun: [], seen: [], log: [], over: null};
-    C.wake(s, o.layout ?? seed, {legacy:o.legacyWay && !s.way.channel});
+    C.wake(s, o.layout ?? seed, {legacy:o.legacyWay && !s.way.channel, families:o.families});
     activateAwards(s);
     // A record written while certified was for good may still hold it. With the switch off it is dropped here.
     if (!R.certifiedKept) for (const id of Object.keys(s.kept)) s.kept[id].changes = s.kept[id].changes.filter(c => c !== 'certified');
@@ -738,16 +740,54 @@
     const top = BILLS.reduce((a, b) => (s.bills[b] > s.bills[a] ? b : a), 'debt'), level = s.bills[top];
     return level === 0 ? 'No risk on file.' : `${BILL_NAMES[top]} risk: ${level >= R.billActsAt ? 'elevated' : 'managed'}.`;
   }
-  const nameOf = (main, next) => `${FAMILIES[next].trait} ${FAMILIES[main].name}`;
+  // Use the same title on the live body, test record and frozen tag.
+  const nameOf = (main, next) => D.identity?.(main, next)?.name ??
+    `${FAMILIES[next].trait} ${FAMILIES[main].name}`;
   // The two signs it reads you by: of those in view, the one seen at work most since waking, then the next.
   // What the parts are worth only settles what is level.
   function readSigns(s) {
     const rows = Object.keys(FAMILIES).map(fam => ({fam, seen: s.evidence[fam] || 0,
       held: s.parts.filter(p => isShown(p) && def(p).family === fam).reduce((n, p) => n + printed(p) + p.bonus, 0)}))
       .filter(r => r.held > 0).sort((a, b) => (b.seen * 100 + b.held) - (a.seen * 100 + a.held));
-    return rows.length ? {head: rows[0].fam, lead: (rows[1] || rows[0]).fam} : {head: null, lead: null};
+    if (!rows.length) return {head: null, lead: null};
+    // The journey's descriptive name survives a close call. Keep each
+    // sign until it leaves view or a challenger leads it by two uses.
+    // Never apply that preference to a name that sets a test demand.
+    if (D.identity && !R.nameAsks && s.name && rows.length > 1) {
+      const choose = (pool, previous) => {
+        const incumbent = pool.find(row => row.fam === previous);
+        return incumbent && pool[0].seen - incumbent.seen < 2 ? incumbent.fam : pool[0].fam;
+      };
+      const head = choose(rows, s.name.head);
+      const second = head === s.name.head ? s.name.lead : s.name.head;
+      return {head, lead: choose(rows.filter(row => row.fam !== head), second)};
+    }
+    return {head: rows[0].fam, lead: (rows[1] || rows[0]).fam};
   }
   const kindFamily = (s, kind) => Object.keys(s.way.boons).find(f => BOONS[s.way.boons[f]].kind === kind) || null;
+  // One pending change, measured from the last title the assistant could
+  // have announced. Returning to that title leaves nothing to say.
+  function noteRenaming(s, next) {
+    const old = s.name;
+    if (!old?.head || !next.head || old.own || next.own) {
+      delete s.renaming;
+      return;
+    }
+    if (old.head === next.head && old.lead === next.lead) return;
+    const from = s.renaming?.from ?? {head:old.head, lead:old.lead,
+      parts:old.words.flat().filter(w => !w.gap).map(w => w.id)};
+    if (from.head === next.head && from.lead === next.lead) {
+      delete s.renaming;
+      return;
+    }
+    const visible = s.parts.filter(isShown);
+    const gone = [from.head,from.lead].find(f => !visible.some(p => def(p).family === f));
+    const lost = from.parts.find(id => PARTS[id].family === gone);
+    const focus = from.head !== next.head ? next.head : next.lead;
+    const incoming = next.words.flat().find(w => !w.gap && !from.parts.includes(w.id) && PARTS[w.id].family === focus);
+    s.renaming = {from, lost, reserved:!!lost && s.parts.some(p => p.id === lost),
+      incoming:incoming?.id, work:s.lastUse?.[focus], focus, step:s.step};
+  }
   function refreshName(s, stream = s) {
     const r = readSigns(s), own = kindFamily(s, 'worth');
     const worn = Boolean(own && s.parts.some(p => isShown(p) && def(p).family === own));
@@ -762,7 +802,9 @@
       words.push(both ? [piece(p), piece(q)] : [piece(p)]);
       if (both) done.push(q.uid);
     }
-    s.name = {lead: r.lead, head: r.head, words, standing: riskLine(s), own: worn ? s.maskName.slice() : null};
+    const next = {lead: r.lead, head: r.head, words, standing: riskLine(s), own: worn ? s.maskName.slice() : null};
+    if (D.identity && !s.practice) noteRenaming(s, next);
+    s.name = next;
   }
   // Freeze only what can be read. A gap has no underlying word and the persona replaces the whole headline.
   function nameTag(s) {
@@ -1110,14 +1152,15 @@
     if (!t.played || t.extra > 0) {
       out.push({type: 'hold', key: 'hold', at: 'flow', label: 'Hold'});
       const bud = R.budChosen ? passive(s, 'rest') : null;
-      // One point at a time, each on a part you choose: the same part twice, or two parts. A lone point is offered only when no second can follow it.
+      // The first point may finish the action. List two-point choices first
+      // so selecting a target can still offer the second point.
       if (bud && !bud.once) {
         const hurt = s.parts.filter(p => p.cond < p.max), n = def(bud).passive.heal;
-        const offer = heal => out.push({type: 'hold', uid: bud.uid, heal, target: heal[0], pick: true, key: 'rest:' + bud.uid, at: 'part', label: `Hold and heal ${n}`});
+        const offer = heal => out.push({type: 'hold', uid: bud.uid, heal, target: heal[0], pick: true, key: 'rest:' + bud.uid, at: 'part', label: `Hold and heal up to ${n}`});
         for (const p of hurt) {
           const next = n > 1 ? hurt.filter(q => q !== p || p.max - p.cond > 1) : [];
-          if (!next.length) offer([p.uid]);
           for (const q of next) offer([p.uid, q.uid]);
+          offer([p.uid]);
         }
       }
     }
@@ -1453,6 +1496,61 @@
       uncertified: preview.parts.filter((p,i) => has(s.parts[i], 'certified') && !has(p, 'certified')).map(p => def(p).name)
     };
   }
+  // A one-part (or paired) rehearsal, using the actual rules on isolated
+  // specimens. Its check never settles a test or revives a fallen body.
+  function boonTrial(s, earlier, entries) {
+    const [track,step] = entries[0].id.split('.');
+    const carrying = ['carried','ready','try','hold','late'].includes(step);
+    const responding = entries[0].role === 'action';
+    const enabled = ['try','use'].includes(step) || step === 'carried' && track !== 'occult';
+    const resolved = responding || enabled;
+    // Keep the specimen across a deferred answer. The return shows the
+    // original sign, even on a deal that doesn't contain that family.
+    const ids = [...s.parts.filter(isShown), ...s.parts.filter(p=>!isShown(p))].map(p=>p.id);
+    if (ids.length < 2) ids.push(...Object.keys(s.way.count).filter(id=>PARTS[id] && s.way.count[id].taken && !ids.includes(id)));
+    // An imported record can lack both parts and acquisition history.
+    if (!ids.length) ids.push(...Object.keys(PARTS).slice(0,2));
+    const primary = ids.find(id=>PARTS[id].work) || ids[0];
+    const same = step === 'carried' && earlier?.part;
+    const matching = same && ids.find(id=>id!==same && PARTS[id].family===PARTS[same].family);
+    const part = responding ? earlier.part : matching || same || primary;
+    const second = track === 'occult' && (responding ? earlier.second : ids.find(id=>id!==part) || part);
+    const specimen = (id,uid) => ({id,uid,shown:true,cond:Math.max(2,PARTS[id].cond),temp:0,
+      changes:[],bonus:0,fired:2,bind:null,boon:null});
+    const p = specimen(part,1);
+    const sample = {parts:[p],way:{count:{}},fx:[],log:[],test:{strength:1}};
+    const result = {part,track,enabled,resolved,body:responding ? earlier.body : s.run,
+      sign:def(p).family, source:responding ? earlier.source : ids.includes(part) ? s.run : earlier.body};
+    if (enabled) p.boon = track;
+    if (track === 'mask') {
+      result.value = printed(p);
+      result.base = def(p).value;
+      if (enabled) result.name = MASKNAME.slice(0,R.maskNameSlots).map((row,i)=>row[(result.body+i)%row.length]).join(' ');
+    } else if (track === 'glitch') {
+      let effects = 0;
+      again(sample,p,()=>effects++);
+      result.effects = effects;
+      result.gain = def(p).work?.gain || def(p).act?.gain;
+    } else if (track === 'ghost') {
+      const before = p.cond;
+      if (resolved) resolveHit(sample,p.uid);
+      result.checked = p.cond < before;
+      result.certifiable = certifiable(p);
+      result.value = partValue(sample,p);
+    } else if (track === 'occult') {
+      const q = specimen(second,2);
+      sample.parts.push(q);
+      p.cond = 1;
+      if (enabled) applyBind(sample,{uid:p.uid,target:q.uid});
+      if (resolved) resolveHit(sample,p.uid);
+      result.second = second;
+      result.bound = !!p.bind;
+      result.condition = p.cond;
+      result.counted = sample.parts.filter(x=>counts(sample,x)).length;
+      result.value = quote(sample);
+    }
+    return result;
+  }
   function channelActions(s) {
     const c = s.way.channel;
     if (!c || s.practice || s.over?.win || (!s.over && ['turning','sign'].includes(s.phase))) return [];
@@ -1489,7 +1587,7 @@
     if (a.at === 'channel' || ['assign','read','later','reply'].includes(a.type)) {
       const action = channelActions(s).find(x => x.key === a.key && x.type === a.type);
       if (!action) return s;
-      if (action.type !== 'assign') C.apply(s.way, action);
+      if (action.type !== 'assign') C.apply(s.way, action, s);
       else {
         s.way.channel.assignments[FAMILY_IDS[action.i]] = TRACK_IDS[action.track];
         if (!s.over && !s.test) {
@@ -1518,6 +1616,7 @@
     }
     checkEnd(s);
     settle(s);
+    if (root.PLEB_JOURNEY && s.test) C.earnParts(s,true);
     return s;
   }
   // After every move. A bond both of whose parts are at 0 is spent, where healing is not to bring it back.
@@ -1537,7 +1636,7 @@
     }
     return s;
   }
-  const ENGINE = {line:C.line, newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText, coveringValve, routeNotice,
+  const ENGINE = {line:C.line, boonTrial, newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText, coveringValve, routeNotice,
     sees, activeGuard, turnStop, checkAims, fieldRoll, rollNow, isShown, inPlay: isShown, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
     newWay, wayWith, turningAt, offerNow, assignmentPreview, nameOf, nameTag, nameText, floorHeld, certifiable, targetOf, signsOpen, TRACK_IDS, FAMILY_IDS};
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;

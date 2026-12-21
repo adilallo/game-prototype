@@ -499,7 +499,7 @@ test('the optional channel keeps the result, resumes a draft, and leaves a singl
   A.ok(!has(/class="badge |can-reply/));
   click({ui:'chat'});
   A.ok(has(/Boon progress/));
-  A.ok(has(/1 of 2 exchanges/));
+  A.ok(has(/1 exchange/));
   A.ok(has(/Ghost advanced/));
   A.ok(!has(/1 unread|Reply pending/));
   A.equal(app.innerHTML.match(/class="message you/g).length,3);

@@ -341,6 +341,74 @@ export function rig(scene, hud, ui, redraw, software) {
   );
   const screen = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
   screen.position.z = 1;
+  // Frame the actual speaker above the dimmed water. A separate lens
+  // leaves the crossing camera and the model's world transform intact.
+  const closeup = new T.PerspectiveCamera(40,1,0.01,40);
+  // The body choices get the same close-up framing as the speakers.
+  // Use the actual organ meshes, detached from the live HUD and sockets.
+  const study = new T.Group();
+  const bridge = new T.Mesh(new T.CylinderGeometry(.055,.055,2.2,12),lit);
+  bridge.rotation.z = Math.PI / 2;
+  let lastSample;
+  function specimenModel(element) {
+    if (element === lastSample) return study;
+    lastSample = element;
+    const {specimen,second,effect,broken} = element.dataset;
+    study.clear();
+    const pair = !!second;
+    const ids = pair ? [specimen,second] : [specimen];
+    for (const [index,id] of ids.entries()) {
+      const part = organ(id);
+      const socket = new T.Group();
+      socket.position.x = pair ? (index ? 1.18 : -1.18) : 0;
+      part.rotation.set(0.1, index ? -0.35 : 0.35,0.05);
+      if (broken==='true' && !index) {
+        part.rotation.z -= .55;
+        part.scale.multiplyScalar(.78);
+      }
+      const ring = new T.Mesh(rim,effect ? lit : gold);
+      if (effect==='ghost') ring.rotation.y = 1.22;
+      if (effect==='glitch') {
+        const repeat = ring.clone();
+        repeat.scale.setScalar(1.1);
+        socket.add(repeat);
+      }
+      socket.add(part,ring);
+      study.add(socket);
+    }
+    if (effect==='occult') study.add(bridge);
+    return study;
+  }
+  function portrait(renderer, model, assistant) {
+    const sample = document.querySelector('.encounter[open] [data-specimen]');
+    if (sample) model = specimenModel(sample);
+    const narrow = innerWidth < 760;
+    const focus = hud.current.reveal?.focus || 0;
+    const reading = narrow ? Math.min(innerHeight*0.27,innerWidth*0.6) : Math.min(innerHeight*0.56,innerWidth*0.37);
+    const height = T.MathUtils.lerp(reading, Math.min(innerHeight*0.59,innerWidth*0.89), focus);
+    const extent = sample ? (sample.dataset.second ? 5.2 : 3.1) : assistant ? 3.8 : 2.86;
+    if (sample?.closest('.part-earned')) {
+      const progress = hud.current.reveal?.progress ?? 1;
+      model.rotation.y = 0.8 * (1 - progress);
+      model.scale.setScalar(0.72 + progress * 0.28);
+    } else if (sample) {
+      model.rotation.y = 0;
+      model.scale.setScalar(1);
+    }
+    const unit = model.scale.x;
+    const distance = (sample ? 1 : unit)*extent*innerHeight/(height*2*Math.tan(Math.PI/9));
+    closeup.position.copy(model.position);
+    closeup.position.z += distance;
+    if (!assistant && !sample) closeup.position.y -= 0.49*unit;
+    closeup.setViewOffset(innerWidth,innerHeight,narrow ? 0 : innerWidth*0.24*(1-focus),
+      innerHeight*T.MathUtils.lerp(narrow ? 0.345 : 0, 0.115, focus),innerWidth,innerHeight);
+    shade.material.opacity = 0.78;
+    renderer.autoClear = false;
+    renderer.render(shade, screen);
+    renderer.clearDepth();
+    renderer.render(model, closeup);
+    renderer.autoClear = true;
+  }
   const subjects = [];
   function draw(renderer, body, camera, building) {
     if (!body && !band.children.length && !heart.visible && !coin.visible) return;
@@ -386,5 +454,5 @@ export function rig(scene, hud, ui, redraw, software) {
     }
     return 1 - treatment.t;
   }
-  return {rebuild, update, draw, locate, repair, fractures};
+  return {rebuild, update, draw, portrait, locate, repair, fractures};
 }

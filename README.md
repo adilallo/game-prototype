@@ -6,6 +6,8 @@ A browser game about building a body, wearing it out and meeting it again on the
 
 Run `npm run start:3d` and open [Harvest · The Descent](http://127.0.0.1:8093/journey.html). Drag across the water or use **WASD** to steer. Approach the scrap heap and select a part in the flesh to inspect or recover it. Choose **Travel to test** when ready. After a test, **Continue to next stop** reveals the destination. Steer up to it to use its services. Use **W/S** to move forward or back, **A/D** to steer and Space to toggle cruise. Confirm arrival at the ring with **E**. Sound starts with the speaker button.
 
+Select the shell to talk to the System assistant. After a fall, listen to the creature on the water. Open **What you know** from either conversation to see what changed.
+
 The [3D presentation guide](docs/journey.md) covers the three Depths, camera, writing, asset replacement and checks. The [2D game](game/index.html) and [3D journey](game/journey.html) share one rules engine and the same actions. The 2D page runs without the 3D assets. Each version keeps its own saves, discoveries and log. The tag `baseline-2d-5c218c4` preserves the 2D build from before the 3D work.
 
 ## Play locally

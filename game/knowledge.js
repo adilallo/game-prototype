@@ -67,7 +67,7 @@
     if (s.step > 0 || s.test?.result?.pass) keys.add('pay');
     if (s.parts.some(p => !p.shown)) keys.add('carry');
     if (s.bodies.length) keys.add('fallen');
-    if (R.thirdPartsFromBody && s.run >= R.thirdPartsFromBody) keys.add('laterParts');
+    if (R.thirdPartsFromBody && Object.keys(c.laterParts).length) keys.add('laterParts');
     if (s.bodies.some(b => b.read)) keys.add('body');
     if (c.transcript.length || s.way.inbox.length) keys.add('signal');
     if (c.transcript.some(m => m.you)) keys.add('reply');
@@ -84,13 +84,31 @@
   // sender's identity out of rules recaps, even when a reply is pending.
   const memories = new Set(['signal','reply','memory']);
   function remember(k, s, announce = false) {
+    const visited = s.test?.variant && k.visitedTests?.[s.test.variant];
+    root.PLEB_FAMILIES?.discover(k,s,announce);
+    root.PLEB_ENCOUNTERS?.remember(k,s);
+    if (announce && root.PLEB_JOURNAL && s.test?.variant && !visited && !s.practice) k.notebookFresh = true;
     for (const key of evidence(s)) {
-      if (k.seen[key]) continue;
+      // The same notebook entry grows with each pair. Refresh its dot
+      // once per addition, without replaying a discovery from an old save.
+      if (key === 'laterParts') {
+        const count = Object.keys(s.way.channel.laterParts).length;
+        const added = k.laterPartCount && count > k.laterPartCount;
+        k.laterPartCount = count;
+        if (k.seen[key] && !added) continue;
+      } else if (k.seen[key]) continue;
       k.seen[key] = true;
-      if (root.PLEB_JOURNAL) continue;
+      if (root.PLEB_JOURNAL) {
+        // Only new, readable rules qualify. The schedule previews a future
+        // test and the initial deal already populates the notebook.
+        if (announce && !s.practice && !s.intro &&
+            /^(stop:|bill:|dose:|carry$|checks$|break$|places$|fifth$|laterParts$|fallen$|boons$|gift)/.test(key))
+          k.notebookFresh = true;
+        continue;
+      }
       if (s.seen.includes(key) && !entry(key)) continue;
-      (k.recent ??= []).push(key);
-      if (announce && !memories.has(key)) (k.arrivals ??= []).push(key);
+      if (!(k.recent ??= []).includes(key)) k.recent.push(key);
+      if (announce && !memories.has(key) && !(k.arrivals ??= []).includes(key)) k.arrivals.push(key);
       k.fresh = k.recent.length;
     }
   }
@@ -112,6 +130,10 @@
     const seen = new Set([...Object.keys(k.seen), ...evidence(s)]);
     // Preview choices on the map only. They don't enter evidence, dots or the recap.
     for (const bill of meters) seen.add('bill:' + bill);
+    // Keep bookmarks for contextual rules that might only have been previewed.
+    if (root.PLEB_NOTEBOOK) for (const key of k.pins || []) {
+      if (['carry','again','look'].includes(key) || key.startsWith('bill:')) seen.add(key);
+    }
     if (s.phase === 'stop' && !s.over) {
       if (E.isOpen(s, 'look')) seen.add('look');
       if (s.stop?.thing.parts && !s.stop.thing.done) seen.add('carry');
@@ -160,7 +182,10 @@
     fact('parts','signs','Signs','The word tells you the role. The shape marks the family. Different roles can share a sign.');
     if (s.doses.length || seen.has('stop:dispensary') || s.stop?.thing.id === 'dispensary')
       fact('parts','doses','Doses','Taking a dose costs 1 Load and leaves your action available.');
-    if (seen.has('laterParts')) fact('parts','laterParts','More parts','From body ' + R.thirdPartsFromBody + ', each family has a third part in the deal and at heaps. This does not open a place.');
+    if (seen.has('laterParts')) {
+      const names = Object.keys(c.laterParts).map(id => D.PARTS[id].name);
+      fact('parts','laterParts','More parts','New bodies and scrap heaps can now include ' + names.join(', ') + '.');
+    }
     if (s.parts.filter(p => !p.shown).length > R.carryMax) {
       fact('parts','overflow','Reserve full','A boon moved extra parts into reserve. They stay yours. New parts must fit straight into view.');
     }
@@ -183,7 +208,7 @@
       add('checks','An ordinary check takes 1 Condition from a working part in view.');
       fact('checks','break','Breakage','At 0 Condition a part breaks. It still takes a place.');
     }
-    if (!opening || s.test) {
+    if (!opening || s.test || root.PLEB_ENCOUNTERS) {
       add('system','The System gives you a name and measures your value.',
         seen.has('big:harvest') ? 'Why help me build what it takes away?' : 'What does it want me to be worth?');
       add('name', tag.title ? '“' + tag.title + '”' : 'The System has left the name blank.',
@@ -213,7 +238,7 @@
         const answer = c.transcript.filter(m => m.you).at(-1);
         if (answer) fact('signal','reply','Last reply', answer.body + ' · “' + answer.line.text + '”', 'Who heard my answer?');
       }
-      if (c.talk.history.length) fact('signal','progress','Replies','Only the final reply can advance a track. The first boon needs two marks on one track. Later boons need three. You can escape without replying.');
+      if (c.talk.history.length) fact('signal','progress','Replies','Returning to a subject across bodies can earn a boon. You can escape without replying.');
       if (seen.has('memory')) fact('signal','memory','Recall','The sender brought up an earlier reply.', 'How far back can it remember?');
     }
     if (seen.has('boons')) {
@@ -306,8 +331,10 @@
       }
       const turn = [-1.5,1.4,-.7,1.2,-1,1.8][i%6];
       const memory = item.example ? `<span class="memory"><strong>${esc(item.example.where)}</strong>${esc(item.example.text)}</span>` : '';
+      const thoughts = (item.thoughts || []).map(({id, title}) =>
+        `<button class="thought-link" data-thought="${id}">${esc(title)} · In conversation ↗</button>`).join('');
       return `<div class="scrap${item.focused ? ' selected-note' : ''}${open ? ' question' : ''}${recent.has(key) ? ' discovered' : ''}" style="--order:${i};--tilt:${turn}deg;--delay:${i*32}ms">
-        ${heading ? '<b>' + icon + esc(heading) + '</b>' : ''}${esc(text)}${memory}</div>`;
+        ${heading ? '<b>' + icon + esc(heading) + '</b>' : ''}${esc(text)}${memory}${thoughts}</div>`;
     };
     // The main observation hangs from the hub on busy branches. Stagger
     // the remaining notes on either side and let their text set the height.
@@ -325,13 +352,19 @@
       <div class="fan">${sides[1]}</div>
     </div>`;
   }
-  function html(s, k, esc, emblem, meters, focus) {
+  function html(s, k, esc, emblem, meters, focus, glyph) {
     const nodes = build(s,k,meters), recent = new Set(root.PLEB_JOURNAL ? [] : k.recent);
     root.PLEB_JOURNAL?.annotate(nodes,s,k,focus);
+    const notes = root.PLEB_ENCOUNTERS?.annotate(nodes,s,k,esc,ink,glyph);
+    if (root.PLEB_NOTEBOOK) return root.PLEB_NOTEBOOK.html(s,k,nodes,notes,esc,ink,iconFor);
     const start = s.over ? 'you' : s.step === 5 && nodes.has('harvest') ? 'harvest' :
       ['act','setup'].includes(s.phase) ? 'tests' : 'you';
     const points = {...pins};
     if (!nodes.has('fallen')) points.system = ['The System',72,36,83,54];
+    if (root.PLEB_ENCOUNTERS) {
+      points.signal = ['The voice', ...points.signal.slice(1)];
+      points.system = ['Assistant', ...points.system.slice(1)];
+    }
     if (s.intro && !s.test) {
       points.stops = ['Stops',30,33,28,27];
       points.parts = ['Parts',50,33,50,44];
@@ -362,18 +395,21 @@
       const newKeys = items.map(i => i.key).filter(key => recent.has(key));
       const isNew = newKeys.length > 0;
       const size = items.length + items.filter(item => item.question).length;
-      const count = size > 1 ? `<small aria-hidden="true">${size}</small>` : '';
+      const thought = notes?.last[id];
+      const shared = notes?.sharedPins.has(id) ? '<span class="paired-mark" title="Both voices">' + ink('system') + ink('signal') + '</span>' : '';
+      const count = !notes && size > 1 ? `<small aria-hidden="true">${size}</small>` : '';
       board += `<button class="pin pin-${id}${isNew ? ' discovered' : ''}" style="--x:${x}%;--y:${y}%;--sx:${sx}%;--sy:${sy}%"
-        data-pin="${id}" data-new="${esc(newKeys.join(' '))}" aria-controls="clue-${id}" aria-expanded="false" aria-label="${name}${isNew ? ', new' : ''}">
-        <span class="plate">${ink(id)}</span><span class="pin-name">${name}${count}</span></button>`;
-      details += branches(id,items,recent,esc,emblem);
+        data-pin="${id}" ${thought ? 'data-topic-page="' + thought + '"' : ''} data-new="${esc(newKeys.join(' '))}" aria-controls="${thought ? 'reflections' : 'clue-' + id}" aria-expanded="false" aria-label="${name}${isNew ? ', new' : ''}">
+        <span class="plate">${ink(id)}${shared}</span><span class="pin-name">${name}${count}</span></button>`;
+      if (!thought) details += branches(id,items,recent,esc,emblem);
     }
     return `<dialog class="knowledge" aria-labelledby="map-title"><div class="notebook">
       <div class="map-head"><h2 id="map-title">What you know</h2><span>Body ${esc(s.run)} · Step ${esc(s.step+1)}</span>
+        ${notes?.pathButton || ''}
         <button class="map-back" hidden>← All clues</button>
         <button class="map-close" aria-label="Close map" data-ui="close" autofocus>×</button></div>
-      <div class="canvas">${lines(1)}${lines(3)}${board}${details}</div>
-      <div class="map-foot"><span>Choose a clue</span><span class="thread-key">Open question</span>
+      <div class="canvas">${lines(1)}${lines(3)}${board}${details}${notes?.reader || ''}</div>
+      <div class="map-foot"><span>Choose a clue</span><span class="thread-key">Open question</span>${notes?.shortcut || ''}
         <button data-ui="forget">Forget everything</button></div>
     </div></dialog>`;
   }
@@ -394,15 +430,19 @@
     svg.innerHTML = paths.join('');
   }
 
-  function mount(dialog, close, onRead, initialPin) {
+  function mount(dialog, close, onRead, initialPin, savePins) {
+    if (root.PLEB_NOTEBOOK) return root.PLEB_NOTEBOOK.mount(dialog,close,initialPin,savePins);
     const board = dialog.querySelector('.canvas');
     const back = dialog.querySelector('.map-back');
     const buttons = board.querySelectorAll('[data-pin]');
+    const reader = board.querySelector('#reflections');
+    const trail = reader?.querySelector('[data-page="path"]');
+    const showPath = trail && root.PLEB_PATH.mount(trail);
     const hint = dialog.querySelector('.map-foot span');
     let active, branch;
     const observer = new ResizeObserver(() => {
       if (!dialog.isConnected) observer.disconnect();
-      else if (branch && branch.querySelector('svg.threads').getClientRects().length) drawBranch(branch);
+      else if (branch && branch.querySelector('svg.threads')?.getClientRects().length) drawBranch(branch);
     });
     function collapse() {
       observer.disconnect();
@@ -410,14 +450,36 @@
       branch.hidden = true;
       dialog.scrollTop = 0;
       active.setAttribute('aria-expanded','false');
-      board.classList.remove('expanded');
+      board.classList.remove('expanded', 'reflecting');
       back.hidden = true;
       hint.textContent = 'Choose a clue';
       for (const pin of buttons) pin.inert = false;
       active.focus({preventScroll:true});
       active = branch = null;
     }
-    function expand(pin) {
+    function read(id, visit) {
+      for (const page of reader.querySelectorAll('[data-page]')) {
+        page.hidden = page.dataset.page !== id;
+        for (const detail of page.querySelectorAll('details')) detail.open = false;
+      }
+      for (const tab of reader.querySelectorAll('nav > [data-thought]'))
+        tab.setAttribute('aria-current', String(tab.dataset.thought === id));
+      dialog.scrollTop = 0;
+      if (id === 'path') {
+        showPath(visit);
+        reader.querySelector('.my-path h3').focus({preventScroll:true});
+        return;
+      }
+      const entry = visit && reader.querySelector('[data-visit="' + visit + '"]');
+      if (entry) {
+        for (let parent = entry.closest('details'); parent; parent = parent.parentElement.closest('details'))
+          parent.open = true;
+        entry.tabIndex = -1;
+        entry.focus({preventScroll:true});
+        entry.scrollIntoView({block:'center', behavior:'instant'});
+      } else reader.querySelector('article:not([hidden]) h3').focus({preventScroll:true});
+    }
+    function expand(pin, page = pin.dataset.topicPage) {
       if (pin.dataset.new) {
         if (!onRead(pin.dataset.new.split(' '))) return;
         pin.dataset.new = '';
@@ -432,6 +494,10 @@
       back.hidden = branch.hidden = false;
       hint.textContent = 'Click the center to return';
       dialog.scrollTop = 0;
+      if (page) {
+        board.classList.add('reflecting');
+        return read(page);
+      }
       observer.observe(branch);
       const selected = branch.querySelector('.selected-note');
       if (selected) selected.scrollIntoView({block:'center', behavior:'instant'});
@@ -443,6 +509,17 @@
     };
     dialog.onclick = e => {
       if (e.target === dialog) return close();
+      const link = e.target.closest('[data-thought]');
+      const topic = link?.dataset.thought;
+      const clue = e.target.closest('[data-clue]')?.dataset.clue;
+      if (topic && branch === reader) return read(topic, link.dataset.revisit);
+      if (topic || clue) {
+        if (active) collapse();
+        if (topic === 'path') return expand(board.querySelector('[data-pin="signal"]'), topic);
+        const target = clue ? board.querySelector('[data-pin="' + clue + '"]') :
+          board.querySelector('[data-topic-page="' + topic + '"]') || board.querySelector('[data-pin="system"]');
+        return expand(target, topic);
+      }
       const pin = e.target.closest('[data-pin]');
       if (active && (pin || e.target === back || e.target === board)) collapse();
       else if (pin) expand(pin);

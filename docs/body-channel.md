@@ -11,7 +11,7 @@ Run `npm start` from this checkout. Open [the game](http://127.0.0.1:8079/) in a
 5. Check **Dev → Conversation trace** and the [big test log](http://127.0.0.1:8079/log.html). Opening Dev alone leaves the run unassisted. Practice has no channel.
 6. After escape, **Messages** shows read-only history and **Review run** opens the log. During play, expand the last turn or **What happened** to inspect recent events. The big test summaries persist across games.
 
-Messages opens in a floating window over the game. The numbered badge marks new arrivals without opening the window. Each run remembers how many System notices have been seen. Opening the chat reads the pending question once. Closing it, reloading or waking keeps your place. Open **What you know** to review discoveries. The eye marks the System’s performance reviews. Purple dashed lines and the signal icon mark the other sender. Your replies are indented with a dark right edge. Each filled dot represents the final reply of one exchange on that track. The first boon takes two, then each remaining track needs three, keeping any earlier progress. A connection changes the next opening and fills no dot. The outcome appears below the final reply.
+Messages opens in a floating window over the game. The numbered badge marks new arrivals without opening the window. Each run remembers how many System notices have been seen. Opening the chat reads the pending question once. Closing it, reloading or waking keeps your place. Open **What you know** to review discoveries. The eye marks the System’s performance reviews. Purple dashed lines and the signal icon mark the other sender. Your replies are indented with a dark right edge. Only a completed exchange adds a mark to its final track. The third exchange lets you explore a new subject. New questions from Bodies 5 and 6 can grant the first boon on a track with at least three marks including the new one. From Body 7 two suffice. Later boons require three, keeping earlier progress. The offer threshold stays with the saved question. A connection changes the next opening and earns no mark. The outcome appears below the final reply.
 
 ## For the writing session
 
@@ -26,7 +26,7 @@ New messages use provisional track and branch labels until the writing session s
 | 2 | glitch | twice |
 | 3 | occult | bind |
 
-Each track has a topic, an intermediate `via` line, a first landing `Start`, middles `A` and `B`, and endings `A1`, `A2`, `B1`, `B2`. The first boon goes straight from Start to an ending. A callback such as `mask.callback.B1` displays “Recall Mask · B1” and points to the original exchange. A connection uses `reply.link` and supplies two topics. The next opening remembers both.
+Each track has a topic, an intermediate `via` line, a first landing `Start`, middles `A` and `B`, and endings `A1`, `A2`, `B1`, `B2`. The second mark sets the branch. It stays in place while you wait for an ending. A first boon earned on the second mark goes straight from Start to an ending. A callback such as `mask.callback.B1` displays “Recall Mask · B1” and points to the original exchange. A connection uses `reply.link` and supplies two topics. The next opening remembers both.
 
 In Dev, each completed exchange has a one-based `run` number. Use `sent`, `opened`, `steps[].body` and `answered` for bodies and attempts. Within a step, `choices` preserves sibling order and `choice` is the exact selection, including `link` or `end2:3`. Use `selected.id` to find the line. The normalized `route` alone cannot distinguish alternate endings. Follow `reference.exchange` for a follow-up, `choices[].from` for a returning option, `choices[].callback` for the resolved exchange and `link.from` for a connection. An unopened message and its plan live in `pending`. The trace is for development and can reveal unread content.
 
@@ -46,7 +46,7 @@ The [route fixture](../tests/channel.test.js) uses layout 24. Exchange 1 is an e
 | 2 | Occult / Ghost / Mask | 0 · `mask.via` |
 | 3 | Mask · Start / Ghost · Start | 1 · `ghost.Start` |
 
-The saved route is `[2,0,1]`. Ghost alone starts, with counts `[0,1,0,0]`. No boon is awarded. For a callback, see exchange 5 in the six-body test. It follows up on exchange 1, recalls Mask B1 from exchange 3 and offers Occult A1, Occult A2 and Ghost Start.
+The saved route is `[2,0,1]`. Ghost alone starts, with counts `[0,1,0,0]`. No boon is awarded. In the six-body test, exchange 5 follows up on exchange 1. Exchange 6 earns Mask A1 and exchange 7 can recall it.
 
 ## Persistence and integration decisions
 

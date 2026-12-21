@@ -15,6 +15,18 @@ export function position(s) {
   return start;
 }
 
+// Place the wreck in the same stretch of water on every crossing. Older
+// tags only saved the step, so use the inlet between its approach and stop.
+export function restingPlace(step, tag) {
+  const start = step * stride;
+  if (!tag.phase) return start - 2;
+  if (tag.phase === 'passage' && Number.isFinite(tag.distance)) return tag.distance;
+  if (tag.phase === 'result' && tag.turns && tag.turn)
+    return position({step, phase:'act', turn:tag.turn, turns:tag.turns});
+  if (tag.phase === 'act' && !tag.turns) return start + length;
+  return position({...tag, step});
+}
+
 // Follow the same waterway in practice without creating a saved crossing.
 // Replacing a stop changes the building at the same point on the route.
 export function practicePassage(from, to, origin) {

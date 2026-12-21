@@ -65,7 +65,11 @@
       const other=shuffle(all.filter(t=>!path.includes(t)));
       let choices;
       if(i===0)choices=all;
-      else if(form==='converge')choices=endings;
+      else if(form==='converge'){
+        // Return to either earlier subject or take the conversation elsewhere.
+        const familiar=[...new Set(endings)];
+        choices=[...familiar,...[a,...other].filter(t=>!familiar.includes(t)).slice(0,3-familiar.length)];
+      }
       else if(form==='simple')choices=[a,...other.slice(0,draw()<0.5?1:2)];
       else if(form==='extended'){
         choices=i===1 ? other.slice(0,draw()<0.5?2:3) : [b,...other.slice(0,draw()<0.5?1:2)];
@@ -100,7 +104,7 @@
     return state.held.includes(source) && !state.held.includes(target) &&
       !state.history.some(h=>h.callback===source && h.next===target);
   }
-  function deal(state,version){
+  function deal(state,version,goal=3){
     const open=all.filter(t=>!state.held.includes(t));
     if(!open.length)return {form:'complete',length:0,branches:{}};
     const base=basePlan(state,version);
@@ -115,7 +119,14 @@
       if(path.length===length-1){
         const allowed=choices.filter(t=>targets.includes(t));
         const ends=allowed.length?allowed:targets;
-        const replies=ends.flatMap(t=>state.counts[t]+1===(state.held.length?3:2)?[t,'end2:'+t]:[t]);
+        // Make a familiar subject available once it can lead to a first
+        // boon. Leave the other options intact and never score a detour.
+        const ready=t=>goal>0 && state.counts[t]+1>=goal;
+        if(!state.held.length && !ends.some(ready)){
+          const familiar=state.history.findLast(h=>ready(h.next));
+          if(familiar)ends.push(familiar.next);
+        }
+        const replies=ends.flatMap(t=>ready(t)?[t,'end2:'+t]:[t]);
         if(!eligible.length && choices.includes(LINK) && !last){
           const pair=connection(state,path)?.pair;
           if(pair && pair.every(t=>open.includes(t)))replies.push(LINK);
@@ -132,7 +143,7 @@
       replies.forEach(t=>build([...path,t]));
     }
     build([]);
-    return {form:last?'last':base.form,length,branches,returns:base.returns};
+    return {form:last?'last':base.form,length,branches,returns:base.returns,goal};
   }
   function options(plan,route){return plan.branches[route.join('/')]??[]}
   function recall(state,plan,prefix,t){
@@ -160,7 +171,7 @@
     }
     return null;
   }
-  function resolve(state,route){
+  function resolve(state,route,plan){
     const reply=route.at(-1);
     const alternate=typeof reply==='string' && /^end2:[0-3]$/.test(reply);
     const end=alternate?Number(reply.slice(-1)):reply;
@@ -169,15 +180,16 @@
     const counts=state.counts.slice();
     if(!all.includes(next)||(!link && state.held.includes(next)))throw Error('Invalid ending');
     if(!link)counts[next]++;
-    const goal=state.held.length?3:2;
-    const offer=!link && counts[next]>=goal ? next : null;
+    // A saved deal without a goal was made under the original rules.
+    const goal=plan?.goal ?? (state.held.length?3:2);
+    const offer=!link && goal>0 && counts[next]>=goal ? next : null;
     if(alternate && offer===null)throw Error('No ending available');
     if(link)return {counts,next,offer,link};
     const prefix=route.slice(0,-1);
     const callback=prefix.find(t=>canRecall(state,t,next));
     const previous=state.history.findLast(h=>h.next===next && h.node);
-    // The second point selects the middle. The first boon combines that
-    // decision and the final leaf in the same reply.
+    // Keep the branch chosen on the second visit even if the player
+    // explores the same subject several times before an ending is available.
     const branch=counts[next]===2 ? (prefix.some(t=>t!==next) || previous?.callback!==undefined?'B':'A') : previous?.node;
     const node=offer!==null?branch+(alternate?'2':'1'):counts[next]===1?'Start':branch;
     return {counts,next,offer,link,node,callback};
@@ -189,7 +201,7 @@
       prefix.push(t);
     }
     if(!prefix.length || options(plan,prefix).length)throw Error('Incomplete dialogue branch');
-    const {counts,next,offer,link,node,callback}=resolve(state,route);
+    const {counts,next,offer,link,node,callback}=resolve(state,route,plan);
     const held=offer===null?state.held:[...state.held,offer];
     const last=state.history.at(-1);
     const h={run:state.history.length+1,opening:last?.link?.pair??(last?[last.next]:[]),

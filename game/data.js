@@ -59,6 +59,8 @@
 
     // ---- signs, boons and the name. Turning thresholds only finish legacy saves.
     familySigns: true,        // a sign for its family on every card. Andy's.
+    firstBoonFromBody: 5,     // the voice can offer a first boon on a third answer on one track
+    firstBoonEaseBody: 7,     // a second answer on a track can now earn that first boon
     speaksToOffer: 3,         // times you speak a way before the voice offers its boon
     offerFloorTalks: 4,       // by this many talks with no boon ever offered, the voice offers the way you have spoken most. Once. 0 = off
     onePerBoon: true,         // Andy: in one body, at most one shown part of a sign that carries a boon. A sign with no boon has no limit
@@ -81,7 +83,7 @@
 
     // ---- Parts and market. The defaults describe the playable.
     rollOnUsedPart: true,     // the market roll lands on the part you use, once a turn. false = pt048: it moves every part with a market number
-    thirdPartsFromBody: 3,    // before this body, the deal and the heaps hold only the first two parts of each sign. 0 = all 18 from the start
+    thirdPartsFromBody: 6,    // 2D first pair, plus one body per unearned place. 3D uses family milestones. 0 = all available
     signSwap: true,           // Payroll Spool and Severance Clutch trade signs
     worthTrial: true,         // worth 3, 4 or 5 by part (see PARTS)
     conditionTrial: true,     // Condition 2 if you press it, 3 if it works by itself, 4 if its own use costs it Condition
@@ -135,7 +137,7 @@
     vault:    {name: 'Pharmacopeia Vault', word: '[word for Pharmacopeia Vault]', family: 'Inheritance', role: 'support',  value: 5, cond: 3, market: 0, late: true,
                passive: {type: 'keepdose'}, withDose: true, text: 'Comes with a dose if you have room. Keeps the first dose you use each test.'},
     bud:      {name: 'Resting Bud', word: '[word for Resting Bud]',        family: 'Habitat',     role: 'support',  value: 3, cond: 3, market: 0,
-               passive: {type: 'rest', heal: 2}, text: 'Once each test, when you hold: heal 2 Condition, each on a part you choose.'},
+               passive: {type: 'rest', heal: 2}, text: 'Once each test, Hold to heal up to 2 Condition on one or two parts.'},
     tender:   {name: 'Tender Engine', word: '[word for Tender Engine]',      family: 'Yield',       role: 'support',  value: 4, cond: 3, market: 0,
                free: {type: 'rebid'}, text: 'Once each test, before you act: roll the market again.'},
     metabolic: {name: 'Metabolic Reserve', word: '[word for Metabolic Reserve]', family: 'Habitat',     role: 'defender', value: 4, cond: 2, market: 0, late: true,
@@ -150,7 +152,7 @@
   };
   applyPartVariants();
 
-  // The six families (IDEOLOGICAL_FAMILIES.md §3). The player never sees a family name: only its sign (SIGNS, below).
+  // The six families (IDEOLOGICAL_FAMILIES.md §3). The journey reveals a sign when two different members share a body.
   // The System's name for you, one a body, from waking:
   //   [trait of the second family it saw] [name of the family it saw most] · [a word for each working part in view] . [a line from your highest bill]
   // It does nothing for you. demand: only with RULES.nameAsks on, the one thing it asks at a big test (see DEMANDS).
@@ -227,7 +229,14 @@
 
   // The four ways. A way is how you speak at a turning. It is never named, counted or marked on the page.
   // Its boon is in BOONS.
-  const TRACKS = {mask: {}, ghost: {}, glitch: {}, occult: {}};
+  // A track can bring forward a part that echoes its boon. The sign the
+  // player actually chose for that boon takes precedence over these defaults.
+  const TRACKS = {
+    mask:   {parts:['shunt','relay']},    // redirect scrutiny or raise the value of others
+    ghost:  {parts:['transit','shunt']},  // bypass a stop or a check
+    glitch: {parts:['clutch','metabolic']}, // a second action or two effects in one
+    occult: {parts:['relay','vault']}     // share a gain or keep something for later
+  };
 
   // Legacy turnings only. Preserve the lines and order to finish saved exchanges.
   // It is one conversation with one voice, only at a turning. The voice is never named and the System never notices it.

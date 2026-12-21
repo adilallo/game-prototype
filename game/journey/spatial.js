@@ -11,16 +11,6 @@ const make = (tag, cls, text) => {
   return node;
 };
 const dialog = () => document.querySelector('dialog[open]');
-function introObject(p) {
-  const d = window.PLEB_DATA.PARTS[p.id];
-  const node = make('div', 'card part ' + d.role);
-  node.dataset.model = p.id;
-  const nums = make('div', 'nums');
-  nums.append(make('b', 'val', p.value));
-  node.append(make('div', 'name', d.name), nums, make('div', 'card-top', d.role), make('div', 'text', d.text));
-  return node;
-}
-
 export function spatialHUD(hud, redraw) {
   let slots = [],
     selection = null,
@@ -137,20 +127,41 @@ export function spatialHUD(hud, redraw) {
     close.onclick = () => choose(null);
     info.append(close, make('h2', '', title));
     const top = element.querySelector('.card-top');
-    const condition = element.querySelector('.hearts')?.getAttribute('aria-label');
-    const value = element.querySelector('.val')?.textContent;
-    const note = element.querySelector('.val-note')?.textContent;
-    const details = make('details', 'part-notes');
-    details.append(make('summary', '', 'Details'));
-    if (top) details.append(top);
-    if (value)
-      details.append(make('div', 'vitals', ['Value ' + value, note, condition].filter(Boolean).join('   ·   ')));
-    for (const e of element.querySelectorAll('.text,.change,.flags,.card-actions')) info.append(e);
-    // The matching diamond is already on the part and in the turn readout.
-    for (const flag of info.querySelectorAll('.flag.dark')) {
-      if (flag.textContent === 'Check lands here') details.append(flag);
+    const sign = top.querySelector('.sign-box');
+    if (sign) {
+      const family = window.PLEB_DATA.PARTS[id].family;
+      const label = make('span', 'part-family', family);
+      label.append(sign);
+      top.append(label);
     }
-    if (details.children.length > 1) info.append(details);
+    const cost = top.querySelector('.cost');
+    // The action already quotes the price when the part is ready to use.
+    if (cost && element.querySelector('.card-actions :is([data-key^="work:"], [data-key^="act:"], [data-key^="dose:"]) .cost'))
+      cost.remove();
+    info.append(top);
+    const value = element.querySelector('.val');
+    const condition = element.querySelector('.hearts');
+    const note = element.querySelector('.val-note');
+    if (value && condition) {
+      const description = ['Value ' + value.textContent, note?.textContent, condition.getAttribute('aria-label')];
+      if (element.querySelector('.checktoken')) description.push('Check lands here');
+      hit.setAttribute('aria-description', description.filter(Boolean).join(', '));
+      // Keep the original counters on the models for previews and repairs.
+      // The pocket hides them on small screens. Show the usable value here.
+      if (place === 'reserve') {
+        const stats = make('span', 'carried-stats');
+        const amount = make('b', 'guide-coin', value.textContent);
+        amount.setAttribute('aria-label', 'Value ' + value.textContent);
+        stats.append(amount, condition.cloneNode(true));
+        top.append(stats);
+      } else if (note && !value.classList.contains('off')) {
+        top.append(make('span', 'adjustment', 'Value ' + note.textContent.replace('from ', '') + ' → ' + value.textContent));
+      }
+    }
+    for (const e of element.querySelectorAll('.text,.change,.flags,.card-actions')) info.append(e);
+    for (const flag of info.querySelectorAll('.flag.dark')) {
+      if (flag.textContent === 'Check lands here') flag.remove();
+    }
     // A separate button never participates in targeting or E-to-confirm.
     if (place !== 'offer' && app.querySelector('[data-ui="panel"]')) {
       const link = make('button', 'object-note', 'What you know ↗');
@@ -173,6 +184,11 @@ export function spatialHUD(hud, redraw) {
     const fallback = make('span', 'flat-object');
     fallback.innerHTML = window.PLEB_ICON(window.PLEB_DATA.DOSES[id] ? 'stop:dispensary' : id);
     pedestal.append(fallback);
+    if (sign) {
+      const badge = sign.cloneNode(true);
+      badge.setAttribute('aria-hidden', 'true');
+      pedestal.append(badge);
+    }
     hit.disabled = element.classList.contains('gone') ||
       (hud.current.intro === 'lesson' && (app.dataset.lesson === 'replace'
         ? !element.hasAttribute('data-pick') : !info.querySelector('[data-key]')));
@@ -245,7 +261,7 @@ export function spatialHUD(hud, redraw) {
     };
     row(
       'active',
-      intro ? s.parts.map(introObject) : [...source.querySelectorAll('.zone:not(.under) [data-part]')]
+      intro ? [...intro.querySelectorAll('[data-part]')] : [...source.querySelectorAll('.zone:not(.under) [data-part]')]
     );
     if (intro) intro.remove();
     if (source) {

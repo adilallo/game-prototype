@@ -123,7 +123,8 @@ function bank(index) {
       rocks.push([x, 0, z, 1 + random() * 3, 3 + random() * 13, 2, random() * 0.3, random(), side * 0.18]);
     }
     for (let i = 0; i < 20; i++) {
-      const x = side * (2 + random() * 2.8),
+      // Keep the water around the tagged shells clear of the tallest reeds.
+      const x = side * (2.55 + random() * 2.25),
         z = random() * 14 - 7,
         y = 0.08 + (Math.abs(x) - 2) * 0.38;
       const s = 0.12 + random() * 0.87;

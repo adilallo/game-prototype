@@ -525,11 +525,21 @@
 }
 .insight .card-top,
 .insight .role,
-.insight .vitals,
 .insight .na,
 .insight .change,
 .insight .cost {
   color: var(--ice);
+}
+.spatial .insight .change {
+  background: #291834de;
+  padding: 6px 9px;
+  font: 500 13px/1.4 var(--title);
+  border-left: 2px solid var(--gold);
+  color: var(--snow);
+}
+.insight .change b {
+  color: var(--gold);
+  margin-right: 4px;
 }
 .insight .role {
   display: flex;
@@ -540,7 +550,6 @@
   background: #ffedd9;
   border-radius: 4px;
 }
-.insight .vitals,
 .insight .card-top {
   font: 12px/1.5 var(--mono);
 }
