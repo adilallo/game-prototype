@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two voices · Dialogue</title>
+<link rel="stylesheet" href="board.css?v=7">
+</head>
+<body>
+<header>
+ <button id="outline" title="Toggle section index" aria-label="Toggle section index"><svg width="23" height="23" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+ <div class="brand">Two voices <span>/</span> <b>Dialogue</b></div>
+ <div class="searchbox"><svg width="18" height="18" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+ <input id="search" type="search" autocomplete="off" placeholder="Find a line" aria-label="Search the dialogue"><kbd>/</kbd>
+ <div id="results" hidden></div></div>
+ <button id="edits">Edits · 0</button>
+ <a id="readView" href="../" target="_blank" rel="noopener">Reading view ↗</a>
+ <button id="help" aria-label="How to use the map" title="How to use the map">?</button>
+</header>
+<main>
+ <aside id="index">
+   <div class="routeLinks"><a href="../connected.html" target="_blank" rel="noopener">Play conversation ↗</a>
+    <a id="switchView" href="?view=connected">Connected map →</a></div>
+   <div class="overview"><b>Exchanges</b><small id="counts"></small></div>
+   <div id="list"></div>
+   <a id="comparison" href="?compare=3d#3d.prompt.fall.0">3D reference →</a>
+   <div id="key"></div>
+ </aside>
+ <section id="stage" aria-label="Text map">
+  <canvas tabindex="0" id="map" aria-label="Narrative Atlas. Drag to pan, scroll to zoom. Search for text or select a section to navigate."></canvas>
+  <div class="strip"><button id="back" title="Previous view" aria-label="Previous view">←</button><button id="home" title="Return to the first exchange">The fall</button>
+   <button id="wires" aria-pressed="false" title="Show links between sections and shared menus"><svg width="19" height="18" viewBox="0 0 24 24"><path d="M2 6h3c8 0 6 12 14 12h3m-20 0h3C13 18 11 6 19 6h3M18 3l4 3-4 3m0 6 4 3-4 3"/></svg>All links</button></div>
+  <div id="zoom"><button id="minus" aria-label="Zoom out">−</button><button id="percent" title="Actual size">100%</button><button id="plus" aria-label="Zoom in">+</button><button id="fit" title="Fit full board (F)" aria-label="Fit full board"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></svg>Fit all</button></div>
+  <div id="hint">Drag to pan · Scroll to zoom · Double-click to edit</div>
+  <canvas id="mini" aria-label="Overview. Click or drag to relocate."></canvas>
+  <button id="exit" hidden>← Full board</button>
+ </section>
+ <aside id="detail" hidden></aside>
+</main>
+<dialog id="editor" aria-labelledby="editorTitle">
+ <small id="editorSection"></small><h2 id="editorTitle">Edit text</h2>
+ <textarea id="writing" aria-label="Line text" rows="5" autofocus></textarea>
+ <p id="scope"></p>
+ <details id="original"><summary>Original text</summary><p></p><button id="restore">Use original</button></details>
+ <p id="saveError" role="alert"></p>
+ <div class="editRow"><button id="cancel">Cancel</button><button class="save" id="save">Save changes</button></div>
+</dialog>
+<dialog id="revisions" aria-labelledby="editsTitle"><form method="dialog"><button class="close" aria-label="Close edits">×</button></form>
+ <h2 id="editsTitle">Local edits</h2><p id="editHelp"></p>
+ <button id="export">Download edits (.json)</button>
+ <div id="editedLines"></div>
+</dialog>
+<dialog id="info"><form method="dialog"><button class="close">×</button></form>
+<h2>Reading the dialogue</h2>
+<p><b>Play conversation</b> follows five rounds and, if you discover a boon, a return in a sixth body. The connected map groups them in play order. Select a line and use <b>Preview in play</b> to see a sample path reaching it. Shared lines use the same edits in both maps.</p>
+<p>Read from left to right. A fork shows alternatives. The voice can recall the first exchange. In Mask, follow “Ask me again” back to the question to try a different role. In Ghost, the first conversation changes what the voice asks in “Between us”. In Glitch, “The other answer” lets you follow one of the two replies you passed over. In Occult, follow a request from “Where I fell” into the next body, then choose whether to keep pretending.</p>
+<p>Open <b>Reading view</b> for the complete script with the conditions on each reply. Double-click a line to edit it. Changes stay in this browser and can be downloaded under <b>Edits</b>.</p>
+<p>Drag to pan, scroll to zoom, press F to fit the board or / to search. The 3D reference is a separate snapshot.</p>
+</dialog>
+<script src="../framework.js?v=dialogue-11"></script>
+<script src="../connected.js?v=9"></script>
+<script src="../drafts.js?v=dialogue-2"></script>
+<script src="journey-text.js?v=dialogue-2"></script>
+<script src="three.js?v=dialogue-2"></script>
+<script src="graph.js?v=dialogue-3"></script>
+<script src="board.js?v=dialogue-7"></script>
+</body></html>

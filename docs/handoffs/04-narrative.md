@@ -1,5 +1,7 @@
 # Narrative handoff · When the story reaches the player
 
+> Historical handoff. For the current direction on both speakers, player interaction, Opacity and narrative resolution, use [The voice and the player](../../design/narrative/voice.md). The suggested ending remains exploratory.
+
 For Andy to bring to **Clarify narrative track progression**. December 14, 2026. **Review draft. Wait for confirmation before making changes.** This is a parallel design investigation. Keep the experiment in [design/narrative](../../design/narrative/) and [design/README.md](../../design/README.md). The playable remains independent. Read [AGENTS.md](../../AGENTS.md), [development notes](../development.md) and the [shared boundaries](README.md#shared-boundaries). Preserve the outstanding canvas edits and deletions. Check the live working state before starting.
 
 ## The design question

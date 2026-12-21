@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Connected Atlas wording</title>
+<script src="framework.js"></script>
+<script src="connected.js"></script>
+<script src="drafts.js"></script>
+<script src="atlas/graph.js"></script>
+<script>
+// A one-way, local author preview. Only the exact playable origin receives
+// wording for the connected graph. Never send the draft store or game data.
+if (window.parent !== window && location.origin === 'http://127.0.0.1:8072') {
+  const game = 'http://127.0.0.1:8093';
+  const graph = narrativeGraph(connectedBlueprint);
+  function publish(){
+    const edits = [];
+    for (const {id, text} of graph.nodes) {
+      const draft = drafts.display(text);
+      if (draft !== text) edits.push([id, text, draft]);
+    }
+    window.parent.postMessage({type:'connected-wording', edits}, game);
+  }
+  drafts.watch(publish);
+  publish();
+}
+</script>

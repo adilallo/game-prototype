@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two voices · Branch reader</title>
+<link rel="stylesheet" href="canvas.css?v=arcs-1">
+<style>
+main{max-width:760px}
+#passage,#choices button{margin-top:12px}
+#choices button{display:block;width:100%;text-align:left;overflow-wrap:anywhere}
+#choices small{margin-bottom:4px}
+#passage p{font:24px/1.4 Georgia,serif;margin:12px 0}
+#passage{border-top:3px solid var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Branch reader</h1><a href="./">Reading view ↗</a></header>
+<p class="intro">Follow any connection, including conditional choices. This reading view skips game rules and leaves your playthrough in place.</p>
+<div class="row"><button id="back">← Back</button><a id="find" target="_blank" rel="noopener">Edit on map ↗</a></div>
+<section aria-live="polite" class="voice" id="passage"></section>
+<div id="choices"></div>
+</main>
+<script src="framework.js?v=dialogue-11"></script>
+<script src="drafts.js?v=dialogue-2"></script>
+<script src="atlas/journey-text.js?v=dialogue-2"></script>
+<script src="atlas/three.js?v=dialogue-2"></script>
+<script src="atlas/graph.js?v=dialogue-2"></script>
+<script>
+(()=>{
+  const compare=new URLSearchParams(location.search).get('compare')==='3d';
+  if(!compare){location.replace('./'+location.hash);return}
+  const graph=narrativeGraph(blueprint,compare?mapJourney:null);
+  const find=document.getElementById('find'),back=document.getElementById('back');
+  const passage=document.getElementById('passage'),choices=document.getElementById('choices');
+  function show(){
+    let node;
+    try{node=graph.ids.get(decodeURIComponent(location.hash.slice(1)))}catch{}
+    if(!node){passage.textContent='Unknown passage.';choices.replaceChildren();find.href='atlas/';return}
+    const group=graph.groups.find(g=>g.id===node.section);
+    back.disabled=!history.state?.branch;
+    find.href='atlas/'+(compare?'?compare=3d':'')+'#focus/'+encodeURIComponent(node.id);
+    passage.classList.toggle('signal',node.role==='voice');
+    passage.innerHTML='<div class="tag"></div><p>'+drafts.html(node.text)+'</p>';
+    passage.firstChild.textContent=graph.roles[node.role]+' · '+group.part+' / '+group.title;
+    choices.replaceChildren();
+    if(!node.outgoing.length)choices.textContent='End of branch';
+    for(const {b,conditions} of node.outgoing){
+      const button=document.createElement('button');
+      button.innerHTML='<small></small>'+drafts.html(b.text);
+      button.firstChild.textContent=graph.roles[b.role]+' · '+conditions.join(' / ');
+      button.onclick=()=>{
+        history.pushState({branch:true},'','#'+encodeURIComponent(b.id));
+        show();window.scrollTo(0,0);
+      };
+      choices.append(button);
+    }
+  }
+  back.onclick=()=>history.back();
+  window.onpopstate=show;
+  drafts.watch(show);
+  show();
+})();
+</script>
+</body></html>

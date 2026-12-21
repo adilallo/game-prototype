@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two voices · Connected conversation</title>
+<link rel="stylesheet" href="reading.css?v=5">
+<link rel="stylesheet" href="connected.css?v=3">
+</head>
+<body>
+<header>
+  <a id="atlas" href="atlas/?view=connected" target="_blank" rel="noopener">Narrative Atlas ↗</a>
+  <span>Two voices</span>
+  <a href="./">Individual exchanges</a>
+</header>
+<main>
+  <div class="tools">
+    <button id="undo" disabled>← Back</button>
+    <button id="review" aria-haspopup="dialog">Transcript</button>
+    <button id="reset">Start over</button>
+  </div>
+  <div id="example" hidden>Atlas preview with sample choices. <a href="connected.html">Play from the beginning</a></div>
+  <article id="scene" aria-live="polite" tabindex="-1"></article>
+  <div id="guide">
+    Choose a reply to continue. Select a line to edit it in the Atlas.
+    <details><summary>Start just before a boon</summary>
+      <p>Each example starts in round five. Open the transcript to see the earlier choices. These scenes use an example sign for each body.</p>
+      <nav aria-label="Sample conversations">
+        <a href="#try/mask">Mask</a><a href="#try/ghost">Ghost</a><a href="#try/glitch">Glitch</a><a href="#try/occult">Occult</a>
+        <a href="boon-readings.html">Compare ten readings ↗</a>
+      </nav>
+    </details>
+  </div>
+</main>
+<dialog id="history" aria-labelledby="historyTitle">
+  <form method="dialog"><h2 id="historyTitle">Your conversation</h2><button>Close</button></form>
+  <div id="log"></div>
+</dialog>
+<script src="framework.js?v=dialogue-11"></script>
+<script src="connected.js?v=9"></script>
+<script src="drafts.js?v=dialogue-2"></script>
+<script src="atlas/graph.js?v=dialogue-3"></script>
+<script src="connected-reader.js?v=4"></script>
+</body>
+</html>
