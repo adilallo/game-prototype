@@ -84,7 +84,9 @@ A new body can give the player evidence that the Voice remembers them. If the pl
 
 The save retains the original exchanges for branching, resuming and replay. A pending exchange from the pre-Atlas draft stays archived. A recorded current or previous fall allows the Atlas opening to begin. Otherwise it waits for the next fall.
 
-The connected Atlas is the source of the 3D conversation. Run `node tools/export-conversation.cjs /path/to/design/narrative` in the 3D checkout after changing the authored source. Add `--check` to compare without writing. The export includes the Atlas reader, all sections, original IDs, speaker labels, text, conditions, body actions and outcomes. The ordinary playable uses the export and requires no design server.
+The connected Atlas is the source of the 3D conversation. Run `node tools/export-conversation.cjs design/narrative` from the repository root after changing the authored source. Add `--check` to compare without writing. The export includes the Atlas reader, all sections, original IDs, speaker labels, text, conditions, body actions and outcomes. The ordinary playable uses the export and requires no design server.
+
+[Harvest · The Descent](https://adilallo.github.io/game-prototype/) runs from the root of the `gh-pages` branch. Publish a snapshot of the checked `game/` directory there with `journey.html` also serving as `index.html` and an empty `.nojekyll` file. Keep the local 2D entry point on `main`. Publishing is separate from merging a change to `main`.
 
 For local writing sessions, open [Play with Atlas edits](http://127.0.0.1:8093/journey.html?atlas=1) in the same browser as the [connected Atlas](http://127.0.0.1:8072/narrative/atlas/?view=connected). This address uses the usual 3D save. With both servers running it previews edits and restorations on the current dialogue and choices. The transcript keeps the text recorded when each line was spoken. The preview accepts only text for matching line IDs and original wording. Structural changes still require an export.
 

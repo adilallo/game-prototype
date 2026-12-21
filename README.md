@@ -1,8 +1,12 @@
-# Game Prototype
+# Harvest · The Descent
+
+[Play in your browser](https://adilallo.github.io/game-prototype/) · [3D guide](docs/journey.md)
+
+The game saves progress in your browser on this site. A local playtest and the public game keep separate saves.
 
 A browser game about building a body, wearing it out and meeting it again on the road. Prepare at each stop, survive two different big tests, then finish the four-turn Harvest with at least 25 value to escape. Escape requires no key, boon, minimum run number or five-place body. Losing a body or leaving it after the first test leaves a tag you can read once at that step. Only a loss can trigger a question about falling.
 
-## 3D experiment
+## 3D journey
 
 Run `npm run start:3d` and open [Harvest · The Descent](http://127.0.0.1:8093/journey.html). Drag across the water or use **WASD** to steer. Approach the scrap heap and select a part in the flesh to inspect or recover it. Choose **Travel to test** when ready. After a test, **Continue to next stop** reveals the destination. Steer up to it to use its services. Use **W/S** to move forward or back, **A/D** to steer and Space to toggle cruise. Confirm arrival at the ring with **E**. Sound starts with the speaker button.
 
