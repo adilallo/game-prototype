@@ -1,0 +1,1553 @@
+/* The water remains a play surface between the projected controls. */
+.spatial {
+  --size: clamp(94px, min(10vw, 14vh), 154px);
+  --space: clamp(148px, min(16vw, 23vh), 232px);
+  --shade: 0 1px 4px #0a0310, 0 1px 12px #0a0310, 0 0 4px #0a0310;
+  --glass: linear-gradient(105deg, #1e1127c9, #261a2d8c);
+  color: var(--snow);
+}
+.spatial #app {
+  pointer-events: none;
+}
+.spatial #app :is(button, a, dialog, details, summary, select, input, .devbar, .insight, .stage, .trials, .log) {
+  pointer-events: auto;
+}
+.spatial #app dialog {
+  color: var(--ink);
+}
+.spatial #app .discoveries {
+  color: var(--snow);
+}
+.piloting #world {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.piloting #world:active {
+  cursor: grabbing;
+}
+.spatial:not(.offline) #glass {
+  background:
+    linear-gradient(180deg, #090410ad, transparent 26%, transparent 60%, #12081515 74%, #0b050f12 87%, #100816ba),
+    linear-gradient(90deg, #120d20cb, transparent 32%, transparent 66%, #120d2070);
+}
+/* Keep the side shading behind the text and clear of the lower HUD. */
+.spatial:not(.offline):has(#app > .gauge) #glass {
+  mask-image: linear-gradient(
+    transparent,
+    #0004 60px,
+    black 28%,
+    black 53%,
+    transparent 72%,
+    transparent 87%,
+    black
+  );
+}
+.spatial #app .top,
+.spatial #app :is(.outlook, .status) {
+  background: none;
+  box-shadow: none;
+  border: none;
+  text-shadow: var(--shade);
+  backdrop-filter: none;
+}
+.spatial #app .top {
+  min-height: 69px;
+}
+.spatial #app .top .chat-button {
+  text-shadow: none;
+}
+.spatial #app .status {
+  padding-block: 5px;
+  gap: 9px 24px;
+  font-size: 13px;
+}
+.spatial #app .outlook {
+  padding-block: 2px;
+}
+.spatial .status .bill {
+  background: #20152985;
+  text-shadow: var(--shade);
+}
+.spatial .status .pip {
+  border-color: #ffdeaf;
+}
+.spatial #app .road {
+  display: block;
+  padding-top: clamp(15px, 5vh, 64px);
+  max-width: none;
+}
+.spatial .road .scene {
+  width: clamp(242px, 23vw, 365px);
+  position: relative;
+  top: auto;
+  max-height: calc(100svh - 370px);
+  min-height: 195px;
+  overflow: auto;
+  scrollbar-width: thin;
+  container-type: normal;
+}
+.spatial .road .stage {
+  background: none;
+  border: 0;
+  padding: 4px 12px 12px 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  text-shadow: var(--shade);
+  margin-bottom: 0;
+}
+.spatial .stage h2 {
+  font-size: clamp(27px, 2.5vw, 42px);
+  letter-spacing: -0.035em;
+}
+.spatial .stage h2 .ink-mark,
+.spatial .test-head .emblem {
+  display: none;
+}
+.spatial .stage .eyebrow {
+  font: 500 11px var(--mono);
+  color: var(--gold);
+  letter-spacing: 0.15em;
+}
+.spatial .stage .btn {
+  background: #120e22a1;
+  border: 1px solid #ffdfb975;
+  color: var(--snow);
+  border-radius: 22px;
+}
+.spatial .stage .btn:hover {
+  background: #43324a;
+}
+.spatial .stage .btn .cost,
+.spatial .stage .btn small {
+  background: none;
+  color: var(--gold);
+}
+.spatial .stage .turnbox {
+  background: none;
+  color: var(--snow);
+  padding: 5px 0;
+}
+.spatial .stage .turnbox .eyebrow {
+  margin-bottom: 9px;
+}
+.spatial .turnbox .checks,
+.spatial .turnbox .prices {
+  margin-top: 6px;
+}
+.spatial .stage .turn {
+  background: none;
+  color: var(--snow);
+  border: 0;
+  border-top: 1px solid #ffebce73;
+  border-radius: 0;
+}
+.spatial .stage .turn .k {
+  color: var(--snow);
+  font-weight: 400;
+}
+.spatial .stage .turn.now {
+  border-top: 2px solid var(--gold);
+  color: var(--gold);
+}
+.spatial .stage .g-track {
+  height: 5px;
+}
+.spatial .stage .gauge .q {
+  font-weight: 500;
+  font-size: 32px;
+}
+.spatial .stage .logfold {
+  font-size: 13px;
+}
+.spatial .stage :is(.rolltoken, .checktoken, .btn, .result, select) {
+  text-shadow: none;
+}
+.spatial .stage .log {
+  background: #170c20b8;
+  backdrop-filter: blur(14px);
+  padding: 6px;
+}
+.spatial .stage .flow:empty {
+  display: none;
+}
+.spatial #app .beacon {
+  position: fixed;
+  top: clamp(126px, 21svh, 290px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+}
+.beacon button.btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 22px;
+  min-height: 43px;
+  margin: 0;
+  border-radius: 36px;
+  background: #211024a8;
+  backdrop-filter: blur(12px);
+  color: var(--snow);
+  border: 1px solid #ffefc788;
+  box-shadow: 0 0 0 4px #1505163b;
+  font: 600 15px var(--title);
+}
+.beacon .btn::before {
+  content: '◇';
+  color: var(--gold);
+  font-size: 20px;
+  line-height: 1;
+}
+.beacon .ready::after {
+  content: 'E';
+  border: 1px solid #ffdfba94;
+  font: 12px var(--mono);
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+.beacon .btn:hover,
+.beacon .btn:focus-visible {
+  background: var(--gold);
+  color: var(--ink);
+}
+.beacon .btn:hover::before {
+  color: var(--ink);
+}
+.beacon::after {
+  content: '';
+  display: block;
+  margin: auto;
+  width: 1px;
+  height: 4vh;
+  background: linear-gradient(var(--gold), transparent);
+}
+.practice-menu {
+  position: absolute;
+  top: 76px;
+  right: var(--margin);
+  z-index: 6;
+  text-align: right;
+  font-size: 13px;
+  max-width: 340px;
+}
+.practice-menu summary {
+  text-shadow: var(--shade);
+  cursor: pointer;
+}
+#app .practice-menu .trials {
+  margin-top: 8px;
+  padding: 15px;
+  background: #1d1026ee;
+  border-radius: 12px;
+}
+.spatial #app .pickbar {
+  position: fixed;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  background: #1d1128e6;
+  color: var(--gold);
+  padding: 10px 16px;
+  border-radius: 28px;
+}
+.spatial #app:has(> .pickbar) .beacon {
+  display: none;
+}
+
+/* Real mesh positions are measured from the transparent hit targets. */
+.rig {
+  position: fixed;
+  inset: 0;
+  container-type: normal;
+  pointer-events: none;
+  color: var(--snow);
+  z-index: 2;
+  --low: clamp(32px, 4vh, 58px);
+}
+.rack {
+  position: absolute;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  pointer-events: none;
+}
+.rack.active {
+  left: 50%;
+  bottom: var(--low);
+  transform: translateX(-50%);
+  --pitch: min(var(--space), calc(72vw / var(--slots)));
+}
+.rack.active::before {
+  content: '';
+  position: absolute;
+  inset: -20% -24% -29%;
+  background: radial-gradient(ellipse at 50% 60%, #1008188c, transparent 63%);
+  z-index: -1;
+}
+.rack:is(.reserve, .hand) {
+  bottom: var(--low);
+  --size: clamp(48px, 5.7vw, 84px);
+  --pitch: min(8vw, 106px);
+  width: calc(var(--pitch) * min(var(--slots), 2));
+  flex-wrap: wrap;
+}
+.rack.reserve {
+  right: 2vw;
+}
+.rack.hand {
+  left: 2vw;
+}
+.rack-title {
+  position: absolute;
+  top: -22px;
+  font: 11px var(--mono);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-shadow: var(--shade);
+}
+.rack.offer {
+  inset: 0;
+}
+.rig .instrument.card {
+  position: relative;
+  display: block;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  flex: none;
+  width: var(--pitch);
+  max-width: none;
+  border-radius: 0;
+}
+.rig .active .instrument {
+  bottom: calc(var(--bend) * min(12px, 1.2vh));
+}
+.rig .offer .instrument {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: var(--size);
+  width: var(--size);
+}
+.rig .handle {
+  color: var(--snow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: center;
+  text-shadow: var(--shade);
+  font: 500 14px var(--title);
+}
+.handle:focus-visible {
+  outline: 1px dotted var(--snow);
+  outline-offset: 3px;
+  border-radius: 18px;
+}
+.rig .socket {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  filter: drop-shadow(0 0 7px #ffa56b45);
+}
+.rig .socket::after {
+  content: '';
+  position: absolute;
+  inset: 3%;
+  border: 1px solid #fff0c547;
+  border-radius: 50%;
+}
+.rig .lit .socket::after,
+.rig .pickable .socket::after {
+  inset: -7%;
+  border-color: var(--gold);
+  box-shadow:
+    0 0 14px #ffc18a82,
+    inset 0 0 12px #ffc48d73;
+}
+.rig .targeted .socket::after {
+  border-color: #ff6464;
+  box-shadow: 0 0 12px #ff3525b3;
+}
+.rig .pickable {
+  outline: none;
+}
+.rig .instrument .name {
+  font: 600 clamp(12px, 1.07vw, 16px)/1.12 var(--title);
+  min-height: 0;
+  letter-spacing: -0.015em;
+  margin-top: 7px;
+  text-wrap: balance;
+}
+.rig .instrument .nums {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  margin: 4px 0 0;
+  border: none;
+  padding: 0;
+  color: var(--snow);
+}
+.rig .instrument .val {
+  font: 600 17px/1 var(--mono);
+  color: var(--ice);
+}
+.rig .instrument .heart {
+  width: 8px;
+  height: 8px;
+  border-color: #ff9786;
+  box-shadow: 0 0 4px #500b12;
+}
+.rig .instrument .heart.on {
+  background: #ff755f;
+}
+.rig .instrument .hearts {
+  gap: 5px;
+}
+.rig .instrument .study,
+.rig .instrument .val-note {
+  display: none;
+}
+.rig .instrument .val.off {
+  color: #e2c7c2;
+}
+.rig .instrument.broken .socket {
+  opacity: 0.6;
+}
+.rig .instrument.lit .name,
+.rig .instrument.pickable .name {
+  color: var(--gold);
+}
+.rig .instrument.broken .name::after {
+  content: ' · Broken';
+  color: #ff9183;
+}
+.rig .offer .name {
+  width: min(180px, 17vw);
+}
+.rig .origin {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  font: 11px var(--mono);
+  text-shadow: var(--shade);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+.rig .instrument > .rolltoken,
+.rig .instrument > .checktoken,
+.rig .instrument > .concealed {
+  pointer-events: none;
+  top: 0;
+}
+.rig .instrument > .checktoken {
+  left: 11%;
+}
+.rig .instrument > .rolltoken {
+  right: 11%;
+  left: auto;
+}
+.rig .instrument.gone {
+  opacity: 0.6;
+}
+.rig .instrument.gone .socket,
+.rig .instrument.gone .name,
+.rig .instrument.gone .nums {
+  visibility: hidden;
+}
+.rig .instrument.gone .origin {
+  bottom: 40%;
+}
+.rig .instrument.gone button {
+  pointer-events: none !important;
+}
+.rig :is(.reserve, .hand) .name {
+  font-size: 11px;
+}
+.rig .bonds {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.spatial .insight {
+  position: fixed;
+  z-index: 5;
+  right: 0;
+  top: clamp(110px, 21svh, 230px);
+  width: clamp(258px, 24vw, 375px);
+  padding: 18px var(--margin) 20px 23px;
+  max-height: 51svh;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: linear-gradient(90deg, #120c1d66, #11091899);
+  backdrop-filter: blur(8px);
+  border-inline-start: 1px solid var(--gold);
+  color: var(--snow);
+  text-shadow: var(--shade);
+}
+.insight[hidden] {
+  display: none;
+}
+.insight h2 {
+  font: 400 clamp(25px, 2.3vw, 38px)/1 var(--serif);
+  letter-spacing: -0.03em;
+  margin: 10px 0;
+}
+.insight .dismiss {
+  position: absolute;
+  top: 4px;
+  right: 15px;
+  width: 39px;
+  height: 39px;
+  background: none;
+  border: 0;
+  color: var(--snow);
+  font-size: 22px;
+  cursor: pointer;
+}
+.insight .text {
+  color: var(--snow);
+  font-size: 15px;
+  line-height: 1.4;
+  margin: 8px 0;
+}
+.insight .card-top,
+.insight .role,
+.insight .na,
+.insight .change,
+.insight .cost {
+  color: var(--ice);
+}
+.spatial .insight .change {
+  background: #291834de;
+  padding: 6px 9px;
+  font: 500 13px/1.4 var(--title);
+  border-left: 2px solid var(--gold);
+  color: var(--snow);
+}
+.insight .change b {
+  color: var(--gold);
+  margin-right: 4px;
+}
+.insight .role {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.insight .sign {
+  background: #ffedd9;
+  border-radius: 4px;
+}
+.insight .card-top {
+  font: 12px/1.5 var(--mono);
+}
+.insight .card-top {
+  gap: 6px;
+}
+.insight .cost {
+  border: 0;
+  margin: 0;
+  background: none;
+  font-size: 12px;
+}
+.insight .flags {
+  margin-block: 8px;
+  text-shadow: none;
+}
+.insight .card-actions .btn {
+  font-size: 15px;
+  border-radius: 20px;
+  background: var(--gold);
+  color: var(--ink);
+  border: 0;
+  padding: 10px 14px;
+}
+.insight .card-actions .btn .cost,
+.insight .card-actions .btn small {
+  color: var(--ink);
+}
+.insight .card-actions .btn:hover {
+  background: white;
+}
+.insight .card-actions .btn.fatal {
+  background: #ffaf9e;
+}
+.insight .card-actions .btn:disabled {
+  opacity: 0.6;
+}
+.insight .card-actions .routes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.insight .routes .btn {
+  font-size: 12px;
+  padding: 7px 4px;
+}
+.insight .routes .choice-label {
+  grid-column: 1/-1;
+}
+.insight .card-actions {
+  display: grid;
+  gap: 4px;
+}
+.insight .btn:focus-visible {
+  outline-color: var(--snow);
+}
+.spatial main.waking.inspecting {
+  padding-top: 62svh;
+  padding-bottom: 8svh;
+}
+[data-mode='parts'] .rack.active {
+  bottom: 41svh;
+}
+[data-mode='parts'] .insight {
+  top: 27svh;
+}
+.spatial .stage .btn:disabled {
+  opacity: 0.6;
+}
+.spatial .logfold {
+  pointer-events: auto;
+}
+.spatial .devbar {
+  color: var(--ink);
+  position: relative;
+  z-index: 9;
+  max-height: 50svh;
+  overflow: auto;
+}
+
+.spatial #app .scene {
+  pointer-events: auto;
+  overscroll-behavior: contain;
+}
+.spatial .solo main {
+  max-height: 55svh;
+  overflow: auto;
+  pointer-events: auto;
+}
+.spatial .solo .sign {
+  max-width: 580px;
+  margin: auto;
+}
+.flat-object {
+  display: none;
+}
+.offline .flat-object {
+  display: block;
+  width: 80%;
+}
+.offline .flat-object svg {
+  width: 100%;
+}
+.offline .rig .offer {
+  inset: 42% auto auto 50%;
+  transform: translateX(-50%);
+  gap: 4vw;
+}
+.offline .offer .instrument {
+  position: static;
+  transform: none;
+  --size: min(16vw, 15vh) !important;
+}
+.offline .instrument .handle {
+  position: relative;
+}
+.offline.spatial[data-mode='parts'] main.waking {
+  padding-top: 62svh;
+}
+@media (max-width: 1150px) {
+  .rig .rack.active {
+    --pitch: min(var(--space), calc(64vw / var(--slots)));
+  }
+  .rig .rack:is(.hand, .reserve) {
+    --size: min(7vw, 70px);
+    --pitch: 8vw;
+  }
+  .spatial #app .road {
+    padding-top: 1vh;
+  }
+}
+@media (max-width: 939px) {
+  .spatial #app .top {
+    padding-bottom: 2px;
+    min-height: 0;
+  }
+  .spatial #app .road {
+    padding-top: 0;
+  }
+  .spatial #app .status {
+    font-size: 12px;
+    gap: 4px 11px;
+  }
+  .spatial #app .outlook {
+    gap: 4px 10px;
+    font-size: 11px;
+  }
+  .spatial .road .scene {
+    width: 100%;
+    max-height: 22svh;
+    min-height: 0;
+  }
+  .spatial .road .stage {
+    padding: 5px 0;
+  }
+  .spatial .stage h2 {
+    font-size: 23px;
+    margin: 3px 0;
+  }
+  .spatial .stage .gauge {
+    margin: 5px 0;
+  }
+  .spatial .stage .gauge .q {
+    font-size: 23px;
+  }
+  .spatial .stage .turn {
+    padding: 4px 6px;
+  }
+  .spatial .stage .turnbox {
+    font-size: 12px;
+  }
+  .spatial .stage .turnbox .eyebrow {
+    margin: 1px 0;
+  }
+  .spatial .stage .line {
+    font-size: 12px;
+  }
+  .spatial .stage .turns {
+    margin-block: 4px;
+  }
+  .spatial #app .beacon {
+    top: 65svh;
+    max-width: 46vw;
+    z-index: 4;
+  }
+  .beacon button.btn {
+    gap: 6px;
+    font-size: 13px;
+    padding: 9px 12px;
+    line-height: 1.1;
+  }
+  .beacon::after {
+    display: none;
+  }
+  .spatial #app .pickbar {
+    width: max-content;
+    max-width: 85vw;
+    top: 63svh;
+    font-size: 13px;
+  }
+  .rig {
+    --low: clamp(25px, 3svh, 42px);
+  }
+  .rig .rack.active {
+    --size: min(11svh, calc(86vw / var(--slots)));
+  }
+  .rig .rack.active {
+    --pitch: min(18vh, calc(96vw / var(--slots)));
+  }
+  .rig .active .instrument {
+    bottom: calc(var(--bend) * 0.55vh);
+  }
+  .rig .rack:is(.hand, .reserve) {
+    bottom: auto;
+    top: 64svh;
+    --pitch: min(12vw, 7svh);
+    --size: var(--pitch);
+  }
+  .rig .rack.hand {
+    left: 1vw;
+  }
+  .rig .rack.reserve {
+    right: 1vw;
+  }
+  .rig .rack-title {
+    top: -16px;
+    font-size: 10px;
+  }
+  .rig :is(.hand, .reserve) :is(.nums, .name) {
+    display: none;
+  }
+  .rig .instrument .name {
+    font-size: 11px;
+    padding-inline: 1px;
+  }
+  .rig .offer .name {
+    width: 29vw;
+  }
+  .rig .instrument .nums {
+    gap: 6px;
+    margin: 3px 0;
+  }
+  .rig .instrument .val {
+    font-size: 13px;
+  }
+  .rig .instrument .heart {
+    width: 6px;
+    height: 6px;
+  }
+  .rig .instrument .hearts {
+    gap: 3px;
+  }
+  .rig .origin {
+    font-size: 9px;
+  }
+  .spatial .insight,
+  .spatial[data-mode='parts'] .insight {
+    left: 2vw;
+    right: 2vw;
+    width: auto;
+    top: 9svh;
+    padding: 11px 18px;
+    max-height: 31svh;
+    background: #160a20be;
+  }
+  .insight h2 {
+    font-size: 24px;
+    margin: 5px 0;
+  }
+  .insight .text {
+    font-size: 14px;
+    margin: 5px 0;
+  }
+  .insight .card-actions .btn {
+    font-size: 14px;
+  }
+  #app .practice-menu {
+    top: 86px;
+  }
+
+  .spatial .solo main {
+    max-height: 50svh;
+  }
+}
+@media (max-height: 690px) {
+  .spatial #app .road {
+    padding-top: 0;
+  }
+  .spatial .road .scene {
+    min-height: 0;
+    max-height: 42svh;
+  }
+  .spatial #app .beacon {
+    top: 22svh;
+  }
+  .rig {
+    --low: 23px;
+  }
+  .rig .rack.active {
+    --size: min(13svh, calc(79vw / var(--slots)));
+  }
+  .rig .instrument .name {
+    margin-top: 2px;
+    font-size: 11px;
+  }
+  .spatial .insight {
+    top: 15svh;
+  }
+}
+@media (max-height: 690px) and (max-width: 939px) {
+  .spatial .road .scene {
+    max-height: 16svh;
+  }
+  .spatial #app .beacon {
+    top: 61svh;
+  }
+  .spatial .insight {
+    top: 5svh;
+    max-height: 36svh;
+  }
+  .rig .rack.active {
+    --size: 9svh;
+  }
+  .rig .rack:is(.hand, .reserve) {
+    top: 62svh;
+  }
+  .spatial #app .top {
+    padding-top: 48px;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .spatial[data-mode='road'] #title {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    top: 4px;
+    left: 9px;
+  }
+  .spatial[data-mode='road'] #console {
+    top: 4px;
+    right: 7px;
+    gap: 2px;
+  }
+  .spatial[data-mode='road'] #console button {
+    width: 29px;
+    height: 29px;
+  }
+  .spatial #app .top {
+    padding: 4px 114px;
+    min-height: 0;
+  }
+  .spatial #app .top .tools .btn {
+    font-size: 10px;
+    padding: 4px;
+  }
+  .spatial #app .status {
+    padding-block: 0;
+  }
+  .spatial .road .scene {
+    width: 26vw;
+    max-height: 50svh;
+  }
+  .spatial #app .beacon {
+    top: 20svh;
+  }
+  .spatial .insight {
+    left: auto;
+    width: 32vw;
+    top: 16svh;
+    max-height: 50svh;
+  }
+  .rig .rack:is(.hand, .reserve) {
+    top: auto;
+    bottom: 20px;
+    --size: 11vh;
+    --pitch: 12vh;
+  }
+  .rig .rack.active {
+    --size: 12svh;
+  }
+  .rig .active {
+    bottom: 16px;
+  }
+  .beacon button.btn {
+    min-height: 30px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+}
+@media (pointer: coarse) {
+  .beacon .ready::after {
+    display: none;
+  }
+}
+
+.spatial .road {
+  position: relative;
+}
+.spatial .stage h2:focus {
+  outline: none;
+}
+.spatial .stage .turnbox {
+  border: 0;
+}
+.spatial .stage .turn .k {
+  white-space: nowrap;
+}
+.spatial .traits {
+  margin-block: 10px;
+  font-size: 13px;
+  color: var(--ice);
+  cursor: pointer;
+}
+.spatial .traits .boons {
+  margin: 6px 0;
+}
+.spatial .unfold {
+  color: var(--ice);
+  border: 1px solid #ffe6bd69;
+  background: #100b1bac;
+  border-radius: 18px;
+  padding: 6px 12px;
+  font: 12px var(--mono);
+  cursor: pointer;
+}
+.spatial .road.reading .scene {
+  position: fixed;
+  z-index: 7;
+  left: var(--margin);
+  top: 16svh;
+  max-height: 60svh;
+  background: #150d20dc;
+  backdrop-filter: blur(12px);
+  padding: 15px;
+  width: min(480px, 92vw);
+}
+.spatial .road.reading .unfold {
+  position: fixed;
+  z-index: 8;
+  left: var(--margin);
+  top: 11svh;
+}
+@media (min-width: 940px) {
+  .spatial #app:has(.test-head) .beacon {
+    top: clamp(110px, 15.2svh, 220px);
+  }
+  .spatial #app:has(.test-head) .beacon::after {
+    display: none;
+  }
+  .rig .hand {
+    --size: clamp(44px, 4.8vw, 72px);
+  }
+}
+@media (max-width: 939px) and (min-height: 511px) {
+  .spatial #app:has(> .road) {
+    display: flex;
+    flex-direction: column;
+    max-height: 40svh;
+    min-height: 0;
+  }
+  .spatial #app > .road {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding-block: 0;
+  }
+  .spatial .road:not(.reading) .scene {
+    max-height: none;
+    min-height: 0;
+  }
+  .spatial #app:has(.service, .offer) .stage .flow .btn {
+    padding: 4px 10px;
+    min-height: 32px;
+  }
+  .spatial .road:not(.reading) .unfold {
+    position: absolute;
+    right: 12px;
+    top: 0;
+  }
+  .spatial .stage .g-track {
+    margin: 2px 9px 18px 0;
+    height: 4px;
+  }
+  .spatial .g-mark b {
+    top: 7px;
+  }
+  .spatial .turn .v {
+    font-size: 14px;
+  }
+  .spatial .stage .turn {
+    padding: 2px;
+  }
+  .spatial .stage .turn .k {
+    font-size: 10px;
+  }
+  .spatial .stage .turnbox {
+    padding: 0;
+    margin: 4px 0;
+  }
+  .spatial .stage .turnbox :is(.prices, .checks) {
+    margin: 2px 0;
+  }
+  .spatial .turnbox .eyebrow {
+    display: none;
+  }
+  .spatial .stage .logfold {
+    margin: 2px 0;
+    padding-top: 3px;
+    max-width: 80%;
+  }
+  .spatial .rig .rack:is(.hand, .reserve) {
+    --pitch: min(11.6vw, 6.1svh);
+  }
+  .spatial #app .outlook {
+    margin: 1px 0;
+    padding: 0 8px;
+  }
+  .spatial #app .outlook .cue {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .spatial .rack.offer:has(:nth-child(3)) .origin {
+    display: none;
+  }
+}
+
+@media (max-width: 939px) and (min-height: 511px) {
+  .spatial #app > :is(.top, .status, .outlook) {
+    flex-shrink: 0;
+  }
+  .spatial #app .top {
+    gap: 2px;
+  }
+  .spatial #app .outlook {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1px 7px;
+  }
+  .spatial #app .outlook .cue {
+    text-align: center;
+  }
+  .spatial #app .status {
+    padding-block: 2px;
+  }
+  .spatial .stage .turn .v {
+    display: inline;
+  }
+  .spatial .stage .turn {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+  }
+}
+
+/* The water stays clear on hover. Only a deliberate selection adds type. */
+@media (hover: hover) {
+  .rig .handle:hover .socket::after {
+    border-color: var(--gold);
+    box-shadow: 0 0 11px #ffcd7e66;
+  }
+  .rig .handle:hover .name {
+    color: var(--gold);
+  }
+}
+.spatial .insight {
+  border: 0;
+  backdrop-filter: none;
+  background: none;
+  text-shadow: var(--shade);
+}
+.spatial:has(.insight:not([hidden])) #glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 55%, #130a1bdc);
+}
+@media (min-width: 940px) {
+  .spatial:has(.insight:not([hidden])) #glass::before {
+    inset: 0 0 24svh;
+    mask-image: linear-gradient(black 74%, transparent);
+  }
+}
+.spatial .insight .dismiss {
+  top: 0;
+}
+.spatial .insight h2 {
+  margin-top: 0;
+  padding-right: 18px;
+}
+.insight .card-actions .btn {
+  text-shadow: none;
+}
+@media (max-width: 939px) and (min-height: 511px) {
+  .spatial .insight,
+  .spatial[data-mode='parts'] .insight {
+    background: none;
+    top: 9svh;
+  }
+  .spatial:has(.insight:not([hidden])) #glass::before {
+    background: linear-gradient(180deg, #130a1bba, #130a1be6 31%, transparent 44%);
+  }
+  .sailing:has(.insight:not([hidden])) .course {
+    visibility: hidden;
+  }
+}
+.sailing #app :is(.road, .beacon, .rack.offer, .outlook) {
+  display: none;
+}
+.navigation {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  text-shadow: var(--shade);
+  color: var(--snow);
+}
+.navigation button {
+  font: 500 14px var(--title);
+  color: var(--snow);
+  text-shadow: var(--shade);
+  cursor: pointer;
+  border: 0;
+  background: none;
+  min-height: 40px;
+}
+.navigation [hidden] {
+  display: none !important;
+}
+.course {
+  position: absolute;
+  left: var(--margin);
+  top: 20%;
+  width: clamp(225px, 20vw, 335px);
+}
+.course .heading {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  justify-content: space-between;
+  font: 26px/1 var(--serif);
+  letter-spacing: -0.03em;
+}
+.course .range {
+  white-space: nowrap;
+  font: 11px var(--mono);
+  color: var(--ice);
+  letter-spacing: 0;
+}
+.stream {
+  position: relative;
+  height: 2px;
+  background: #ffead94a;
+  margin: 15px 2px 17px;
+}
+.stream i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  position: relative;
+}
+.stream i::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  top: -3px;
+  transform: translateX(-50%) rotate(45deg);
+  border: 1px solid var(--ice);
+  left: 100%;
+  background: white;
+  box-shadow: 0 0 7px var(--ice);
+  z-index: 1;
+}
+.helm {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.helm button {
+  min-width: 40px;
+  border: 1px solid #ffd4ac70;
+  background: #130c20a8;
+  border-radius: 25px;
+  padding: 5px 15px;
+}
+.helm button:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.helm .back {
+  padding: 4px 10px;
+}
+.helm .land {
+  background: var(--gold);
+  color: var(--ink);
+  text-shadow: none;
+}
+.helm .land:hover {
+  background: white;
+  color: var(--ink);
+}
+.sail-help {
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font: 12px var(--mono);
+  color: var(--ice);
+}
+.sailing #app:has(.pickbar) .navigation {
+  visibility: hidden;
+}
+@media (max-width: 939px) {
+  .course {
+    top: clamp(150px, 21svh, 210px);
+    left: 5%;
+    width: 90%;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 15px;
+    align-items: center;
+  }
+  .course .heading {
+    font-size: 19px;
+  }
+  .course .range {
+    font-size: 10px;
+  }
+  .course .stream {
+    margin: 6px 0 0;
+    grid-row: 2;
+  }
+  .course .helm {
+    grid-row: 1/3;
+    grid-column: 2;
+    gap: 5px;
+  }
+  .helm button {
+    font-size: 12px;
+    padding: 4px 10px;
+  }
+  .sail-help {
+    font-size: 10px;
+  }
+}
+@media (max-height: 690px) and (orientation: portrait) {
+  .course {
+    top: 22svh;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .course {
+    left: 2%;
+    width: 26%;
+    top: 21%;
+    display: block;
+  }
+  .course .stream {
+    margin: 9px 0;
+  }
+}
+
+.sailing #app:has(.insight:not([hidden])) .sail-help {
+  visibility: hidden;
+}
+
+/* Keep each action aligned with the organ it belongs to. */
+.sailing .service,
+.sailing .insight :is([data-key^='heal:'], [data-key^='change:']),
+.spatial #app:has(.pickbar, .reading) .service {
+  display: none;
+}
+.navigation .approach,
+.service {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  text-align: center;
+  text-shadow: var(--shade);
+}
+.navigation .approach {
+  top: 33%;
+  left: 50%;
+  background: #170f1caa;
+  border: 1px solid #ffd0a16b;
+  border-radius: 24px;
+  padding: 7px 20px;
+}
+.service .operate,
+.service .btn {
+  display: block;
+  position: relative;
+  border-radius: 24px;
+  border: 1px solid #ffda98aa;
+  background: #130f20ed;
+  color: var(--snow);
+  font: 600 14px var(--title);
+  padding: 10px 17px;
+  min-height: 41px;
+  margin: 0 auto;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.service .flow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+.service .btn .cost,
+.service small {
+  color: var(--gold);
+  background: none;
+  font: 12px var(--mono);
+}
+.service .btn.fatal {
+  color: #ffaf9f;
+}
+.service .btn:disabled {
+  cursor: default;
+  opacity: 0.8;
+}
+.service button:enabled:hover,
+.service .operate[aria-pressed='true'] {
+  color: #221321;
+  background: var(--ice);
+}
+.service button:hover .cost,
+.service button:hover small {
+  color: inherit;
+}
+.service[data-stop='clinic'] .operate {
+  border-color: #88ffe2;
+}
+.service .operate::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 90%;
+  width: min(15vw, 18vh);
+  height: min(15vw, 18vh);
+  transform: translateX(-50%);
+  border-radius: 50%;
+}
+.service .operate span {
+  display: none;
+}
+.service.aiming .operate span {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.spatial #app:has(.aiming) .beacon {
+  display: none;
+}
+.rig .eligible .socket::after {
+  inset: -5%;
+  border-color: #81fff1;
+  box-shadow:
+    0 0 16px #48e7c699,
+    inset 0 0 16px #48e7c655;
+}
+.rig .instrument.eligible .name {
+  color: #aeffef;
+}
+.rig .instrument.broken.eligible {
+  opacity: 1;
+}
+.service .routes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 0;
+}
+.service .routes .btn {
+  width: 100%;
+  font-size: 13px;
+  padding: 6px 9px;
+  border-radius: 10px;
+}
+.service .routes .btn small {
+  font-size: 11px;
+  color: var(--ice);
+}
+.service .routes .choice-label {
+  grid-column: 1/-1;
+  font: 12px var(--mono);
+  color: var(--snow);
+  margin: 0;
+}
+.service .routes .choice-label .cost {
+  color: var(--gold);
+  background: #170d24b3;
+}
+.offline .service {
+  top: 46% !important;
+  left: 50% !important;
+}
+@media (max-width: 939px) {
+  .service .btn,
+  .service .operate {
+    min-height: 38px;
+    font-size: 13px;
+    padding: 7px 12px;
+  }
+  .service .routes .btn {
+    padding: 4px 7px;
+  }
+  .service .routes .choice-label {
+    font-size: 10px;
+  }
+  .course .heading {
+    font-size: 16px;
+  }
+  .service .operate::before {
+    width: 23vw;
+    height: 10svh;
+  }
+}
+
+@media (max-width: 939px) and (orientation: portrait) {
+  .spatial #app .beacon:has([data-key='leave']) {
+    top: 70svh;
+  }
+  .spatial .beacon button[data-key='leave'] {
+    min-height: 34px;
+    padding: 6px 11px;
+    font-size: 12px;
+  }
+}
+
+@media (max-height: 730px) and (orientation: portrait) {
+  .spatial #app:has([data-key='leave']) .stage > .eyebrow:first-child {
+    display: inline;
+    font-size: 10px;
+    margin-right: 5px;
+  }
+  .spatial #app:has([data-key='leave']) .stage > h2 {
+    display: inline;
+    font-size: 18px;
+  }
+}
+
+/* Keep the middle of each organ clear and directly selectable. */
+@media (min-width: 940px) {
+  .spatial #app:has(.rig[data-stop]:not([data-stop='heap'])) .beacon:has([data-key='leave']) {
+    left: auto;
+    right: var(--margin);
+    transform: none;
+  }
+  .spatial #app:has(.rig[data-stop]:not([data-stop='heap'])) .beacon::after {
+    display: none;
+  }
+  .spatial #app:has(.rig[data-stop]):has(.insight:not([hidden])) .beacon {
+    visibility: hidden;
+  }
+}
+.service .routes[hidden] {
+  display: none;
+}
+.service[data-stop='desk'] .flow {
+  flex-direction: column-reverse;
+}
+.service[data-stop='desk'].aiming .flow {
+  flex-direction: column;
+}
+.service[data-stop='desk'].aiming .flow > .btn {
+  display: none;
+}
+.service[data-stop='desk'].aiming .operate::before {
+  display: none;
+}
+.service[data-stop='desk'] .operate::before {
+  height: min(24svh, 26vw);
+  width: min(24svh, 30vw);
+}
+.service[data-stop='clinic'] .operate::before,
+.service[data-stop='certifier'] .operate::before {
+  width: min(22svh, 28vw);
+  height: min(22svh, 28vw);
+}
+.service[data-stop='clinic'] .operate {
+  background: radial-gradient(ellipse, #071321e6 32%, transparent 71%);
+  border: 0;
+  border-radius: 0;
+  text-shadow: var(--shade);
+  color: #cafff6;
+  padding-inline: 24px;
+}
+.service[data-stop='clinic'] .operate::after {
+  content: '';
+  position: absolute;
+  inset: auto 12% 4px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #86ffe4, transparent);
+}
+.service[data-stop='clinic'] .operate:is(:hover, [aria-pressed='true']) {
+  color: white;
+  background: radial-gradient(ellipse, #00343df7 37%, transparent 71%);
+}

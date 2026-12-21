@@ -1,0 +1,1368 @@
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('vendor/space-grotesk/space-grotesk-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: swap;
+}
+:root {
+  --title: 'Space Grotesk', system-ui, sans-serif;
+  --mono: var(--title);
+}
+body {
+  font-family: var(--title);
+  font-variant-numeric: tabular-nums;
+}
+.spatial {
+  --serif: var(--title);
+}
+.spatial .stage h2,
+.spatial .insight h2 {
+  font-weight: 550;
+  letter-spacing: -0.045em;
+}
+.spatial .stage h2 {
+  font-size: clamp(21px, 2.1vw, 32px);
+}
+.spatial .insight h2 {
+  font-size: clamp(21px, 2vw, 30px);
+}
+.spatial .stage .eyebrow,
+.rack-title {
+  font-weight: 600;
+  letter-spacing: 0.13em;
+}
+.spatial .rig .instrument .val {
+  font-weight: 600;
+}
+.spatial .rig .instrument .name {
+  font-weight: 550;
+}
+.spatial .rig .rack-title {
+  font-size: 12px;
+}
+.spatial .beacon .ready::after,
+.sail-help,
+body[data-mode='road'] #title,
+[data-mode='parts'] #title,
+.wake-top > span,
+#instruments > #route {
+  display: none;
+}
+main .wake-top > span {
+  display: none;
+}
+
+/* Left and right instrument groups leave room for a fixed-width value track. */
+.spatial #app .top {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 14px var(--margin) 8px;
+  gap: 9px;
+  min-height: 0;
+  width: fit-content;
+}
+.spatial #app .top > div:first-of-type {
+  display: none;
+}
+.spatial #app .top > .tools {
+  display: flex;
+  justify-content: flex-start;
+  gap: 9px;
+  width: auto;
+  margin: 0;
+}
+.spatial[data-mode='road'] #console {
+  top: 14px;
+  gap: 9px;
+  z-index: 9;
+}
+.spatial #app .top .tools button,
+.run-menu > summary,
+.spatial[data-mode='road'] #console button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: #19112283;
+  border: 1px solid #ffe4b851;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--snow);
+}
+.spatial #app .top .tools button:is(:hover, :focus-visible),
+.run-menu > summary:hover,
+.run-menu[open] > summary,
+.spatial[data-mode='road'] #console button:hover {
+  background: #443047;
+  border-color: var(--gold);
+}
+.spatial #app .top .tools button:is(.can-reply, .system-notice) {
+  border-color: var(--gold);
+}
+
+.spatial #app .tools .dot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+}
+.spatial #app .tools .unread {
+  top: -4px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding-inline: 4px;
+  font: 650 11px/17px var(--title);
+  color: #160f1c;
+  background: var(--gold);
+  border: 0;
+}
+.run-menu > summary {
+  list-style: none;
+}
+.run-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.run-menu > summary svg,
+.spatial #app .top .tools svg {
+  width: 19px;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.run-info {
+  position: absolute;
+  top: 100%;
+  left: var(--margin);
+  width: min(315px, 90vw);
+  max-height: 74svh;
+  overflow: auto;
+  padding: 17px 20px;
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--snow);
+  border: 1px solid #ffdaaa44;
+  border-radius: 16px;
+  background: #160f20f5;
+  box-shadow: 0 12px 42px #09031359;
+  text-shadow: none;
+}
+.run-info summary {
+  cursor: pointer;
+  color: var(--ice);
+  font: 550 14px var(--title);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.run-info .identity,
+.run-info .options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.run-info [data-ui='replay-guide'] {
+  flex: 1 0 100%;
+}
+.run-info .identity {
+  font: 550 13px var(--title);
+  color: var(--ice);
+  border-bottom: 1px solid #ffe4b82e;
+  padding-bottom: 12px;
+}
+.run-info :is(.sub, #route) {
+  margin: 0;
+  padding: 0;
+  border: none;
+  font: inherit;
+  letter-spacing: 0;
+  color: inherit;
+  text-transform: none;
+}
+.run-info #route i,
+.run-info .sub:empty {
+  display: none;
+}
+.run-info #route span {
+  margin: 0;
+}
+.spatial .run-menu .run-info :is(.practice-menu, .traits, .logfold) {
+  position: static;
+  text-align: left;
+  margin: 0;
+  padding: 0;
+  border: none;
+  max-width: none;
+}
+.run-info .receipt {
+  --good: #80eca1;
+  --bad: #ff997d;
+}
+.run-info .receipt,
+.run-info .receipt .eyebrow,
+.run-info .logfold summary:hover {
+  color: var(--ice);
+}
+.run-menu .log {
+  max-height: 32vh;
+}
+.run-info .turn {
+  background: none;
+  color: var(--snow);
+  border-color: #ffe4b84f;
+}
+.run-info .turn .k,
+.run-info .stat .k,
+.run-info .line {
+  color: var(--ice);
+}
+.spatial #app .run-menu .outlook {
+  text-align: left;
+  justify-content: flex-start;
+  padding: 0;
+  gap: 6px;
+}
+/* The two models use these sockets as anchors in the HUD camera. */
+.spatial #app > .status {
+  padding: 4px var(--margin) 0;
+  gap: 0;
+  text-shadow: var(--shade);
+}
+.spatial #app .status .credit {
+  position: fixed;
+  right: calc(var(--margin) + 111px);
+  top: 14px;
+  height: 38px;
+  flex-wrap: nowrap;
+  gap: 9px;
+  color: var(--ice);
+}
+.spatial #app .credit .v {
+  font: 650 23px/1 var(--title);
+  font-variant-numeric: tabular-nums;
+}
+.spatial .credit .symbol {
+  width: 31px;
+  height: 31px;
+}
+.spatial .credit .k,
+.spatial .meter-label,
+.spatial .bill .n {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.spatial #app .status .meters {
+  display: flex;
+  width: auto;
+  gap: clamp(12px, 1.55vw, 26px);
+  position: relative;
+  isolation: isolate;
+}
+.spatial #app .status .meters::before {
+  content: '';
+  position: absolute;
+  inset: -30% -16%;
+  background: radial-gradient(ellipse, #130c1dc4, transparent 70%);
+  z-index: -1;
+  pointer-events: none;
+}
+.spatial #app .status .bill {
+  border: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  padding: 6px 4px;
+  min-height: 32px;
+  gap: 9px;
+  color: #fff1d2;
+  text-shadow: var(--shade);
+  background: none;
+  --gem: #ffce7b;
+}
+.spatial #app .status .bill .k {
+  width: auto;
+  font: 650 12px/1 var(--title);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: inherit;
+}
+.spatial #app .status .bill:enabled:is(:hover, :focus-visible) {
+  color: white;
+  background: #ffda9321;
+}
+.spatial .bill.acting {
+  text-shadow:
+    0 0 8px #ff632880,
+    var(--shade);
+}
+.spatial #app .status .bill.acting {
+  --gem: #ff884b;
+  color: #ffbd91;
+}
+.spatial #app .status .bill:has(.pip.on + .cap) {
+  --gem: #ff5051;
+  color: #ff928b;
+}
+.spatial #app .status .bill .pips {
+  display: flex;
+  align-items: center;
+  position: relative;
+  width: 64px;
+  gap: 4px;
+}
+.spatial #app .status .bill .pips::before {
+  content: '';
+  position: absolute;
+  inset: 50% 2px auto;
+  height: 1px;
+  background: #e0bd89aa;
+}
+.spatial #app .status .pip {
+  position: relative;
+  flex: 1;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1;
+  border: 1px solid #c5a993;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 33% 22%, #dfd6c294, transparent 23%),
+    radial-gradient(circle at 56% 90%, #715465, #201524 56%, #0c0812);
+  box-shadow: 0 1px 3px #0c0711;
+}
+.spatial #app .status .pip.mark {
+  border-color: #ffc369;
+}
+.spatial #app .status .pip.cap {
+  border-color: #fa786a;
+}
+.spatial #app .status .pip.on {
+  border-color: var(--gem);
+  background:
+    radial-gradient(circle at 33% 24%, #fffcea 6%, transparent 32%),
+    radial-gradient(circle at 48% 42%, var(--gem) 29%, #8e321e 65%, var(--gem) 78%);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--gem) 65%, transparent);
+}
+.offline .symbol {
+  display: none;
+}
+.offline .credit .k,
+.offline .g-nums > .meter-label {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  font: 550 12px var(--title);
+}
+.spatial #app .road {
+  padding-top: clamp(15px, 4.5vh, 50px);
+}
+/* Once the main action moves to the beacon, release the empty column to the water.
+   Extra turn actions and optional demands still need their space. */
+.spatial #app > .road:has(.stage > .flow:only-child:empty) {
+  display: none;
+}
+.run-info .test-head .eyebrow {
+  color: var(--gold);
+  font: 550 11px var(--title);
+  letter-spacing: 0.1em;
+}
+.run-info > h2,
+.run-info .test-head h2 {
+  margin: 3px 0 0;
+  font: 550 20px var(--title);
+}
+.run-info > h2 .ink-mark,
+.run-info .test-head .ink-mark {
+  display: none;
+}
+.spatial .stage > .cue {
+  font: 500 clamp(15px, 1.18vw, 17px)/1.4 var(--title);
+  color: var(--ice);
+}
+.run-info .test-rule {
+  margin: 0;
+  color: var(--ice);
+  font: 500 15px/1.45 var(--title);
+}
+.test-guide {
+  max-width: 18em;
+  font-size: clamp(13px, 1.1vw, 16px);
+  filter: drop-shadow(0 1px 2px #140917);
+}
+.guide-fork {
+  display: grid;
+  grid-template-columns: 3em minmax(12px, 1fr) auto 3em;
+  grid-template-rows: auto repeat(2, 2.65em);
+  align-items: center;
+  justify-items: center;
+}
+.guide-heading {
+  justify-self: start;
+  color: var(--gold);
+  font: 650 0.73em/1.4 var(--title);
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.guide-fork .guide-heading:nth-child(2) {
+  grid-column: 4;
+  justify-self: end;
+}
+.guide-fork > svg,
+.guide-fork .first {
+  grid-row: 2 / 4;
+}
+.guide-fork > svg {
+  grid-column: 2;
+  width: 100%;
+  height: 100%;
+  stroke: var(--gold);
+  fill: none;
+}
+.guide-fork path {
+  vector-effect: non-scaling-stroke;
+}
+.guide-fork .consequence {
+  justify-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding-left: 0.5em;
+  white-space: nowrap;
+}
+.guide-arrow,
+.guide-fork .consequence::after {
+  content: '';
+  flex: 1;
+  min-width: 1em;
+  height: 0.55em;
+  background: var(--gold);
+  clip-path: polygon(
+    0 43%,
+    calc(100% - 5px) 43%,
+    calc(100% - 8px) 0,
+    100% 50%,
+    calc(100% - 8px) 100%,
+    calc(100% - 5px) 57%,
+    0 57%
+  );
+}
+.check-stone {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 2em;
+  height: 2.4em;
+  padding-bottom: 0.15em;
+  font-weight: 700;
+  color: white;
+  filter: drop-shadow(0 2px 3px #12040f);
+}
+.check-stone::before,
+.check-stone::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(50% 0, 100% 28%, 92% 59%, 50% 100%, 8% 59%, 0 28%);
+  background: linear-gradient(130deg, #806d65, #fffcea 30%, #825c60 53%, #ffe7c7 73%, #66403a);
+}
+.check-stone::after {
+  inset: 2px;
+  background: linear-gradient(150deg, #ffb3a4, #be3039 30%, #510c24 65%, #fa554c);
+}
+.guide-row,
+.guide-stack,
+.guide-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 0.5em;
+}
+.guide-stack {
+  flex-direction: column;
+  gap: 0.25em;
+}
+.guide-plus {
+  font-size: 1.65em;
+  color: var(--gold);
+}
+.guide-coin {
+  --rim: #ffdc8e;
+  --core: #38210c;
+  display: grid;
+  place-items: center;
+  width: 2.2em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-weight: 700;
+  color: var(--rim);
+  background: radial-gradient(circle at 44% 56%, var(--core) 47%, var(--rim) 83%);
+  border: 1px solid var(--rim);
+  box-shadow:
+    inset 0 0 0 2px #190b15b3,
+    0 0 0 1px #573324,
+    0 0 0 2px #f5ca857a;
+}
+.guide-coin.gain {
+  --rim: #69ffdb;
+  --core: #073737;
+}
+.guide-coin.loss {
+  --rim: #ffa570;
+  --core: #4a1b12;
+}
+.guide-stress .guide-coin {
+  margin-block: 0.1em;
+}
+.guide-open .guide-row {
+  margin-top: 0.35em;
+}
+.guide-open .guide-stack {
+  gap: 0.12em;
+}
+.guide-open .guide-arrow {
+  flex: none;
+  transform: rotate(90deg);
+  width: 1em;
+  margin-block: 0.24em;
+}
+.guide-part {
+  width: 2.5em;
+  height: 2.5em;
+}
+.guide-unfavourable .guide-row {
+  gap: 0.8em;
+}
+.guide-unfavourable .guide-arrow {
+  margin-top: 1.3em;
+}
+.guide-unfavourable .guide-pair {
+  gap: 0.8em;
+}
+.guide-history {
+  display: grid;
+  grid-template-columns: min-content auto 1fr auto 1fr auto;
+  align-items: center;
+  gap: 0.65em 0.32em;
+  padding: 0.25em;
+}
+.guide-history .guide-heading {
+  white-space: normal;
+  width: 4.8em;
+}
+.guide-harvest .guide-fork {
+  grid-template-columns: 6.7em minmax(0.7em, 1fr) auto 3.3em;
+  grid-template-rows: repeat(2, 2.35em);
+  font-size: 0.94em;
+}
+.guide-harvest .first,
+.guide-harvest .guide-fork > svg {
+  grid-row: 1 / 3;
+}
+.blades::after {
+  background: linear-gradient(150deg, #ffcbff, #892a95 30%, #410e4e 65%, #f0a2ff);
+}
+.blades svg {
+  width: 1.55em;
+}
+.guide-harvest strong {
+  color: #ffccf8;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cue:not(.in-test) .guide-stress :is(.guide-coin, .check-stone),
+  .cue:not(.in-test) .guide-open .guide-coin,
+  .cue:not(.in-test) .guide-multiple .optional .check-stone,
+  .cue:not(.in-test) .guide-unfavourable .guide-stack:last-child .guide-coin,
+  .cue:not(.in-test) .guide-history .guide-coin:nth-last-child(-n + 5) {
+    animation: guide-land 0.55s 0.25s ease-out backwards;
+  }
+  .guide-unfavourable .guide-stack:last-child .guide-coin {
+    --arrival: translateX(-2em);
+  }
+  .guide-history .guide-coin:nth-last-child(3) {
+    animation-delay: 0.55s;
+  }
+  .guide-history .guide-coin:last-child {
+    animation-delay: 0.85s;
+  }
+  @keyframes guide-land {
+    from {
+      transform: var(--arrival, translateY(-0.6em));
+      opacity: 0.35;
+    }
+    75% {
+      filter: brightness(1.4);
+    }
+  }
+}
+.run-info .turnbox {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: 1.5;
+}
+.run-info .turnbox .prices {
+  margin-top: 0;
+}
+.run-info .turnbox .aim {
+  display: flex;
+  align-items: center;
+}
+.run-info .turnbox .aim + .aim {
+  margin-top: 5px;
+}
+.run-info .turnbox :is(.rolltoken, .checktoken, .concealed) {
+  padding: 2px 5px;
+  font-size: 12px;
+  min-width: 28px;
+}
+.run-info .turns {
+  margin: 0;
+}
+.run-info .turn {
+  min-width: 0;
+  padding: 4px;
+}
+.run-info .turn.now {
+  border-color: var(--gold);
+}
+
+/* The shell sits at the mouth of a graduated glass tube. The target
+   number and its pin share the same percentage even as the scale changes. */
+#app > .gauge {
+  --seal: 56px;
+  --gap: 12px;
+  --good: #80ffe2;
+  --bad: #ff957e;
+  --mute: var(--ice);
+  --liquid: var(--bad);
+  --deep: #bb301b;
+  --lit: #ffdb90;
+  --bar: 11px;
+  position: absolute;
+  z-index: 4;
+  top: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(368px, 39vw, 620px);
+  min-width: 0;
+  padding-left: calc(var(--seal) + var(--gap));
+  color: var(--snow);
+  text-shadow: var(--shade);
+  pointer-events: none;
+}
+#app > .gauge.ok {
+  --liquid: var(--good);
+  --deep: #088979;
+  --lit: #defde3;
+}
+#app > .gauge .symbol {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--seal);
+  height: var(--seal);
+  border: 1px solid #ffda945e;
+  border-radius: 50%;
+  box-shadow:
+    0 0 8px #f7b96b29,
+    inset 0 0 8px #f8a85e22;
+}
+#app > .gauge .symbol::before,
+#app > .gauge .symbol::after {
+  content: '';
+  position: absolute;
+  border: 1px solid transparent;
+  border-left-color: var(--ice);
+  border-right-color: var(--ice);
+  inset: -3px;
+  border-radius: 50%;
+}
+#app > .gauge .symbol::after {
+  inset: -5px;
+  border-color: transparent;
+  border-block-color: #ffd78b87;
+  transform: rotate(45deg);
+}
+#app > .gauge .g-nums {
+  position: relative;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  font: 600 29px/1.1 var(--title);
+  height: 33px;
+  font-variant-numeric: tabular-nums;
+}
+#app > .gauge .q,
+#app > .gauge .g-next {
+  font: inherit;
+  letter-spacing: -0.035em;
+  flex: initial;
+}
+#app > .gauge .q {
+  color: var(--snow);
+}
+#app > .gauge .goal {
+  position: absolute;
+  left: max(3.35em, var(--threshold));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ice);
+  font-size: 21px;
+}
+#app > .gauge .g-next:not(:empty) + .goal {
+  left: max(6.6em, var(--threshold));
+}
+#app > .gauge .goal::before {
+  content: '';
+  width: 17px;
+  height: 17px;
+  flex: none;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='white' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 0v7m0 10v7M0 12h7m10 0h7'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='2.5' fill='white'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+#app > .gauge .g-track {
+  height: var(--bar);
+  margin: 6px 0;
+  background: linear-gradient(#130e19 20%, #402c3c 80%, #201722);
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 1px #160d1b,
+    0 0 0 2px #f4cb9187,
+    0 3px 7px #090513;
+}
+#app > .gauge .g-track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(#ffffff91, transparent 33%, #12061033 76%, #fff1ba3b),
+    repeating-linear-gradient(
+      to right,
+      transparent 0 calc(var(--unit) - 1px),
+      #1a0c1959 calc(var(--unit) - 1px) var(--unit)
+    );
+}
+#app > .gauge .g-track::before {
+  content: '';
+  position: absolute;
+  inset: -3px -6px;
+  background: linear-gradient(#ffdc95, #6e442a 31%, #ffdfa1 62%, #9d5827);
+  clip-path: polygon(0 50%, 1.6% 0, 1.6% 100%, 0 50%, 100% 50%, 98.4% 0, 98.4% 100%, 100% 50%);
+}
+#app > .gauge .g-mark {
+  z-index: 2;
+  width: 2px;
+  top: -4px;
+  bottom: -4px;
+  background: var(--ice);
+  box-shadow:
+    0 0 5px #31141c,
+    0 0 9px var(--gold);
+}
+#app > .gauge .g-mark::before,
+#app > .gauge .g-mark::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  background: linear-gradient(135deg, #fff6c9 45%, #db954b 47%, #fff7b8);
+  box-shadow: 0 0 3px #30111a;
+  transform: rotate(45deg);
+}
+#app > .gauge .g-mark::after {
+  top: auto;
+  bottom: -1px;
+  left: -1px;
+  width: 4px;
+  height: 4px;
+}
+#app > .gauge .g-fill {
+  background: linear-gradient(90deg, var(--deep), var(--liquid) 84%, var(--lit));
+  border-radius: 10px 2px 2px 10px;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--liquid) 46%, transparent);
+}
+#app > .gauge .g-pre {
+  background: repeating-linear-gradient(115deg, #ffffffed 0 2px, #20132288 2px 4px);
+  border-radius: 0;
+  z-index: 1;
+}
+#app > .gauge.to-ok .g-pre {
+  background-color: var(--good);
+}
+#app > .gauge.to-miss .g-pre {
+  background-color: var(--bad);
+}
+/* Faceted market counters and the sharp diamond used for lost Condition. */
+.spatial :is(.rolltoken, .checktoken, .concealed) {
+  --edge: #ffe0ab;
+  --core: #563629;
+  font: 650 14px/1.3 var(--title);
+  letter-spacing: -0.015em;
+  padding: 4px 7px;
+  min-width: 34px;
+  vertical-align: middle;
+  text-shadow: 0 1px 2px #150c1e;
+  border: 1px solid var(--edge);
+  background: radial-gradient(ellipse at 40% 0, var(--core), #170e1e 83%);
+  font-variant-numeric: tabular-nums;
+  color: var(--edge);
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 2px #130d2099,
+    inset 0 0 0 3px #fff3db33,
+    0 0 9px #09031188;
+  white-space: nowrap;
+}
+.spatial .rolltoken.up {
+  --edge: #99ffdd;
+  --core: #1a705d;
+}
+.spatial .rolltoken.down,
+.spatial .checktoken {
+  --edge: #ffb7a5;
+  --core: #972c44;
+}
+.spatial .checktoken {
+  border-radius: 15% 50%;
+  gap: 4px;
+  justify-content: center;
+  padding-inline: 9px;
+}
+.spatial .checktoken .heart {
+  width: 8px;
+  height: 8px;
+  background: #ff776f;
+  border-color: #ffc0aa;
+}
+.spatial .checktoken.harvest {
+  --edge: var(--ice);
+  --core: #6b2d69;
+}
+.spatial :is(.rolltoken.rest, .rolltoken.maybe, .checktoken.rest) {
+  border-style: dashed;
+}
+.spatial .turnbox .rolltoken.discard {
+  opacity: 0.55;
+}
+.spatial .rig .instrument > .rolltoken {
+  right: 9%;
+}
+.spatial .rig .instrument > .checktoken {
+  left: 9%;
+}
+.spatial .rig .instrument > :is(.checktoken, .rolltoken, .concealed) {
+  top: 1%;
+}
+.spatial .insight .text {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.insight h2 {
+  padding-right: 30px;
+}
+.spatial .insight .card-top {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px 10px;
+  color: var(--gold);
+  font: 550 13px/1.3 var(--title);
+}
+.insight .part-family,
+.insight .carried-stats {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+}
+.insight .part-family {
+  border-left: 1px solid #ffdea963;
+  padding-left: 10px;
+}
+.insight .part-family .sign-box {
+  margin: 0;
+  gap: 2px;
+}
+.insight .part-family .sign {
+  width: 17px;
+  height: 17px;
+  padding: 1px;
+}
+.insight .carried-stats .hearts {
+  gap: 5px;
+}
+.insight .carried-stats .heart {
+  width: 9px;
+  height: 9px;
+  border-color: #ff9786;
+}
+.insight .carried-stats .heart.on {
+  background: #ff755f;
+}
+.insight .carried-stats .guide-coin {
+  width: 1.85em;
+}
+.insight .card-top .cost {
+  order: 1;
+  margin: 0;
+  font-size: 13px;
+}
+.insight .card-actions:empty,
+.insight .card-actions:has(> .na:empty:only-child) {
+  display: none;
+}
+.spatial .insight .flag {
+  font: 550 12px/1.4 var(--title);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.spatial .insight .flag.dark {
+  background: transparent;
+  color: var(--ice);
+  padding: 0;
+}
+.spatial .insight .flags:empty {
+  display: none;
+}
+.spatial .insight .role {
+  text-transform: none;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+.spatial #app .insight .card-actions .btn {
+  font-weight: 650;
+}
+.spatial #app .insight .card-actions .btn .cost {
+  font-size: 13px;
+}
+.spatial #app .insight .card-actions .btn.fatal .cost.fatal {
+  color: #621128;
+}
+@media (min-width: 940px) {
+  .spatial #app:has(> .gauge) > .status {
+    padding-block: 6px;
+  }
+  .spatial #app:has(> .gauge) .beacon:not(:has([data-key='leave'])) {
+    top: clamp(110px, 15svh, 210px);
+  }
+  .spatial #app:has(> .gauge) .insight {
+    top: 17svh;
+  }
+}
+
+@media (max-width: 939px) {
+  .spatial {
+    --margin: 14px;
+  }
+  .spatial #app .top {
+    padding: 9px var(--margin) 4px;
+    gap: 7px;
+  }
+  .spatial #app .top > .tools {
+    gap: 7px;
+  }
+  .spatial[data-mode='road'] #console {
+    right: var(--margin);
+    top: 9px;
+    gap: 7px;
+  }
+  .spatial #app .top .tools button,
+  .run-menu > summary,
+  .spatial[data-mode='road'] #console button {
+    width: 34px;
+    height: 34px;
+  }
+  .spatial #app .status .credit {
+    top: 7px;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 6px;
+  }
+  .spatial #app .credit .v {
+    font-size: 19px;
+  }
+  .spatial .credit .symbol {
+    width: 26px;
+    height: 26px;
+  }
+  .spatial #app > .status {
+    padding: 0 8px;
+  }
+  .spatial #app .status .meters {
+    gap: clamp(3px, 1.6vw, 10px);
+  }
+  .spatial #app .status .bill {
+    gap: 6px;
+    padding: 3px 2px;
+    min-height: 30px;
+  }
+  .spatial #app .status .bill .k {
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+  .spatial #app .status .bill .pips {
+    gap: 2px;
+    width: clamp(38px, 12vw, 50px);
+  }
+  .spatial #app .road {
+    padding: 7px var(--margin) 0;
+  }
+  .spatial #app .road .stage {
+    padding: 2px 0;
+  }
+  .spatial .rig :is(.rolltoken, .checktoken, .concealed) {
+    font-size: 12px;
+    min-width: 26px;
+    padding: 4px;
+  }
+  .spatial .rig .instrument > .rolltoken {
+    right: 2%;
+  }
+  .spatial .rig .instrument > .checktoken {
+    left: 2%;
+  }
+  .spatial .rig .rack-title {
+    font-size: 10px;
+  }
+  .spatial .insight .text {
+    font-size: 14px;
+  }
+}
+@media (max-width: 939px) and (min-height: 511px) {
+  .spatial #app:has(> .road) {
+    max-height: 40svh;
+  }
+  .spatial #app:has(> .gauge) {
+    max-height: 42svh;
+  }
+  #app > .gauge {
+    --seal: 42px;
+    --gap: 9px;
+    --bar: 8px;
+    position: relative;
+    flex: none;
+    transform: none;
+    width: calc(100% - 2 * var(--margin) - 10px);
+    max-width: 480px;
+    margin: 6px auto 1px;
+    top: auto;
+    left: auto;
+  }
+  #app > .gauge .g-nums {
+    height: 23px;
+    font-size: 23px;
+  }
+  #app > .gauge .goal {
+    font-size: 17px;
+    gap: 4px;
+  }
+  #app > .gauge .goal::before {
+    width: 14px;
+    height: 14px;
+  }
+  .spatial .stage > .cue {
+    margin-top: 6px;
+  }
+  .test-guide {
+    font-size: clamp(13px, 1.75svh, 15px);
+  }
+  .spatial #app:has(> .insight:not([hidden])) .road:not(.reading) {
+    flex: none;
+    max-height: 15svh;
+    overflow: auto;
+    padding-block: 0;
+  }
+  .spatial #app:has(> .insight:not([hidden])) .road:not(.reading) .stage > :not(.flow:only-child, .cue),
+  .spatial #app:has(> .insight:not([hidden])) .road:not(.reading) .unfold {
+    display: none;
+  }
+  .spatial #app:has(> .insight:not([hidden])) .stage > .cue {
+    margin-top: 0;
+  }
+  .spatial #app:has(> .insight:not([hidden])) .test-guide {
+    font-size: clamp(11px, 1.5svh, 13px);
+  }
+  .spatial #app:has(> .insight:not([hidden])) .service {
+    visibility: hidden;
+  }
+  .spatial[data-mode='road'] #app > .insight {
+    position: relative;
+    flex: none;
+    top: auto;
+    left: auto;
+    right: auto;
+    width: 100%;
+    max-width: 520px;
+    margin: 5px auto 0;
+    padding: 5px var(--margin) 12px;
+    max-height: 31svh;
+  }
+  .spatial .insight h2 {
+    margin: 0 0 3px;
+    padding-right: 32px;
+  }
+  .spatial #app:has(> .insight:not([hidden])) .scene {
+    max-height: none;
+  }
+  .spatial #app .insight .dismiss {
+    top: 0;
+    right: 7px;
+  }
+  .spatial .insight .text,
+  .spatial .insight .flags {
+    margin: 4px 0;
+  }
+  .spatial #app:has(> .gauge) > .insight {
+    max-height: min(31svh, calc(47svh - 134px));
+  }
+  .spatial:has(.insight:not([hidden])) #glass::before {
+    background: linear-gradient(180deg, #100918a6, #100918ef 39%, transparent 64%);
+  }
+  .spatial #app .beacon:has([data-key='hold'], [data-key='end']) {
+    top: 64svh;
+  }
+  .spatial #app .beacon button.btn {
+    min-height: 36px;
+    padding: 6px 14px;
+  }
+}
+@media (max-width: 939px) and (min-height: 511px) and (max-height: 639px) {
+  .spatial #app:has(.test-guide) {
+    max-height: max(46svh, 254px);
+  }
+  .guide-open .guide-row {
+    margin-top: 0.1em;
+  }
+  .guide-open .guide-part {
+    width: 2em;
+    height: 2em;
+  }
+  .guide-fork {
+    grid-template-rows: auto repeat(2, 2.4em);
+  }
+}
+@media (max-width: 939px) and (max-height: 510px) {
+  .spatial .road:not(.reading) .scene:has(.test-guide) {
+    width: max(26vw, 216px);
+  }
+  #app > .gauge {
+    --seal: 35px;
+    --gap: 7px;
+    --bar: 6px;
+    top: 6px;
+    width: clamp(180px, calc(100vw - 390px), 40vw);
+  }
+  #app > .gauge .g-nums {
+    height: 20px;
+    font-size: 19px;
+  }
+  #app > .gauge .goal {
+    font-size: 15px;
+  }
+  .spatial #app .status .credit {
+    left: auto;
+    right: calc(var(--margin) + 83px);
+    transform: none;
+  }
+  #app .status .credit .earned {
+    top: 31px;
+    right: 0;
+    left: auto;
+  }
+  .spatial #app .insight {
+    top: 21svh;
+    max-height: 43svh;
+    padding: 0 10px;
+  }
+  .spatial #app:has(> .gauge) .beacon:not(:has([data-key='leave'])) {
+    top: max(84px, 23svh);
+  }
+  .spatial #app .stage h2,
+  .spatial #app .insight h2 {
+    font-size: 18px;
+  }
+}
+.spatial .rolltoken:is(.maybe, .rest, .set),
+.spatial .instrument > .checktoken.heavy {
+  color: var(--edge);
+}
+.spatial .rig .handle:focus-visible {
+  outline: none;
+}
+.spatial .rig .handle:focus-visible .socket {
+  outline: 2px dotted var(--ice);
+  outline-offset: 3px;
+}
+
+/* Accessible annotations remain the source of the 3D faces. A lost
+   context restores the original counters along with the illustrated HUD. */
+.spatial:not(.offline) .rig .instrument > :is(.rolltoken, .checktoken) {
+  clip-path: inset(50%);
+}
+
+/* Don't mark the next target while the last check is still in flight. */
+.spatial #app.late:not(.rolled) .rig .targeted .socket::after {
+  border-color: #fff0c547;
+  box-shadow: none;
+}
+.spatial #app.late .turnbox[aria-busy] {
+  animation: late-in 0.15s var(--late, 0ms) both;
+}
+
+#app > .gauge.passed .goal {
+  color: var(--good);
+}
+#app > .gauge.passed .goal::before {
+  mask: none;
+  background: none;
+  transform: rotate(45deg);
+  width: 8px;
+  height: 15px;
+  border: solid currentColor;
+  border-width: 0 3px 3px 0;
+  margin: -4px 5px 0 0;
+}
+#app .credit .earned {
+  font: 650 16px/1 var(--title);
+  color: #ffda85;
+  position: absolute;
+  top: 100%;
+  right: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app .credit .earned {
+    animation: credit-in 0.72s ease-out both;
+  }
+  @keyframes credit-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+.run-info .result {
+  background: none;
+  padding: 0;
+  margin: 0;
+  font: 600 14px var(--title);
+  color: var(--ice);
+  border: 0;
+}
+@media (max-width: 939px) {
+  #app .credit .earned {
+    top: 11px;
+    right: auto;
+    left: calc(100% + 5px);
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 375px) {
+  .spatial #app .top .tools button,
+  .run-menu > summary,
+  .spatial[data-mode='road'] #console button {
+    width: 30px;
+    height: 30px;
+  }
+  .spatial #app .top,
+  .spatial #app .top > .tools,
+  .spatial[data-mode='road'] #console {
+    gap: 4px;
+  }
+  .spatial #app .status .credit {
+    gap: 4px;
+    top: 5px;
+  }
+  .spatial #app .credit .symbol {
+    width: 22px;
+    height: 22px;
+  }
+  .spatial #app .credit .v {
+    font-size: 16px;
+  }
+  #app .status .credit .earned {
+    position: static;
+  }
+}
+
+/* Keep the original layout out of view during the first module load.
+   If a module fails to load the shared controls remain available. */
+body[data-mode='road']:not(.spatial) #app:has(.road) {
+  animation: await-hud 0.65s step-end;
+}
+@keyframes await-hud {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
+/* The journal sits on the road, separate from the controls menu. */
+#app .book-control {
+  position:fixed; z-index:8; top:74px; left:var(--margin);
+  display:flex; gap:12px; align-items:center; padding:4px 6px; min-width:46px; min-height:48px;
+  background:transparent; border:0; color:#ffdfa6; perspective:320px; cursor:pointer;
+}
+#app:has(.run-menu[open]) .book-control { visibility:hidden; }
+.book-label { text-shadow:var(--shade); font:600 14px/1.13 var(--title); width:58px; text-align:left; }
+.book-model {
+  position:relative; width:36px; height:46px; display:block;
+  transform-style:preserve-3d; transform:rotateX(18deg) rotateY(-28deg) rotateZ(-9deg);
+}
+.book-control .pin-alert { position:absolute; left:37px; top:1px; width:11px; height:11px; margin:0; }
+.book-model i { position:absolute; inset:0; display:block; border-radius:3px; }
+.book-model .back-cover { background:#71464c; box-shadow:0 5px 10px #10071d; transform:translateZ(-5px); }
+.book-model .paper-edge {
+  left:auto; width:8px; right:-3px; inset-block:1px;
+  background:repeating-linear-gradient(90deg,#ffe9c2 0 1px,#bb8559 1px 2px); transform:rotateY(90deg);
+}
+.book-model .paper-foot {
+  top:auto; height:9px; bottom:-3px; inset-inline:1px;
+  transform:rotateX(-90deg); background:repeating-linear-gradient(#ffe8b7 0 1px,#976344 1px 2px);
+}
+.book-model .binding {
+  width:10px; transform:rotateY(-90deg) translateZ(5px);
+  background:linear-gradient(#562342,#edbf7b 12%,#592a38 16% 82%,#efbf7a 86%,#3a142c 90%);
+}
+.book-model .book-cover {
+  display:grid; place-items:center; color:#ffde98; border:1px solid #ffda91;
+  background:linear-gradient(100deg,#75384a 0%,#341835 9%,#af6358 14%,#773555 18%,#381930 85%);
+  box-shadow:inset 0 0 4px #ffbc5e91; transform-origin:left; transform:translateZ(5px);
+}
+.book-cover svg { margin-left:4px; width:80%; stroke:currentColor; stroke-width:1; fill:none; }
+.book-control:is(:hover,:focus-visible) .book-model { transform:rotateX(6deg) rotateY(-10deg) scale(1.09); }
+.book-control:is(:hover,:focus-visible) .book-cover { transform:translateZ(5px) rotateY(-22deg); }
+@media(prefers-reduced-motion:no-preference) {
+  .book-model,.book-model .book-cover { transition:transform .32s ease; }
+}
+@media(max-width:940px), (max-height:630px) {
+  #app .book-control { top:3px; left:calc(var(--margin) + 49px); }
+  .book-model { width:28px; height:36px; }
+  .book-control .pin-alert { left:33px; top:4px; }
+  .book-label { display:none; }
+}

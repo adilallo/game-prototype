@@ -1,0 +1,89 @@
+.carcass {
+  position: fixed;
+  z-index: 1;
+  transform: translate(-50%, -54%);
+  aspect-ratio: 1.85;
+  min-height: 46px;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.carcass:not([hidden])::before {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border-radius: inherit;
+  box-shadow: 0 0 20px #ffdb8d69, inset 0 0 18px #ffcd7133;
+  opacity: 0;
+  transition: opacity .22s;
+}
+.carcass:focus:not(:focus-visible) { outline: none; }
+.carcass:is(:hover,:focus-visible)::before { opacity: 1; }
+#app:has(dialog[open], .reading, .pickbar, .insight:not([hidden]), .run-menu[open]) .carcass { display:none; }
+.offline .carcass {
+  left: 24%;
+  top: 60%;
+  width: clamp(78px,15vw,148px);
+  background: center / contain no-repeat url('carcass.svg');
+  filter: drop-shadow(0 4px 6px #140f1b);
+}
+#app dialog.body-tag {
+  --ink: #372436;
+  inset: 0;
+  margin: auto;
+  width: min(370px,88vw);
+  padding: 0;
+  border: 0;
+  max-height: 90svh;
+  background: none;
+  color: var(--ink);
+  filter: drop-shadow(0 14px 35px #070513c2);
+}
+.body-tag::backdrop {
+  background: #100b1c94;
+  backdrop-filter: blur(3px);
+}
+.body-tag article {
+  padding: 28px 26px 18px;
+  background: linear-gradient(123deg,#eed7ad,#fff3d6 60%,#e8c89e);
+  clip-path: polygon(27px 0,calc(100% - 27px) 0,100% 27px,100% 100%,0 100%,0 27px);
+}
+.body-tag article::before {
+  content: '';
+  display: block;
+  margin: -12px auto 8px;
+  width: 12px;
+  height: 12px;
+  border: 4px solid #a97443;
+  background: #190f24;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #6f4025, 0 2px 1px #fffcee;
+}
+.body-tag :is(header,footer) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid #48213955;
+}
+.body-tag header { font: 600 12px/1.4 var(--mono); letter-spacing: .04em; text-transform: uppercase; }
+.body-tag button {
+  color: inherit;
+  background: none;
+  padding: 0;
+  min-height: 44px;
+  cursor: pointer;
+  border: none;
+  font: 600 15px var(--title);
+}
+.body-tag button:hover { text-decoration: underline; }
+.body-tag header button { font-size: 26px; min-width: 40px; margin-right:-10px; }
+.body-tag h2 { font: 400 39px/1.1 Georgia,serif; letter-spacing: -.04em; margin: 21px 0 13px; color: inherit; }
+.body-tag .inscription { font: 500 19px/1.45 var(--title); overflow-wrap: anywhere; }
+.body-tag .gap { display:inline-block; width: 3em; border-bottom: 1px solid; }
+.body-tag .standing { display: block; font-size: 15px; margin-top: 10px; color: #754122; }
+.body-tag p { margin: 16px 0 24px; font: italic 19px/1.38 Georgia,serif; }
+.body-tag footer { border-top: 1px solid #48213955; border-bottom: none; padding-top: 6px; }
+.body-tag footer button:last-child { margin-left:auto; }
