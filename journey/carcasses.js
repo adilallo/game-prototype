@@ -111,6 +111,7 @@ export function carcasses(scene, hud, travel) {
     for (const group of groups) group.button.remove();
     for (const model of pool) model.visible = false;
     const view = hud.current;
+    if (!view) return;
     groups = [];
     for (const tag of view.remains || []) {
       const point = restingPlace(view.step, tag);
@@ -135,6 +136,7 @@ export function carcasses(scene, hud, travel) {
   }
   function fallback() {
     const view = hud.current;
+    if (!view) return;
     const here = position(view);
     // The static fallback skips crossings, so make their tags available
     // at the stop instead of leaving them between two unreachable frames.

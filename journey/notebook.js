@@ -21,6 +21,42 @@
       if (id === readQuestion || !pins.includes('question:'+id)) delete k.questionUpdates[id];
   }
 
+  function filedRecords(s,k,esc) {
+    const c=s.way.channel;
+    const rows=[];
+    const item=(label,text)=>rows.push(`<details class="example"><summary>${esc(label)}</summary><p>${esc(text)}</p></details>`);
+    if (s.stamp || s.pastTests?.length || s.test?.review?.some(Boolean)) {
+      item('Why did I keep my name?',s.name.own ? 'The chosen part provides your name while it stays in view.' :
+        'The System keeps the two leading kinds of work until one leaves view or another leads it by two uses.');
+      if (s.renaming?.from && !s.name.own) {
+        const {head,lead}=s.renaming.from;
+        item('What changed?',E.nameOf(head,lead)+' → '+E.nameTag(s).title);
+      }
+      item('What if I stop working?', 'Hold skips your action. The market and check continue. Working parts in view still count.');
+    }
+    if (s.parts.some(p=>!p.shown)) item('Why carry a reserve?', 'It can replace a part in view when you arrange. It normally adds no Value in reserve.');
+    if (s.parts.some(p=>!E.working(p))) item('What broke?', 'A part at zero Condition cannot act. Repair it or change what is in view.');
+    if (s.bodies?.some(b=>b.tag)) item('What stays on the road?', 'The tag belongs to that body. A new body earns its own name.');
+    const prior=new Set();
+    for (const note of [...Object.values(k.assistant || {}),...Object.values(k.heard || {})]) {
+      if (!note.text || (!note.reply && !note.id) || prior.has(note.text)) continue;
+      prior.add(note.text);
+      item('System assistant · '+(note.reply || note.where || 'Earlier record'),note.text);
+    }
+    for (const note of k.observations || []) if (!prior.has(note.text)) {
+      item('The Voice · '+note.reply,note.text);
+      prior.add(note.text);
+    }
+    for (const line of c.connected?.log || []) if (line.role==='system' && !prior.has(line.text)) {
+      item('System record · Body '+line.body,line.text);
+      prior.add(line.text);
+    }
+    if (c.archivedPending?.prompt?.scene && Array.isArray(c.archivedPending.steps)) {
+      const old=c.archivedPending;
+      item('Earlier Voice · Unfinished', [E.line.present(old.prompt).text,...old.steps.map(x=>x.selected.text)].join(' '));
+    }
+    return rows.length ? '<h4>Records</h4>'+rows.join('') : '';
+  }
   function html(s,k,nodes,notes,esc,ink,iconFor) {
     const {topics = [], last = {}, latest, articles, trail} = notes || {};
     const now = topics.find(t => t.id === latest);
@@ -91,8 +127,8 @@
     }).join('');
     const name = all('name')[0];
     const personal = name ? fact('name', {...name, text:s.name.own ? 'I can wear a name of my own.' :
-      'The assistant names me for the work it expects my parts to do together. It can change its mind.'}, 'Current name', title) : '';
-    const assistant = last.system ? `<button class="related" data-pin="system" data-thought="${last.system}">The assistant ↗</button>` : '';
+      'The System names me for the work it expects my parts to do together.'}, 'Current name', title) : '';
+    const assistant = window.PLEB_CONNECTED ? filedRecords(s,k,esc) : last.system ? `<button class="related" data-pin="system" data-thought="${last.system}">The assistant ↗</button>` : '';
     const families = questions.find(t => t.id === 'families');
     const familyLink = families ? `<button class="book-row" data-thought="families">${ink('parts')}<span>Families<small>${window.PLEB_FAMILIES.recognised(k).length} identified</small></span>${arrow}</button>` : '';
     const body = `<h3>My body</h3>
@@ -165,7 +201,9 @@
     const assign = channel.some(a => a.type === 'assign');
     const discover = channel.find(a => a.type === 'reply' && a.id === 'discover');
     const replay = channel.find(a => a.type === 'reply' && a.id === 'restart');
-    const home = `${feature}<div class="kept" hidden><h4>Pinned</h4><div></div><button class="more-pins" hidden></button></div>
+    const lastTest = pass?.example;
+    const recent = lastTest?.text ? row('tests','tests','Last test',esc(lastTest.where)+' · '+esc(lastTest.text)) : '';
+    const home = `${feature}${recent}<div class="kept" hidden><h4>Pinned</h4><div></div><button class="more-pins" hidden></button></div>
       ${row('body','parts','My body',visible.length + ' of ' + places + ' places filled')}
       ${assign ? `<button class="book-row" data-ui="boons" aria-haspopup="dialog">${ink('boons')}<span>Assign a boon</span>${arrow}</button>` : ''}
       ${row('road','road','The road',roadLabel)}
@@ -291,6 +329,8 @@
         const group = fact.closest('.book-group');
         if (group) group.open = true;
         fact.open = true;
+        const example = fact.querySelector('.example');
+        if (example && fact.dataset.fact === 'tests') example.open = true;
         fact.querySelector('summary').focus({preventScroll:true});
         // Leave the top of a short page intact. For a deep link, keep the
         // rule and its heading together, even after unfolding a group.

@@ -1,0 +1,112 @@
+/* A still stretch of the same water. The first game view belongs to a
+   deliberate choice, so nothing on this screen requires a scene or save. */
+body[data-mode=title] :is(#world,#instruments) { display:none; }
+body[data-mode=title] #glass {
+  background:radial-gradient(ellipse at 50% 41%,#16081ad4 2%,#16081a55 32%,#11091e8c 83%),
+    linear-gradient(#0a071940,#11082033 42%,#1007209e),url('still.jpg') center/cover;
+}
+body[data-mode=title] #app { padding:0; margin:0; max-width:none; }
+.title-screen {
+  height:100dvh; overflow:auto; display:flex; flex-direction:column; align-items:center;
+  padding:clamp(16px,6svh,80px) 16px; color:var(--snow); text-align:center;
+  gap:clamp(18px,11svh,120px); text-shadow:0 3px 22px #170519;
+}
+.title-screen h1 {
+  margin:auto 0 0; color:#ffebc4; font:400 clamp(56px,13vw,136px)/.95 var(--serif);
+  letter-spacing:-.055em; text-transform:none;
+}
+.title-screen h1 svg { display:block; width:clamp(50px,9svh,110px); margin:0 auto .14em; color:var(--gold); }
+.title-screen h1 span { display:block; margin-top:1em; font:500 clamp(14px,2vw,20px)/1.1 var(--title);
+  letter-spacing:.38em; padding-left:.38em; text-transform:uppercase; }
+.title-screen nav { display:grid; gap:6px; width:min(270px,94%); margin-bottom:auto; }
+.title-screen small { margin:2px auto 12px; font:500 15px/1.3 var(--title); }
+#app :is(.title-screen,.preferences) .btn { margin:0; min-height:46px; padding:10px 16px;
+  font:550 17px/1.25 var(--title); cursor:pointer; border:1px solid transparent; border-radius:40px; }
+#app :is(.title-screen,.preferences) .primary {
+  color:#241521; background:linear-gradient(#ffe3ae,#f4bb79); box-shadow:0 4px 28px #1809177a;
+}
+#app :is(.title-screen,.preferences) .quiet { color:var(--snow); background:#160b2099; }
+#app :is(.title-screen,.preferences) :is(button,summary):hover { border-color:var(--gold); }
+#app :is(.title-screen,.preferences) :focus-visible { outline:2px solid #fff3c9; outline-offset:3px; }
+#app dialog.preferences {
+  width:min(400px,94vw); max-height:94dvh; overflow:auto; margin:auto; border:1px solid #f3cd9477;
+  border-radius:26px; padding:clamp(16px,3vw,28px); color:var(--snow); text-align:left;
+  background:linear-gradient(165deg,#392339f7,#130c20fc); font:500 16px/1.4 var(--title);
+}
+.preferences::backdrop { background:#10051899; backdrop-filter:blur(5px); }
+#app .preferences h2 { font:400 38px/1.1 var(--serif); margin:0 0 16px; color:#ffdfaf; }
+#app .preferences .btn { width:100%; margin:4px 0; }
+#app .preferences button[aria-pressed] { display:flex; justify-content:space-between; gap:10px; text-align:left; }
+.preferences button span { color:var(--gold); }
+.preferences summary { cursor:pointer; padding:12px 8px; }
+.preferences details { margin-bottom:6px; }
+@media(max-height:510px) {
+  .title-screen { gap:14px; padding:10px; }
+  .title-screen h1 { font-size:45px; }
+  .title-screen h1 svg { width:34px; }
+  .title-screen h1 span { margin-top:6px; }
+  .title-screen nav { gap:1px; }
+}
+#app .rig .arrange, #app .rig .handle[data-tip]::after, #app .book-control[data-tip]::after {
+  position:absolute; white-space:normal; margin:0; padding:6px 9px;
+  background:#211328ef; color:var(--snow); border-radius:10px; font:550 14px/1.2 var(--title);
+}
+#app .rig .arrange { pointer-events:auto; cursor:pointer; z-index:3; right:0; bottom:100%;
+  border:1px solid #ffde9c8a; min-height:38px; }
+#app .rig .arrange[data-tip] { border-color:#fff0c5; box-shadow:0 0 14px #ffc87e77; }
+#app .rig .handle[data-tip]::after, #app .book-control[data-tip]::after {
+  content:attr(data-tip); pointer-events:none; right:0; bottom:100%; width:122px;
+}
+#app .rig .reserve .arrange {
+  top:50%; bottom:auto; right:calc(100% + 5px); transform:translateY(-50%); min-height:40px;
+}
+#app .rig .reserve:has(.arrange) .rack-title { display:none; }
+#app .rig .active .arrange { left:50%; right:auto; transform:translateX(-50%); }
+#app .rig .reserve .handle[data-tip]::after { width:126px; right:calc(100% + 5px); top:50%; bottom:auto; transform:translateY(-50%); }
+#app .rig .reserve:has(.arrange) .handle[data-tip]::after { display:none; }
+#app .rig .reserve:has([data-tip]) .arrange::before {
+  content:'Reserve · No value here.'; position:absolute; right:100%; top:50%;
+  transform:translateY(-50%); width:114px; font:500 12px/1.15 var(--title);
+  text-align:center; background:#211328ef; border-radius:9px; padding:5px; pointer-events:none;
+}
+#app .book-control[data-tip]::after { box-sizing:border-box; bottom:auto; top:100%; left:0; width:168px; text-align:left; }
+#app .book-control[data-tip] .book-label { display:block; }
+#app:has(.pickbar) .beacon, #app:has(.pickbar) .stage .flow { visibility:hidden; }
+#app .turnbox .spoken:focus-visible { clip-path:none; width:min(310px,88vw); height:auto;
+  position:fixed; top:55px; left:50%; transform:translateX(-50%); background:#22182f; color:white; padding:10px; }
+@media(max-width:940px) {
+  #app .book-control[data-tip] .book-label, #app .book-control[data-tip]::after {
+    position:fixed; box-sizing:border-box; top:52px; left:8px; width:calc(50vw - 86px);
+    min-width:90px; max-width:148px; font-size:12px; line-height:1.2; border-radius:9px;
+    background:#211328ef; padding:5px;
+  }
+  #app .book-control[data-tip] .book-label { border-radius:9px 9px 0 0; }
+  #app .book-control[data-tip]::after { top:86px; border-radius:0 0 9px 9px; color:var(--snow); }
+}
+#app .face[data-tip]::after { content:''; position:absolute; left:50%; bottom:calc(100% - 3px);
+  width:10px; height:6px; transform:translateX(-50%); background:#ffd599; clip-path:polygon(0 0,100% 0,50% 100%); }
+#app .stone[data-tip]::after { background:#ffac95; }
+#app .disc[data-tip]::after { background:#91f3df; }
+
+#app .book-control[data-tip] { perspective:none; }
+#app .book-control[data-tip] .book-label { min-height:34px; text-wrap:balance; }
+@media(max-width:939px) and (min-height:511px) {
+  .spatial #app[data-lesson] .lesson {
+    position:fixed; left:50%; top:calc(var(--dial-y) + var(--dial) / 2 + 12px);
+    transform:translateX(-50%); margin:0; padding:4px; width:min(96%,400px);
+    max-height:calc(100svh - var(--dial-y) - var(--dial) / 2 - 180px);
+    overflow:auto; background:#180d22cd; border-radius:14px;
+  }
+  .spatial #app[data-lesson] .lesson button { margin:2px; }
+}
+@media(max-height:510px) {
+  .spatial #app[data-lesson] .lesson { top:95px; right:8px; width:46vw; max-height:calc(100svh - 152px); overflow:auto; }
+  #app .book-control[data-tip] .book-label { top:52px; }
+}
+#app.named-units .status .bill::after { content:attr(data-name); color:var(--snow); font-size:12px; }
+#app.named-units .status .credit .k { display:inline; font:500 12px var(--title); }
+@media(max-width:939px) {
+  #app.named-units .status .bill { flex-wrap:wrap; align-content:center; }
+  #app.named-units .status .bill::after { flex-basis:100%; }
+  #app.named-units .status .credit .k { position:absolute; top:80%; }
+}

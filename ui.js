@@ -7,12 +7,17 @@
   const clarity = window.PLEB_CLARITY;
   const journal = window.PLEB_JOURNAL;
   const encounters = window.PLEB_ENCOUNTERS;
-  let assistantTurn, roadTurn, recallPin, assignedSign;
+  const discovery = window.PLEB_DISCOVERY;
+  let assistantTurn, roadTurn, assignedSign, assignment, observedTopic;
   const families = window.PLEB_FAMILIES;
   let learned = {};
   const knows = family => !families || (!state.practice && families.known(learned, family));
   let revealed = new Set();
   const SAVE = L.SAVE, KNOWN = L.PREFIX + 'known', BODIES = L.PREFIX + 'bodies', KEPT = L.PREFIX + 'kept', WAY = L.PREFIX + 'way';
+  const opening = window.PLEB_OPENING;
+  const SETTINGS = L.PREFIX + 'settings';
+  let title, replacing, preferences, skipOpening = false, temporary = false;
+  const memory = new Map();
   const params = new URLSearchParams(location.search);
   // For testing. ?all=1: replacement from the first stop, old bodies open on the first visit.
   // ?show=1: one line with the hidden record. ?spoken=mask:2,ghost:3: start with those ways spoken that often.
@@ -26,6 +31,7 @@
   const pairsOf = (v, num) => { const o = {}; for (const part of (v || '').split(',')) { const [k, n] = part.split(':'); if (E.TRACK_IDS.includes(k)) o[k] = num ? Number(n) || 0 : n; } return o; };
   const GIVEN = params.get('spoken') || params.get('boons') ? {spoken: pairsOf(params.get('spoken'), true), boons: pairsOf(params.get('boons'), false)} : null;
   const app = document.getElementById('app');
+  if (discovery) app.addEventListener('inspect-source',e=>{ observedTopic=e.detail; });
   let state = null, picking = null, picked = null, panel = false, meterLink = null, current = {};
   let dismissedResult;
   let chatOpen = false, lesson = null, replay = null;
@@ -40,15 +46,16 @@
   const ROLE = {producer: 'Producer', defender: 'Defender', support: 'Support'};
   const BILLS = ['debt', 'offload', 'load'];
   // ---------- saving
-  const read = (key, empty) => { if (trial) return empty; try { return JSON.parse(localStorage.getItem(key)) || empty; } catch (e) { return empty; } };
+  const read = (key, empty) => { if (trial) return empty; if (temporary) return memory.get(key) ?? empty; try { return JSON.parse(localStorage.getItem(key)) || empty; } catch (e) { return empty; } };
   // The run snapshot includes its draft. Do not let a stale tab overwrite
   // a newer menu or undo a completed exchange with a click on an old button.
   function storedRun() {
-    if (!trial) try { return localStorage.getItem(SAVE); } catch { /* unavailable */ }
+    if (!trial && !temporary) try { return localStorage.getItem(SAVE); } catch { /* unavailable */ }
   }
   let lastSave = storedRun(), unsavedKnowledge;
   function write(key, value) {
     if (trial) return;
+    if (temporary) return memory.set(key,E.clone(value));
     try {
       const raw = JSON.stringify(value);
       localStorage.setItem(key, raw);
@@ -57,7 +64,13 @@
     } catch { if (window.PLEB_JOURNEY && key === KNOWN) unsavedKnowledge = value; }
   }
   function changedElsewhere() {
+    if (temporary || title) return false;
     const raw = storedRun();
+    if (opening && !trial) {
+      const latest = opening.inspect();
+      if (!latest.run) { showTitle(); return true; }
+      if (raw !== lastSave) { resumeGame(latest); return true; }
+    }
     if (!raw || raw === lastSave) return false;
     const newer = read(SAVE, null);
     if (newer?.version !== 50) return false;
@@ -90,14 +103,16 @@
     if (!journal) knowledge.settle(k, state);
     k.met = Math.max(k.met, state.met);
     if (state.over && !state.counted) { if (!state.over.nobody) k.runs = Math.max(k.runs, state.run); state.counted = true; }
+    if (opening && state.over?.kind === 'fall' && !state.test?.result) k.unscoredFall = true;
+    if (opening && state.opening) k.opening = {...state.opening};
     write(KNOWN, k);
     write(BODIES, state.bodies);
     write(KEPT, state.kept);
     write(WAY, state.way);
     write(SAVE, state);
-    if (state.test?.variant && (state.test.result || state.over)) L.record(state);
+    if (!temporary && state.test?.variant && (state.test.result || state.over)) L.record(state);
   }
-  function start({seed, given, previous, offer, intro = false, full = false}) {
+  function start({seed, given, previous, offer, intro = false}) {
     chatOpen = false;
     // During a wake the active run is authoritative, including when an old
     // save has no separate way, bodies or known key, or storage is full.
@@ -105,26 +120,15 @@
     if (journal && previous?.over) journal.leaveTag(previous);
     const runs = previous ? previous.run - Number(Boolean(previous.over?.nobody)) : k.runs;
     const bodies = previous?.bodies ?? read(BODIES, []), kept = previous?.kept ?? read(KEPT, {});
-    const newcomer = window.PLEB_JOURNEY && window.PLEB_GUIDE && intro && !previous && !way && !bodies.length &&
-      !Object.keys(kept).length && !read(KNOWN,null) && !storedRun();
-    const opening = newcomer ? {results:0,full:false} : full ? {results:0,full:true} : previous?.opening;
-    const deal = full ? state.seed : seed ?? Math.floor(Math.random() * 1e9);
+    const deal = seed ?? Math.floor(Math.random() * 1e9);
     state = E.newRun(deal, {
-      bodies, kept, opening,
+      bodies, kept, opening:previous?.opening,
       way: given ? E.wayWith(way, given) : way, legacyWay: Boolean(way), runs,
       families: families ? families.recognised(k) : Object.keys(k.families || {}), met: previous?.met ?? k.met, all: ALL
     });
     journal?.approach(state);
     if (seed !== undefined || given || ALL || offer !== undefined) state.devFrom = 0;
     if (offer !== undefined) E.offerNow(state, offer);
-    // Only a brand-new game opts in. Never interrupt an existing save or
-    // a retry, even if it is still called Body 1.
-    if (newcomer) {
-      // This preview has no durable deal, discoveries or evidence until chosen.
-      state.intro = 'wake';
-      return render();
-    }
-    if (full) k.learning = window.PLEB_GUIDE.learning(state,true);
     if (!window.PLEB_GUIDE && intro && !previous && !way && !runs && !state.bodies.length && !Object.keys(k.seen).length) state.intro = 'wake';
     picking = picked = null;
     sync(Boolean(previous), k);
@@ -155,6 +159,8 @@
   function applyChannel(action) {
     recordConversation(k => {
       E.apply(state,action);
+      if (discovery && action.type==='assign' && state.name.own && state.way.channel.connected?.intro?.learned==='mask')
+        state.way.channel.connected.intro.witnessed=true;
       if (action.type === 'reply') {
         const next = window.PLEB_CONNECTED?.followup(state.way.channel);
         if (next) E.apply(state,next);
@@ -176,7 +182,7 @@
   }
   function confirmAssignment(a) {
     const f = E.FAMILY_IDS[a.i], track = wording(E.TRACK_IDS[a.track] + '.topic');
-    const target = knows(f) ? 'the ' + D.SIGNS[f].shape + ' sign' : 'the family of ' + representative(f);
+    const target = knows(f) ? 'the ' + (discovery ? f+' family · ' : '') + D.SIGNS[f].shape + ' sign' : 'the family of ' + representative(f);
     const lines = [`Permanently assign ${track} to ${target}?`,
       'This applies to the entire family in every future body. Only one matching part can be in view.'];
     const preview = E.assignmentPreview(state, a);
@@ -186,6 +192,11 @@
       if (preview.displaced.length) lines.push('Parts moving to reserve · ' + preview.displaced.join(', ') + '.');
       if (preview.uncertified.length) lines.push('Certification lost · ' + preview.uncertified.join(', ') + '.');
       if (preview.carried > R.carryMax) lines.push(`You would carry ${preview.carried} parts, over the usual limit of ${R.carryMax}.`);
+    }
+    if (discovery) {
+      assignment={key:a.key,lines};
+      render();
+      return false;
     }
     return confirm(lines.join('\n'));
   }
@@ -207,23 +218,31 @@
     }
     return responses;
   }
-  function dispatch(a) {
+  function dispatch(a,confirmed=false) {
     if (after) return;
     if (a.at === 'channel') {
       if (!chatOpen) return;
       if (encounters && a.type === 'reply' && (chatOpen !== 'voice' || encounters.paused(state,learned))) return;
       if (a.type === 'later') chatOpen = false;
-      if (a.type === 'assign' && (!confirmAssignment(a) || changedElsewhere())) return;
-      if (a.type === 'ask-assistant' && (chatOpen !== 'assistant' || roadTurn?.reply || assistantTurn?.atlasAnswer)) return;
+      if (a.type === 'assign' && ((!confirmed && !confirmAssignment(a)) || changedElsewhere())) return;
+      if (a.type === 'ask-assistant' && (chatOpen !== (discovery?'voice':'assistant') || roadTurn?.reply || assistantTurn?.atlasAnswer)) return;
+      if (discovery && (a.type==='reply' || a.type==='read')) assistantTurn=null;
       applyChannel(a);
       if (a.type === 'ask-assistant') assistantTurn = {atlasAnswer:state.way.channel.connected.log.at(-1)};
       if (a.type === 'reply' && window.PLEB_CONNECTED?.quiet(state.way.channel)) chatOpen = false;
       assignedSign = encounters && a.type === 'assign' ? E.FAMILY_IDS[a.i] : null;
-      return render(false, a.type === 'read');
+      render(false, a.type === 'read');
+      if (discovery && a.id?.startsWith('run.')) {
+        const text=discovery.play(app.querySelector?.('#channel'));
+        if (text) app.querySelector('#channel [role=status]').textContent=text;
+      }
+      if (discovery && a.id==='v.remember') app.querySelector?.('.presence.voice')?.classList.add('remembering');
+      return;
     }
+    observedTopic=null;
     // Compare the same part across the action and its market settlement.
     // A swap, a repair or a new test doesn't earn the part's printed value.
-    const prior = canShow() && (a.type === 'change' || (state.phase === 'act' && a.type !== 'end-turn'))
+    const prior = !clarity && canShow() && (a.type === 'change' || (state.phase === 'act' && a.type !== 'end-turn'))
       ? new Map(state.parts.filter(p => E.counts(state, p)).map(p => [p.uid, cardValue(p)]))
       : null;
     let before = a.type === 'end-turn' && canShow() ? E.clone(state) : null;
@@ -233,6 +252,7 @@
     const notes = journal && !trial ? readKnown() : null;
     const commit = action => journal ? journal.record(state, action, notes) : E.apply(state, action);
     state = commit(a);
+    const committed = balances && window.PLEB_GUIDE.actionChanges(balances,state,a);
     const actions = activity && !state.over ? partResponses(a, activity) : [];
     // With no working part in view and only a plain Hold, nothing can take
     // a price or a check. Still run each turn, checking for choices anew.
@@ -253,6 +273,7 @@
       before.fx = moves;
       state = before; after = next;
       render(true);
+      if (balances) window.PLEB_GUIDE.showChanges(app,balances,state,committed);
       if (actions.length) window.PLEB_VIEW.perform(actions);
       showValueChanges(prior, moves);
       setTimeout(() => {
@@ -260,12 +281,14 @@
         after = null;
         state.fx = (state.fx || []).filter(x => x.kind !== 'roll' && x.kind !== 'check');
         render(true);
-      }, moves.length > 1 ? 1750 : 1100);
+      }, (moves.length > 1 ? 1750 : 1100) + (clarity ? 460 : 0));
       return;
     }
     render(true);
-    if (a.type === 'service') app.querySelector?.('.beacon button')?.focus({preventScroll:true});
-    if (balances) window.PLEB_GUIDE.showChanges(app, balances, state);
+    if (opening && ['swap','show','bind'].includes(a.type))
+      app.querySelector?.(`[data-part="${a.uid}"] .handle`)?.focus({preventScroll:true});
+    if (a.type === 'service' || (opening && a.type === 'leave')) app.querySelector?.('.beacon button')?.focus({preventScroll:true});
+    if (balances) window.PLEB_GUIDE.showChanges(app,balances,state,committed);
     if (actions.length) window.PLEB_VIEW.perform(actions);
     showValueChanges(prior, moves);
   }
@@ -274,44 +297,34 @@
   function button(key) {
     const g = current[key], a = g[0];
     const fatal = clarity ? g.every(x => x.fatal) : a.fatal;
-    const amount = a.cost && (clarity ? clarity.actionPrice(state,a) : esc(a.cost));
-    const cost = (amount ? ` <span class="cost">${amount}</span>` : '') + (fatal ? ' <span class="cost fatal">ends the run</span>' : '');
-    let label = esc(a.label);
-    if (clarity) {
-      if (a.type === 'arm') label = E.byUid(state,a.uid).armed ? 'Switch off' : 'Switch on';
-      if (a.type === 'work') label = a.again ? 'Work again' : 'Work';
-      if (state.deferHeap && showing()) {
-        if (a.type === 'work' && rollOpen()) label += ' · Take roll ' + signed(rollFace());
-        if (a.kind === 'guard' && state.test.aim != null)
-          label += ' · Protect ' + esc(E.def(E.byUid(state,state.test.aim)).name);
-      }
-      if (a.type === 'dose') label = 'Take ' + D.DOSES[state.doses[a.i]].name;
-      if (a.type === 'borrow') label = 'Borrow ' + clarity.quantity('credit',D.STOPS.lender.give);
-      if (a.type === 'repay') label = 'Pay off ' + clarity.quantity(a.bill,-1);
-      if (a.type === 'heal') label = 'Heal ' + clarity.quantity('cond',1);
-      if (a.type === 'begin' && !lesson && !state.deferHeap) label += '<small>Arrange your parts before the test.</small>';
-      if (state.phase === 'act' && a.at === 'flow') {
-        const extra = Object.values(current).some(([x]) => ['work','act','hold'].includes(x.type));
-        label += '<small>' + esc(clarity.flow(state,a,projection(a),extra)) + '</small>';
-      }
-      if (state.phase === 'act' && ['part','hand'].includes(a.at)) {
-        const timing = fatal ? 'Fatal payment' : a.type === 'dose' ? (state.test.played ? 'Dose · Before ending this turn' : 'Dose · Your action stays available') :
-          ['act','work','hold'].includes(a.type) ? 'Action' : 'Free action';
-        label = '<small>' + timing + '</small>' + label;
-      }
-    }
+    const exchange = clarity?.exchange(state,a,fatal,esc);
+    const label = exchange ? exchange.html : esc(a.label);
+    const cost = exchange ? '' : (a.cost ? ` <span class="cost">${esc(a.cost)}</span>` : '') +
+      (fatal ? ' <span class="cost fatal">ends the run</span>' : '');
+    const reading = (action,x) => {
+      if (!x) return '';
+      const plan = action.pick ? null : projection(action);
+      const detail = plan?.uncertain ? 'Target may shift' : plan?.end != null ?
+        [plan.check,'End Value ' + plan.end].filter(Boolean).join('. ') : '';
+      const name = action.key === 'hold' ? 'Hold, skip this action' : x.label;
+      const recipient = action.key==='hold' && showing() && rollOpen() && rollRest() != null ?
+        'Roll '+signed(rollFace())+' on '+E.def(E.byUid(state,rollRest())).name : '';
+      const full = [name, action.choice, recipient, detail].filter(Boolean).join('. ');
+      return ` aria-label="${esc(full)}"${x.free?' data-free=""':''}`;
+    };
+    const attrs = reading(a,exchange);
     const flow = ['begin', 'end-turn', 'continue', 'leave', 'service', 'walk', 't-go', 'sign-go'].includes(a.type);
     const cls = 'btn' + (flow ? ' primary' : '') + (fatal ? ' fatal' : '');
     if (a.choice !== undefined) {
       return `<span class="choice${a.type === 'route' ? ' routes' : ''}"><span class="choice-label">${label}${cost}</span>` +
         g.map((x, n) => {
           const detail = x.type === 'route' ? `<small>${esc(D.STOPS[x.to].service)}</small>` : '';
-          return `<button class="${cls} small" data-key="${esc(key)}" data-n="${n}">${esc(x.choice)}${detail}</button>`;
+          return `<button class="${cls} small" data-key="${esc(key)}" data-n="${n}"${reading(x,clarity?.exchange(state,x,x.fatal,esc))}>${clarity && x.type==='dose' ? clarity.quantity(x.bill,-Math.min(state.bills[x.bill],2)) : esc(x.choice)}${detail}</button>`;
         }).join('') + '</span>';
     }
-    if (a.pick) return `<button class="${cls}${picking === key ? ' active' : ''}" data-key="${esc(key)}">${label}${cost}</button>`;
+    if (a.pick) return `<button class="${cls}${picking === key ? ' active' : ''}" data-key="${esc(key)}"${attrs}>${label}${cost}</button>`;
     const roll = !clarity && a.type === 'hold' && rollRest() !== null ? rollToken(rollFace() * (E.def(E.byUid(state, rollRest())).market || 1), 'rest') : '';
-    return `<button class="${cls}" data-key="${esc(key)}" data-n="0">${label}${roll}${cost}</button>`;
+    return `<button class="${cls}" data-key="${esc(key)}" data-n="0"${attrs}>${label}${roll}${cost}</button>`;
   }
   const buttons = test => Object.keys(current).filter(k => test(current[k][0])).map(button).join('');
   // After the first point the remaining parts are optional second targets.
@@ -341,7 +354,14 @@
     if (!R.familySigns || !knows(fam)) return '';
     const shape = D.SIGNS[fam].shape;
     const label = families ? fam + ' · ' + shape : shape;
-    return `<span class="sign-box${revealed.has(fam) ? ' new-sign' : ''}" role="img" aria-label="${esc(label)}">${glyph(fam)}${kindOn(fam) === 'twice' ? glyph(fam) : ''}</span>`;
+    let reading='';
+    if (discovery) {
+      const parts=state.parts.filter(p=>E.def(p).family===fam);
+      const goal=families.nextPart(state,fam,learned.familyParts?.[fam] || parts.map(p=>p.id));
+      const text=[fam,'·',goal || families.clues[fam]];
+      reading=` data-family="${esc(fam)}" data-sources="${parts.map(p=>p.uid).join(' ')}" data-reading="${esc(text.filter(Boolean).join(' '))}"`;
+    }
+    return `<span${reading} class="sign-box${revealed.has(fam) ? ' new-sign' : ''}" role="img" aria-label="${esc(label)}">${glyph(fam)}${kindOn(fam) === 'twice' ? glyph(fam) : ''}</span>`;
   }
   const boonKind = p => (p.boon ? D.BOONS[p.boon].kind : null);
   // What the last move did that the page may animate, and only straight after the move.
@@ -355,7 +375,7 @@
     const guard = guardSpent ? null : E.activeGuard(state), stop = E.turnStop(state);
     if (stop) {
       const aim = t.variant === 'harvest' && target ? ` aimed at ${E.def(target).name}` : '';
-      return {text: `${stop} will stop the check${aim}.`, uid: null};
+      return {text: `${stop} will stop the check${aim}.`, uid: null, aimed:uid};
     }
     if (!target || !target.shown || !E.working(target)) return {text: 'The check has nowhere to land.', uid: null};
     const passed = guard && guard !== target, lands = passed ? guard : target;
@@ -473,12 +493,11 @@
 
   function header() {
     if (trial) return `<header class="top"><div>${brand()} <span class="sub">Practice · same body</span></div><a href="log.html?practice=1&amp;deal=${state.seed}" target="_blank" rel="noopener">Practice log ↗</a><a href="./">Back to game</a></header>`;
-    const help = window.PLEB_GUIDE ? `<button class="btn quiet" data-ui="toggle-hints" aria-pressed="${!!learned.learning?.enabled}">Hints · ${learned.learning?.enabled ? 'On' : 'Off'}</button>` +
-      (state.opening && !state.opening.full && state.opening.results < 2 ?
-        '<button class="btn quiet" data-ui="full-opening">Use the full opening</button>' : '') : '';
-    const restart = state.intro || state.over ? '' : '<button class="btn quiet" data-ui="new">New run</button>';
+    const help = opening ? '<button class="btn quiet" data-ui="settings" aria-haspopup="dialog">Settings</button>' : '';
+    const retry = opening ? (state.step || state.test?.result ? 'Leave body' : 'Retry body') : 'New run';
+    const restart = state.intro || state.over ? '' : `<button class="btn quiet" data-ui="new">${retry}</button>`;
     const tools = state.intro ? '' : `<button class="btn quiet${dev ? ' active' : ''}" data-ui="dev" aria-pressed="${dev}">Dev</button>`;
-    return `<header class="top"><div>${brand()} <span class="sub">Body ${state.run}</span></div>
+    return `<header class="top"><div>${brand()} <span class="sub">Body ${state.run}${temporary ? ' · Unsaved' : ''}</span></div>
       <div class="tools"><button class="btn quiet" data-ui="panel">${mark('map')}What you know${journal ? window.PLEB_NOTEBOOK.badge(learned) : readKnown().fresh ? '<i class="dot"></i>' : ''}</button>
       ${chatButton()}${restart}${help}</div>${tools}</header>`;
   }
@@ -495,8 +514,11 @@
   // Preview a cost in its own context. Only actually incurring the bill
   // teaches its rule and keeps the meter across tests and bodies.
   function visibleBills() {
-    // The journey previews all three rules without recording discoveries.
-    if (window.PLEB_JOURNEY) return BILLS;
+    // A reachable price is public, without writing a discovery.
+    if (clarity) return BILLS.filter(b => state.bills[b] || Object.values(current).some(([a]) =>
+      a.cost && E.priceOf(state,a)?.[b] && !(state.phase === 'act' && E.coveringValve(state,E.priceOf(state,a)))) ||
+      (state.phase !== 'act' && state.parts.some(p => p.shown && E.working(p) && partCost(E.def(p))?.[b])) ||
+      (state.phase === 'setup' && b === 'load' && state.doses.length));
     const known = readKnown().seen;
     const relevant = new Set();
     if (current.borrow) relevant.add('debt');
@@ -521,18 +543,19 @@
       <div class="stat"><span class="k">Target</span><span class="v">${E.targetOf(state.step)}</span></div>`;
     }
     const meters = visibleBills();
-    const dim = state.opening && !state.opening.full && state.opening.results < 2;
-    const relevant = b => state.bills[b] || Object.values(current).some(([a]) => E.priceOf(state,a)[b]) ||
-      state.parts.some(p => p.shown && partCost(E.def(p))?.[b]) ||
-      state.stop?.thing.parts?.some(it => partCost(D.PARTS[it.id])?.[b]) ||
-      (b === 'load' && (state.doses.length || state.stop?.thing.offers));
     if (meters.length) html += '<div class="meters">';
     for (const b of meters) {
       const n = state.bills[b];
+      if (clarity) {
+        const label = E.BILL_NAMES[b] + ', ' + n + ' of ' + lim + '. ' + clarity.rule(state,b);
+        html += `<button class="stat bill${n>=R.billActsAt?' acting':''}${n>=lim-1?' danger':''}" data-ui="meter" data-b="${b}" data-name="${E.BILL_NAMES[b]}" aria-label="${label}" data-reading="${E.BILL_NAMES[b]} ${n}/${lim} · ${clarity.rule(state,b)}" data-limit="${lim}">
+          ${clarity.units(b,n,lim)}${n>lim?n+'/'+lim:''}</button>`;
+        continue;
+      }
       let pips = '';
       for (let i = 1; i <= lim; i++) pips += `<i class="pip${i <= n ? ' on' : ''}${i === R.billActsAt ? ' mark' : ''}${i === lim ? ' cap' : ''}"></i>`;
       const link = trial && !clarity ? 'disabled' : `data-ui="meter" data-b="${b}" aria-haspopup="dialog" aria-label="${E.BILL_NAMES[b]}, ${n} of ${lim} · ${clarity ? clarity.rule(state,b) : 'What you know'}"`;
-      html += `<button class="stat bill${dim && !relevant(b) ? ' dormant' : ''}${n >= R.billActsAt ? ' acting' : ''}" ${link}>` +
+      html += `<button class="stat bill${n >= R.billActsAt ? ' acting' : ''}" ${link}>` +
         `<span class="k">${clarity ? clarity.mark(b) : ''}${E.BILL_NAMES[b]}</span><span class="pips">${pips}</span><span class="n">${n}/${lim}</span></button>`;
     }
     if (meters.length) html += '</div>';
@@ -600,7 +623,7 @@
     else if (testing && now !== base) value = `<span class="val">${now}</span><span class="val-note">from ${base}</span>`;
     else value = `<span class="val">${testing ? now : base}</span>`;
     const flags = [], incoming = showing() && lesson?.step !== 'goal' ? aims() : [];
-    const checks = incoming.filter(a => a.uid === p.uid).length;
+    const checks = incoming.filter(a => (a.uid ?? (clarity ? a.aimed : null)) === p.uid).length;
     if (checks) flags.push(['dark', state.test.variant === 'harvest' ? 'Harvest here' : checks === 2 ? 'Two checks here' : 'Check lands here']);
     if (incoming.some(a => a.aimed === p.uid)) flags.push(['mute', 'Check aimed here']);
     if (!E.working(p)) flags.push(['bad', 'Broken']);
@@ -618,17 +641,18 @@
     if (clarity && unavailable && E.working(p)) {
       const price = E.priceOf(state,{type:d.work ? 'work' : 'act',uid:p.uid});
       if (price?.cond && price.cond >= p.cond)
-        unavailable += ` · Costs ${price.cond} Condition. You must leave at least 1.`;
+        unavailable = 'Too worn · Leave 1 Condition';
     }
     const active = clarity && !state.over && state.phase === 'act' && shown;
-    const fatal = current['work:' + p.uid]?.[0].fatal || current['act:' + p.uid]?.every(a => a.fatal);
+    const auto = active && !current['rest:'+p.uid] ? clarity.effect(state,p) : '';
+    const ends = clarity && pickable && pickFrom().find(a => pickOf(a) === p.uid)?.fatal;
     const printed = active && !d.trigger?.wear ? '' : costTag(partCost(d), shown && E.working(p));
-    return `<div class="${cls}" data-part="${p.uid}"${window.PLEB_JOURNEY ? ` data-model="${p.id}"` : ''}${p.bind ? ` data-bond="${p.bind}"` : ''}${pickable ? ` data-pick="${p.uid}"` : ''}>` +
+    return `<div class="${cls}" data-part="${p.uid}"${window.PLEB_JOURNEY ? ` data-model="${p.id}" data-contribution="${now}"` : ''}${p.bind ? ` data-bond="${p.bind}"` : ''}${pickable ? ` data-pick="${p.uid}"` : ''}>` +
       rollOn(p) + (checks ? checkToken('rest', state.test.strength, checks) : '') +
       `<div class="card-top"><span class="role">${signOf(d.family)}${ROLE[d.role]}</span>${printed}</div>` +
       `<div class="name">${esc(d.name)}${levelTag(p.lv)}</div>` +
       `<div class="nums"><span class="value">${value}</span>${sketch(p.id)}<span class="hearts" role="img" aria-label="${p.cond} of ${p.max} Condition" title="Condition">${hearts(p.cond, p.max)}</span></div>` +
-      `<div class="text">${active ? fatal ? 'Payment ends the run before this part acts.' : clarity.effect(state,p) : esc(d.text)}</div>` + changeLines(p) +
+      `<div class="text">${esc(d.text)}</div>${auto?`<div class="trigger">${auto}</div>`: ''}${ends?'<span class="ends">Ends this run</span>':''}` + changeLines(p) +
       (families && p.boon ? `<div class="change boon-effect"><b>Boon</b> ${esc(D.BOONS[p.boon].text)}</div>` : '') +
       (flags.length ? `<div class="flags">${flags.map(f => `<span class="flag ${f[0]}">${esc(f[1])}</span>`).join('')}</div>` : '') +
       `<div class="card-actions">${buttons(a => a.at === 'part' && a.uid === p.uid)}${unavailable ? `<span class="na">${esc(unavailable)}</span>` : ''}` +
@@ -721,6 +745,16 @@
   // The score against the target, as a bar with the target marked on it.
   const gaugeMax = (q, target) => Math.max(target * 1.3, q * 1.08);
   function gauge(q, target) {
+    if (clarity) {
+      const t = state.test;
+      const seams = !t || t.result || lesson?.step==='finish' ? '' : Array.from({length:t.turns},(_,i)=>{
+        const n=i+1, done=t.quotes[n]!=null;
+        const detail = done && window.PLEB_GUIDE?.detail ? window.PLEB_GUIDE.detail(t,n,esc) : '';
+        return `<button class="stitch ${done?'done':n===t.turn?'now':''}" aria-label="Turn ${n} of ${t.turns}"${done?'':' disabled'}>${detail?'<template>'+detail+'</template>':''}</button>`;
+      }).join('');
+      return `<div class="gauge" data-q="${q}" data-target="${target}" data-max="${1.25*target}">
+        <div class="seams">${seams}</div><button class="vital" aria-label="Value ${q} · Target ${target}"></button></div>`;
+    }
     const max = gaugeMax(q, target), pc = n => (Math.max(0, Math.min(n, max)) / max * 100).toFixed(1);
     return `<div class="gauge${q >= target ? ' ok' : ''}" data-q="${q}" data-target="${target}" data-max="${max}">` +
       `<div class="g-nums"><span class="q">${q}</span><span class="g-next"></span></div>` +
@@ -781,14 +815,21 @@
     if (lesson?.step === 'finish') return html + '<div class="turns"></div>';
     html += turnStrip();
     if (state.phase === 'act') {
-      const prompt = clarity ? clarity.prompt(state,Object.values(current).map(g => g[0]).filter(a => a.at !== 'channel'),picking) : '';
-      const reveal = !E.sees(state) ? 'Act or Hold to reveal.' : '';
-      const final = t.turn === t.turns ? 'Finish at ' + t.target + '+ Value.' : '';
-      const context = prompt ? `<span class="decision">${prompt}</span><small>${reveal || final}</small>` : '';
-      html += `<div class="turnbox"><div class="eyebrow">Turn ${t.turn} of ${t.turns}${context}</div>` +
-        `<div class="prices">${turnMarket(t)}</div>` +
-        `<div class="checks">${turnChecks(t)}</div>` +
-        (clarity ? '<div class="outlook-value" aria-live="polite"></div>' + (t.last ? lastBox() : '') : '') + '</div>';
+      if (clarity) {
+        const visible = E.sees(state), resting = current.hold?.[0] || current.end?.[0];
+        const plan = projection(resting);
+        const market = !visible ? 'Market hidden. Check hidden.' : t.variant === 'open' ?
+          state.parts.filter(p=>p.shown && E.working(p) && t.field[p.uid]!=null).map(p=>E.def(p).name+' roll '+signed(E.fieldRoll(t,p.uid))).join('. ') :
+          'Roll ' + signed(rollFace()) + (t.settled ? ' landed' : '');
+        const summary = [`Turn ${t.turn} of ${t.turns}. Value ${q}, target ${t.target}. Credit ${state.credit}.`,market,
+          visible ? plan?.uncertain ? 'Target may shift' : plan?.check : ''].filter(Boolean).join(' ');
+        const hidden = !visible ? ` data-veiled=""${t.variant==='pressure'?' data-strength="'+t.strength+'"':''}${t.variant==='falling' && t.previous!==null?' data-standing="'+signed(t.previous)+'"':''}` : '';
+        html += `<div class="turnbox"${hidden}${t.settled?' data-landed=""':''}>
+          <div class="spoken" tabindex="0" role="status" aria-atomic="true">${esc(summary)}</div>
+          <div class="prices" aria-hidden="true">${turnMarket(t)}</div>
+          <div class="checks" aria-hidden="true">${turnChecks(t)}</div></div>`;
+      } else html += `<div class="turnbox"><div class="eyebrow">Turn ${t.turn} of ${t.turns}</div>` +
+        `<div class="prices">${turnMarket(t)}</div><div class="checks">${turnChecks(t)}</div></div>`;
       html += `<div class="flow">${buttons(a => a.at === 'flow')}</div>`;
     } else if (state.phase === 'result') {
       html += resultLines(t.result);
@@ -925,7 +966,7 @@
     if (!named) divider(attempt);
     return `<div id="thread" role="log" aria-label="Messages" tabindex="0">${rows.join('')}</div>`;
   }
-  function awards(c) {
+  function awards(c,only) {
     let html = '';
     const active = assignedSign && state.way.boons[assignedSign];
     const target = f => knows(f) ? f : representative(f) || 'Chosen family';
@@ -936,10 +977,11 @@
         <span><b>${esc(wording(active+'.topic'))} · ${esc(status)}</b><br>${esc(D.BOONS[active].text)}</span></p>`;
     }
     for (const [track, t] of E.TRACK_IDS.entries()) {
+      if (only && t!==only) continue;
       const choices = Object.values(current).map(g => g[0]).filter(a => a.type === 'assign' && a.track === track);
       if (!choices.length) continue;
       const available = choices.filter(a => knows(E.FAMILY_IDS[a.i]) || representative(E.FAMILY_IDS[a.i]));
-      const summary = encounters && c.connected ? 'Choose a part · ' + esc(wording(t+'.topic')) :
+      const summary = only ? 'Choose a part' : encounters && c.connected ? 'Choose a part · ' + esc(wording(t+'.topic')) :
         'Assign ' + wording(t+'.topic') + ' · ' + esc(D.BOONS[t].text);
       html += `<details class="award"><summary>${symbol(t)}${summary}</summary>
         <p>${families ? 'Choose a part or a known family. The boon stays with the whole family permanently.' : 'Choose a permanent sign.'} Only one matching part can be in view.</p>
@@ -951,7 +993,7 @@
           return `<button class="btn" data-key="${a.key}" aria-label="Assign to ${esc(families ? label : D.SIGNS[f].shape)}">${glyph(f, 22)} ${esc(label)}</button>`;
         }).join('')}</details>`;
     }
-    for (const [f,t] of Object.entries(c.assignments)) html += `<p role="status">${glyph(f)} ${esc(wording(t+'.topic'))} · ${esc(target(f))} · ${state.over || state.step === E.STEPS - 1 ? 'From the next body' : 'From the next step'} · ${esc(D.BOONS[t].text)}</p>`;
+    for (const [f,t] of Object.entries(c.assignments)) if (!only || only===t) html += `<p role="status">${glyph(f)} ${esc(wording(t+'.topic'))} · ${esc(target(f))} · ${state.over || state.step === E.STEPS - 1 ? 'From the next body' : 'From the next step'} · ${esc(D.BOONS[t].text)}</p>`;
     return html;
   }
   const visibleNotice = m => m.id !== 'escape' && !m.id?.startsWith('wake.');
@@ -1013,6 +1055,7 @@
   // In the journey only meeting the visitor opens a question. Closing
   // either conversation keeps the same draft and the same legal replies.
   function openChat(speaker) {
+    assignment=null;
     assistantTurn = roadTurn = assignedSign = null;
     const heardName = speaker === 'assistant' && !!state.renaming;
     if (speaker === 'assistant') {
@@ -1023,22 +1066,29 @@
     const c = state.way.channel;
     let saveNotice = heardName;
     if (chatOpen && !state.over?.win) {
-      const readAction = speaker !== 'assistant' && Object.values(current).find(g => g[0].type === 'read')?.[0];
-      const unseen = speaker !== 'voice' && unreadNotices(c);
+      const fact=speaker==='voice' && discovery?.observation(state,learned,observedTopic);
+      if (fact) {
+        assistantTurn={fact};
+        return;
+      }
+      const readAction = (discovery ? speaker==='voice' && c.connected?.due!=='record' : speaker !== 'assistant') && Object.values(current).find(g => g[0].type === 'read')?.[0];
+      const unseen = !discovery && speaker !== 'voice' && unreadNotices(c);
       if (unseen) {
         state.noticesSeen = c.assistant.length;
         saveNotice = true;
       }
       // Older saves can be between a reply and its automatic response.
       const next = readAction || (speaker === 'voice' && window.PLEB_CONNECTED?.followup(c));
-      if (next) applyChannel(next);
+      const ask=discovery && speaker==='voice' && window.PLEB_CONNECTED.discovering(c.connected) &&
+        Object.values(current).find(g=>g[0].id==='restart')?.[0];
+      if (next || ask) applyChannel(next || ask);
     }
     if (saveNotice) write(SAVE, state);
   }
   function toggleChat(speaker) {
     if (!canChat()) return;
     if (speaker === 'voice' && (encounters.paused(state,learned) ||
-        !Object.values(current).some(g => encounters.dialogue(g[0])))) return;
+        !discovery?.observation(state,learned,observedTopic) && !state.way.channel.connected?.intro?.learned && !Object.values(current).some(g => encounters.dialogue(g[0])))) return;
     openChat(speaker);
     render(false, chatOpen);
   }
@@ -1046,10 +1096,12 @@
     if (!canChat()) return '';
     if (encounters) {
       if ((state.over?.win && !chatOpen) || after) return '';
-      return encounters.render(state, chatOpen, assistantTurn, {
+      const name=discovery && !chatOpen && !panel ? discovery.stamp(state,esc) : '';
+      return name+encounters.render(state, chatOpen, assistantTurn, {
+        assignment,topic:observedTopic,
         known: learned, roadTurn,
         esc, actions:Object.values(current).map(g => g[0]).filter(a => a.at === 'channel'),
-        awards:() => awards(state.way.channel), renderTag, glyph
+        awards:only => awards(state.way.channel,only), renderTag, glyph
       });
     }
     if (!chatOpen) return '<dialog id="channel"></dialog>';
@@ -1101,13 +1153,16 @@
   }
   const winStage = () => `<div class="winscreen">${mark('you')}<p>You are out.</p>
     ${state.test?.result ? `<div class="final-value">${esc(D.TESTS[state.test.variant]?.name ?? "Final value")} <strong>${state.test.result.quote} / ${state.test.result.target}</strong></div>` : ''}
-    ${chatButton()}<button class="btn quiet" data-ui="panel">${mark('map')}What you know${window.PLEB_NOTEBOOK?.badge(learned) || ''}</button><button class="btn primary" data-ui="newgame">New game</button>
+    ${chatButton()}<button class="btn quiet" data-ui="panel">${mark('map')}What you know${window.PLEB_NOTEBOOK?.badge(learned) || ''}</button>${opening ? '<button class="btn primary" data-ui="title">Title screen</button>' : '<button class="btn primary" data-ui="newgame">New game</button>'}
     <a class="run-log" href="log.html" target="_blank" rel="noopener">Review run ↗</a>${trace()}</div>`;
   function endStage() {
     const o = state.over, result = state.test && state.test.result ? resultLines(state.test.result) : '';
     const missed = state.test?.result?.pass === false;
     const reason = missed ? (state.test.variant === 'harvest' ? `<p>${esc(o.why)}</p>` : '') : `<h2>${esc(o.why)}</h2>`;
     if (trial) return `${reason}${result}${retry()}`;
+    if (discovery && !o.win) return `<div class="end quiet-end">
+      <div class="eyebrow">Body ${state.run} · ${o.kind==='left'?'Left at step':'Step'} ${o.step+1}</div>
+      <div class="flow"><button class="btn primary" data-ui="new">Next body</button></div></div>`;
     // A completed legacy save may still show the previous return ending.
     let html = `<div class="end${o.kind === 'left' ? '' : ' loss'}"><div class="eyebrow">Body ${state.run} · ${o.kind === 'harvest' ? 'the last test passed' : 'stopped at step ' + (o.step + 1)}</div>${reason}${result}`;
     if (state.labels.length) {
@@ -1116,7 +1171,7 @@
       html += '</ul>';
     }
     if (!o.nobody) html += `<p class="rule">Your body stays on the road, at step ${o.step + 1}.</p>`;
-    return html + `<div class="flow"><button class="btn primary" data-ui="new">New run</button></div></div>`;
+    return html + `<div class="flow"><button class="btn primary" data-ui="new">${opening ? "Next body" : "New run"}</button></div></div>`;
   }
   let logOpen = false;
   function log() {
@@ -1172,11 +1227,29 @@
   // Never pass the deal, schedule, pending questions or hidden turn information.
   function present() {
     if (!window.PLEB_VIEW) return;
+    // One learning record across all Journey controls. Practice and
+    // background tabs cannot consume an introduction.
+    if (clarity) {
+      const view = window.PLEB_VIEW;
+      view.tips = !trial && !lesson && !after && !panel && !chatOpen ? learned.learning : null;
+      view.names = !!preferences?.names;
+      view.temporary = temporary;
+      view.bookTip = learned.examples?.tests?.text ? 'Your last test is saved here.' :
+        learned.unscoredFall ? 'Your discoveries are saved here.' : null;
+      view.rememberTip = id => {
+        if (!view.tips?.enabled || document.hidden || changedElsewhere()) return;
+        const k = readKnown();
+        if (!k.learning?.enabled) return;
+        (k.learning.labels ??= {})[id] = true;
+        view.tips = k.learning;
+        learned = k;
+        write(KNOWN,k);
+      };
+    }
     const t = state.test;
     window.PLEB_VIEW.show(app, {
       run: state.run, step: state.step, phase: state.phase, intro: state.intro,
       ...(replay ? {replaying:true} : {}),
-      ...(state.intro && state.opening ? {opening:true, credit:state.credit} : {}),
       ...(journal && state.bodies.length && !trial && !lesson && !replay && !after && !['wake','parts'].includes(state.intro)
         ? {remains:journal.remains(state, renderTag, esc)} : {}),
       ending: lesson ? undefined : state.over?.win ? 'escape' : state.over?.kind,
@@ -1193,7 +1266,7 @@
   // Borrow the normal turn renderer synchronously. Between draws the real
   // opening is always current, including for save checks and cross-tab events.
   function drawLesson(move) {
-    const opening = state;
+    const live = state;
     rolling = false;
     state = lesson.sample;
     try {
@@ -1219,7 +1292,7 @@
       }
       app.querySelector('.lesson button, .beacon button, .rig .handle:enabled')?.focus({preventScroll:true});
     } finally {
-      state = opening;
+      state = live;
       fresh = false;
     }
   }
@@ -1231,6 +1304,7 @@
     rolling = false;
     const previous = app.querySelector?.('#thread'), reading = previous?.scrollTop;
     const wasOpen = app.querySelector?.('#channel[open]');
+    const oldStamp = discovery && app.querySelector?.('.filed-name')?.getAttribute('aria-label');
     fresh = Boolean(moved);
     current = {};
     if (state.intro === 'wake' || state.intro === 'parts') {
@@ -1254,7 +1328,7 @@
     else if (state.phase === 'stop') stage = stopStage();
     else stage = testStage(resultOpen);
     const PICK = {hold: 'Choose the part to heal.', aim: 'Choose where the check lands.', swap: 'Choose the part it replaces.', transit: 'Choose the part it replaces.', act: 'Choose the part to destroy.', dose: 'Choose the part to heal.', bind: 'Choose the part it binds to.'};
-    if (clarity) Object.assign(PICK,{act:'Choose a part to destroy.',dose:'Choose a damaged part.'});
+    if (clarity) Object.assign(PICK,{swap:'Choose a part to replace.',act:'Choose a part to destroy.',dose:'Choose a damaged part.'});
     const pickBar = picking ? `<div class="pickbar">${picked !== null ? `<button class="btn primary" data-ui="finish-heal">Heal 1 and hold</button> or choose another heal.` : PICK[current[picking][0].type] || 'Choose a part.'} <button class="btn quiet" data-ui="cancel">Cancel</button></div>` : '';
     // At a turning the System's strip is not drawn: no Credit, no bills. Its name for you stays.
     const away = !state.over && state.phase === 'turning';
@@ -1278,11 +1352,10 @@
     if (!resultOpen && receipt && !chatOpen && !panel) {
       app.querySelector?.('.winscreen, .stage')?.insertAdjacentHTML('beforeend','<button class="btn" data-ui="result">Review result</button>');
     }
-    if (window.PLEB_GUIDE && !revealed.size && !panel && !chatOpen && !picking && !after) {
-      const hint = window.PLEB_GUIDE.cue(state,learned.learning);
-      if (hint) app.insertAdjacentHTML?.('beforeend',hint);
-    }
     if (!after) revealed.clear();
+    const newStamp = discovery && app.querySelector?.('.filed-name');
+    if (newStamp && !resultOpen && !wasOpen && (!oldStamp || oldStamp!==newStamp.getAttribute('aria-label')))
+      newStamp.classList.add('imprint');
     present();
     if (window.PLEB_GUIDE) {
       if (resultOpen) {
@@ -1309,8 +1382,7 @@
       knowledge.readClues(k, keys);
       write(KNOWN, k);
       return true;
-    }, meterLink ? (journal ? 'bill:' + meterLink : 'bills') : recallPin, savePins);
-    recallPin = null;
+    }, meterLink ? (journal ? 'bill:' + meterLink : 'bills') : null, savePins);
     if (encounters) announceSpeakers();
     else updateMessageAlert();
     const chat = app.querySelector?.('#channel');
@@ -1320,10 +1392,20 @@
         if (!changedElsewhere()) toggleChat();
       };
       chat.showModal();
+      const price=chat.querySelector?.('.instrument-copy:not(.done) [data-price]');
+      const key=price?.dataset.price, tips=learned?.learning;
+      if (key && !preferences?.names && tips?.enabled && !tips.labels?.[key] && !tips.topics?.[key] &&
+          !document.hidden && price.getClientRects().length && price.getBoundingClientRect().bottom<=innerHeight) {
+        const k=readKnown();
+        (k.learning.labels ??= {})[key]=true;
+        learned=k;
+        write(KNOWN,k);
+        price.classList.add('teaching');
+      }
     } else if (wasOpen && !map) {
-      const opener = encounters ? (wasOpen.classList.contains('voice') ? '.presence.voice' : '.presence.assistant') : '.chat-button';
+      const opener = encounters ? '.presence.voice' : '.chat-button';
       const target = app.querySelector(wasOpen.classList.contains('boons') ? '[data-ui="panel"]' : opener);
-      (encounters && !target?.getClientRects().length ? app.querySelector('.presence.assistant') : target)?.focus({preventScroll:true});
+      (encounters && !target?.getClientRects().length ? app.querySelector('.beacon button:enabled,.quiet-end [data-ui=new]') || app.querySelector('[data-ui="panel"]') : target)?.focus({preventScroll:true});
     }
     const thread = app.querySelector?.('#thread');
     if (thread) {
@@ -1348,16 +1430,16 @@
     const box = document.getElementById('log');
     if (box) box.scrollTop = box.scrollHeight;
     drawBonds();
-    const discovery = app.querySelector?.('.discoveries');
+    const discoveryDialog = app.querySelector?.('.discoveries');
     const reveal = () => {
-      if (!discovery?.isConnected || changedElsewhere()) return;
-      discovery.oncancel = e => { e.preventDefault(); closeDiscoveries(false); };
-      discovery.showModal();
-      discovery.scrollTop = 0;
+      if (!discoveryDialog?.isConnected || changedElsewhere()) return;
+      discoveryDialog.oncancel = e => { e.preventDefault(); closeDiscoveries(false); };
+      discoveryDialog.showModal();
+      discoveryDialog.scrollTop = 0;
     };
     if (app.classList) app.classList.remove('late', 'rolled');
     if (fresh) showMoves();
-    if (discovery) reveal();
+    if (discoveryDialog) reveal();
     fresh = false;
   }
   if (app.style) app.style.setProperty('--fx', `${R.acceptMs}ms`);
@@ -1365,7 +1447,7 @@
 
   // Pointing at a part's use, or at Hold, shows where the roll would go.
   function rollPoint(e) {
-    if (rolling || after) return;
+    if (rolling || after || (!state && !lesson)) return;
     const pointed = e.target.closest?.('[data-key]') || (!picking && window.PLEB_VIEW?.hoverAction?.(e.target));
     // A deliberate selection on the 3D HUD survives a pointer crossing a
     // label or a gap. An explicit action or target still takes precedence.
@@ -1377,7 +1459,7 @@
     app.classList.toggle('roll-away', uid !== null);
     app.classList.toggle('roll-stay', k === 'hold');
     if (uid !== null) { const c = app.querySelector(`[data-part="${uid}"]`); if (c) c.classList.add('roll-here'); }
-    const t = state.test;
+    const t = (lesson?.sample || state).test;
     if (!lesson && showing() && t.variant === 'open' && !t.settled) {
       for (const token of app.querySelectorAll('.card > .field')) {
         const cardUid = Number(token.parentElement.dataset.part);
@@ -1387,7 +1469,7 @@
         token.className = 'rolltoken field ' + (n > 0 ? 'up' : n < 0 ? 'down' : 'flat');
       }
     }
-    const card = picking && e.target.closest?.('[data-pick]');
+    const card = picking && !e.target.closest?.('.face') && e.target.closest?.('[data-pick]');
     const choice = !b && card && pickFrom().find(a => String(pickOf(a)) === card.dataset.pick);
     foresee(choice || (proposal?.pick && b.dataset.n === undefined ? null : proposal));
     window.PLEB_VIEW?.refreshCounters?.();
@@ -1418,17 +1500,24 @@
   function foresee(a) {
     const g = app.querySelector('.gauge');
     if (!g) return;
+    if (clarity) {
+      if (!window.PLEB_VIEW?.drawForecast) return;
+      const plan = projection(a);
+      const rest = projection(current.hold?.[0] || current.end?.[0]);
+      const source = lesson?.sample || state;
+      const price = a && a.cost ? E.priceOf(source,a) : {};
+      const valve = source.phase === 'act' && E.coveringValve(source,price);
+      const changes = valve ? {} : {...price};
+      if (a?.type === 'repay') changes[a.bill] = -1;
+      if (a?.type === 'dose' && a.bill && !a.fatal) changes[a.bill] = -Math.min(2,source.bills[a.bill]);
+      const wear = {};
+      if (price.cond) wear[a.uid] = price.cond;
+      if (valve) wear[valve.uid] = E.def(valve).trigger.wear;
+      return window.PLEB_VIEW.drawForecast(plan,rest,changes,wear);
+    }
     const pre = g.querySelector('.g-pre'), next = g.querySelector('.g-next');
     pre.style.width = '0'; next.textContent = ''; g.classList.remove('to-ok', 'to-miss');
-    const preview = clarity && projection(a);
-    const info = clarity && app.querySelector('.outlook-value');
-    if (info) {
-      const change = preview && preview.now !== preview.end && a.type !== 'end-turn' && preview.now !== Number(g.dataset.q)
-        ? 'After move ' + preview.now : '';
-      const end = preview?.uncertain ? 'Harvest may change target' : preview?.end != null ? 'After check ' + preview.end + ' Value' : '';
-      info.textContent = a?.at === 'flow' ? change : [change,end].filter(Boolean).join(' · ');
-    }
-    const to = clarity ? preview?.end : projectedValue(a);
+    const to = projectedValue(a);
     if (to === undefined) return;
     const q = Number(g.dataset.q), target = Number(g.dataset.target), max = Number(g.dataset.max), pc = n => Math.max(0, Math.min(n, max)) / max * 100;
     if (to === q && !lesson && !clarity) return;
@@ -1439,7 +1528,7 @@
   // The real value stays in the card for layout and accessibility. Only
   // the temporary counter moves, and it disappears with the card on redraw.
   function showValueChanges(prior, moves) {
-    if (!prior || state.over) return;
+    if (clarity || !prior || state.over) return;
     for (const p of state.parts) {
       const uid = p.uid, from = prior.get(uid);
       if (from === undefined || !E.counts(state, p)) continue;
@@ -1481,9 +1570,9 @@
     const from = app.querySelector('.turnbox') || app.querySelector('.turns');
     if (!from) return;
     // Guided practice keeps its turn summary in the menu.
-    const origin = lesson && (app.querySelector('.beacon') || app.querySelector('.gauge'));
+    const origin = clarity ? app.querySelector('.gauge') : lesson && app.querySelector('.beacon');
     const f = (origin || from).getBoundingClientRect();
-    let at = 0;
+    let at = clarity && rolls.length ? 460 : 0;
     const fly = (html, cls, card, toSel, start, hit) => {
       const dest = card && (card.querySelector(toSel) || card), d = dest ? dest.getBoundingClientRect() : null;
       const el = document.createElement('span');
@@ -1545,10 +1634,10 @@
     // Lock the whole interval, including the previous check travelling to
     // its target. Only restore controls that were available before the roll.
     rolling = true;
-    if (clarity) foresee(null);
     const actions = app.querySelectorAll('button[data-key]:enabled');
     for (const action of actions) action.disabled = true;
     from.setAttribute('aria-busy', 'true');
+    if (clarity) foresee(null);
     window.PLEB_VIEW?.refreshCounters?.();
     const ends = dice.map(el => ({el, html: el.innerHTML, cls: el.className, hit: el.classList.contains('checktoken')}));
     let frame = 0;
@@ -1567,7 +1656,7 @@
         from.removeAttribute('aria-busy');
         for (const action of actions) action.disabled = false;
         app.classList.add('rolled');
-        if (window.PLEB_JOURNEY && window.PLEB_VIEW?.selectedAction?.()) rollPoint({target:app});
+        if (window.PLEB_JOURNEY) rollPoint({target:app});
       } else setTimeout(spin, 60 + frame * 9);
       window.PLEB_VIEW?.refreshCounters?.();
     };
@@ -1577,30 +1666,202 @@
 
   if (typeof app.addEventListener === 'function') app.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('logfold')) { logOpen = e.target.open; const box = document.getElementById('log'); if (box) box.scrollTop = box.scrollHeight; } }, true);
 
-  function updateHints(cmd) {
-    const k = readKnown(), cue = app.querySelector('.run-cue');
-    const learning = k.learning ??= window.PLEB_GUIDE.learning(state);
-    if (cmd === 'understood') {
-      if (!cue) return;
-      learning.topics[cue.dataset.topic] = true;
-    } else learning.enabled = cmd === 'toggle-hints' && !learning.enabled;
-    write(KNOWN,k);
-    learned = k;
-    cue?.remove();
-    const toggle = app.querySelector('[data-ui="toggle-hints"]');
-    if (toggle) {
-      toggle.textContent = 'Hints · ' + (learning.enabled ? 'On' : 'Off');
-      toggle.setAttribute('aria-pressed', learning.enabled);
+  function showTitle(warning) {
+    title = opening.inspect();
+    preferences = read(SETTINGS,{});
+    state = lesson = replay = picking = picked = replacing = dismissedResult = null;
+    current = {};
+    learned = {};
+    unsavedKnowledge = null;
+    chatOpen = panel = false;
+    window.PLEB_VIEW.title?.();
+    if (app.dataset) delete app.dataset.lesson;
+    app.classList?.remove('testing','named-units');
+    app.innerHTML = opening.title(title,warning);
+    app.querySelector?.('.primary')?.focus({preventScroll:true});
+  }
+  function enterGame() {
+    title = replacing = lesson = replay = picking = picked = dismissedResult = null;
+    assistantTurn = roadTurn = assignedSign = null;
+    chatOpen = panel = false;
+    unsavedKnowledge = null;
+    render();
+    if (state.phase === 'setup' && !state.over) app.querySelector?.('.beacon button')?.focus({preventScroll:true});
+  }
+  function options(k) {
+    return {enabled:preferences?.enabled ?? k?.learning?.enabled ?? true, names:!!preferences?.names};
+  }
+  function createGame(data) {
+    const k = {runs:0,met:0,fresh:0,seen:{},...data.known};
+    const history = data.status === 'history';
+    const stage = history ? k.opening : {results:0,full:skipOpening};
+    let run;
+    try {
+      run = E.newRun(Math.floor(Math.random()*1e9), {
+        runs:k.runs,met:k.met,bodies:data.bodies,kept:data.kept,way:data.way,legacyWay:!!data.way,
+        opening:stage,families:families.recognised(k)
+      });
+      journal.approach(run);
+      k.learning ??= window.PLEB_GUIDE.learning(run,!history);
+      k.learning.enabled = preferences?.enabled ?? k.learning.enabled;
+      if (stage) k.opening = {...run.opening};
+      knowledge.remember(k,run,false);
+      k.met = Math.max(k.met,run.met);
+    } catch { return showTitle('failed'); }
+    if (temporary) {
+      state = run;
+      sync(false,k);
+    } else {
+      const status = opening.replace(title.records,run,k);
+      if (status !== 'saved') return showTitle(status);
+      state = run;
+      lastSave = JSON.stringify(run);
     }
-    if (learning.enabled && cmd === 'toggle-hints') render();
+    skipOpening = false;
+    enterGame();
+  }
+  function resumeGame(data) {
+    preferences = read(SETTINGS,preferences);
+    if (data.status === 'history') return createGame(data);
+    if (!data.run) return showTitle();
+    const saved = data.run;
+    lastSave = data.records[0];
+    saved.way ??= data.way;
+    const legacy = !saved.way?.channel || Boolean(saved.way.channel.tip || (window.PLEB_CONNECTED && saved.way.channel.pending));
+    try {
+      state = E.resume(saved);
+      delete state.intro;
+      const k = {runs:0,met:0,fresh:0,seen:{},...data.known};
+      if (!k.learning) k.learning = window.PLEB_GUIDE.learning(state,!!state.opening);
+      // Saves from the earlier onboarding may have only demonstrated topics.
+      // Carry those forward without offering a backlog of basic labels.
+      if (!k.learning.labels) {
+        const established = state.step || state.runsEnded || state.opening?.results || state.test?.result;
+        k.learning.labels = established ? {goal:true,roll:true,hold:true,book:true} : {};
+      }
+      k.learning.topics ??= {};
+      if (preferences?.enabled != null) k.learning.enabled = preferences.enabled;
+      knowledge.remember(k,state);
+      E.legalActions(state);
+      if (!opening.same(data.records,opening.inspect().records)) return showTitle('changed');
+      if (legacy) {
+        write(WAY,state.way);
+        write(SAVE,state);
+      }
+      if (JSON.stringify(k) !== data.records[1]) write(KNOWN,k);
+    } catch { return showTitle('failed'); }
+    enterGame();
+  }
+  function sheet(html) {
+    app.insertAdjacentHTML('beforeend',html);
+    const dialog = app.querySelector('.preferences');
+    if (!dialog) return;
+    dialog.oncancel = () => { replacing = null; };
+    dialog.onclose = () => dialog.remove();
+    dialog.showModal();
+    dialog.querySelector('[autofocus], button')?.focus();
+  }
+  function showSettings() {
+    const run = title ? title.run : state;
+    const skip = title?.status === 'empty' ? !skipOpening :
+      run?.opening && !run.opening.full && run.opening.results < 2;
+    sheet(opening.settings(options(title ? title.known : readKnown()),skip,window.PLEB_VIEW.sound));
+  }
+  function setting(cmd,button) {
+    const name = cmd === 'toggle-hints' ? 'enabled' : 'names';
+    const value = !options(title ? title.known : readKnown())[name];
+    preferences = {...preferences,[name]:value};
+    write(SETTINGS,preferences);
+    button.setAttribute?.('aria-pressed',String(value));
+    const text = button.querySelector?.('span');
+    if (text) text.textContent = value ? 'On' : 'Off';
+    if (!state) return;
+    const k = readKnown();
+    k.learning ??= window.PLEB_GUIDE.learning(state);
+    if (name === 'enabled') {
+      k.learning.enabled = value;
+      write(KNOWN,k);
+      window.PLEB_VIEW.tips = k.learning;
+    } else {
+      window.PLEB_VIEW.names = value;
+      app.classList?.toggle('named-units',value);
+    }
+    window.PLEB_VIEW.clearTip?.();
+  }
+  function skipStaging() {
+    const fresh = title?.status === 'empty';
+    const run = title ? title.run : state;
+    if (!fresh && (!run?.opening || run.opening.full || run.opening.results >= 2)) return;
+    if (!confirm(fresh ? 'Permanently skip the staged opening when you choose New game?' :
+        'Permanently skip the staged opening? Future deals use the full pool. Your current body stays.')) return;
+    if (title && !opening.same(title.records,opening.inspect().records)) return showTitle('changed');
+    if (fresh) skipOpening = true;
+    else {
+      if (!title && changedElsewhere()) return;
+      const next = {...run.opening,full:true};
+      const updated = {...run,opening:next};
+      if (temporary) write(SAVE,updated);
+      else {
+        const raw = JSON.stringify(updated);
+        try {
+          localStorage.setItem(SAVE,raw);
+          if (storedRun() !== raw) throw Error();
+        } catch { return showTitle('failed'); }
+        lastSave = raw;
+      }
+      run.opening = next;
+      const k = readKnown();
+      k.opening = {...next};
+      write(KNOWN,k);
+      if (title) title = opening.inspect();
+    }
+    app.querySelector?.('.preferences')?.close();
+  }
+  function titleAction(cmd,event) {
+    if (cmd === 'retry-storage') {
+      if (title.status === 'interrupted') try { opening.recover(); } catch { /* Stay unavailable. */ }
+      return showTitle();
+    }
+    if (cmd === 'unsaved') {
+      temporary = true;
+      window.PLEB_VIEW.temporary = true;
+      return createGame({status:'empty'});
+    }
+    if (cmd === 'resume') return resumeGame(opening.inspect());
+    if (!['new-game','replace'].includes(cmd)) return;
+    if (!opening.same(title.records,opening.inspect().records)) return showTitle('changed');
+    if (cmd === 'new-game' && title.status !== 'empty') {
+      replacing = {title,at:event.timeStamp,x:event.clientX,y:event.clientY};
+      return sheet(opening.confirmReplace);
+    }
+    if (cmd === 'replace' && (replacing?.title !== title || event.detail > 1 ||
+        (event.detail && event.timeStamp - replacing.at < 450 &&
+          Math.hypot(event.clientX-replacing.x,event.clientY-replacing.y) < 24))) return;
+    createGame({status:'empty'});
   }
   const FATAL = 'That would end the run. Do it anyway?';
   app.addEventListener('click', e => {
-    if (after || changedElsewhere()) return;
+    if (after || (!lesson && changedElsewhere())) return;
     // The dialog has no padding. Only a click on its backdrop targets it directly.
     if (chatOpen && e.target.id === 'channel') return toggleChat();
     const ui = e.target.closest('[data-ui]'), key = e.target.closest('[data-key]'), pk = e.target.closest('[data-pick]');
     const cmd = ui?.dataset.ui;
+    if (opening && !lesson) {
+      if (cmd === 'settings') return showSettings();
+      if (cmd === 'back') {
+        replacing = null;
+        return app.querySelector?.('.preferences')?.close();
+      }
+      if (cmd === 'toggle-sound') return window.PLEB_VIEW.toggleSound(ui);
+      if (cmd === 'toggle-hints' || cmd === 'toggle-names') return setting(cmd,ui);
+      if (cmd === 'full-opening') return skipStaging();
+      if (title && cmd !== 'replay-guide') return titleAction(cmd,e);
+      if (cmd === 'title' && state.over?.win) {
+        temporary = false;
+        memory.clear();
+        return showTitle();
+      }
+    }
     // Replays borrow the practice renderer. Keep the live turn and its save
     // untouched, including any pending choice of a part to replace.
     if (cmd === 'replay-guide' && window.PLEB_GUIDE && !replay && !lesson) {
@@ -1614,6 +1875,8 @@
         const {selection} = replay;
         ({picking, picked} = replay);
         replay = lesson = null;
+        if (title) return showTitle();
+        if (changedElsewhere()) return;
         render();
         if (selection) window.PLEB_VIEW.restoreSelection(selection);
         else app.querySelector?.('.run-menu > summary, .waking h1')?.focus({preventScroll:true});
@@ -1622,31 +1885,6 @@
         drawLesson();
       } else if (!rolling && key && current[key.dataset.key]) drawLesson(current[key.dataset.key][0]);
       return;
-    }
-    if (cmd === 'meet' && window.PLEB_GUIDE) return window.PLEB_GUIDE.meet(app);
-    if (state.opening && !state.opening.full && state.opening.results < 2) {
-      if (cmd === 'inspect' && state.intro === 'wake') {
-        state.intro = 'parts';
-        render();
-        return app.querySelector?.('.waking h1')?.focus({preventScroll:true});
-      }
-      if (cmd === 'full-opening') {
-        const message = state.intro ? 'Permanently start with the full pool and an opening heap instead of these three parts?' :
-          'Permanently open the full pool for future offers and bodies? Your current parts, offers, turn and any owed free heap stay as they are.';
-        if (!confirm(message) || changedElsewhere()) return;
-        if (state.intro) return start({full:true});
-        state.opening.full = true;
-        write(SAVE,state);
-        return render();
-      }
-      if (state.intro && ['start-journey','full'].includes(cmd)) {
-        delete state.intro;
-        const notes = readKnown();
-        notes.learning = window.PLEB_GUIDE.learning(state,true);
-        sync(false,notes);
-        render();
-        return app.querySelector?.('.beacon button')?.focus({preventScroll:true});
-      }
     }
     if (rolling && (key || pk)) return;
     if (clarity && picking && key && key.dataset.key !== picking && !chatOpen) return;
@@ -1669,7 +1907,6 @@
         dismissedResult = cmd === 'result' ? null : state.over || state.test?.result;
         return render();
       }
-      if (window.PLEB_GUIDE && ['skip-guidance','understood','toggle-hints'].includes(cmd)) return updateHints(cmd);
       if (cmd === 'read-clues' || cmd === 'defer-clues') return closeDiscoveries(cmd === 'read-clues');
       if (['wake','parts'].includes(state.intro) && ['inspect','heap','full'].includes(cmd)) {
         if (cmd === 'full') {
@@ -1686,23 +1923,13 @@
         else app.querySelector?.('.run-menu > summary')?.focus({preventScroll:true});
         return;
       }
-      if (cmd === 'object-note' && journal && !trial) {
-        // Mount over the live inspector. Rebuilding the scene here would
-        // release the selected model, cancel a target and interrupt rolls.
-        app.insertAdjacentHTML('beforeend', knowledge.html(state, readKnown(), esc, emblem, visibleBills(), ui.dataset.note, glyph));
-        const map = app.querySelector('.knowledge');
-        const close = () => { map.close(); map.remove(); ui.focus({preventScroll:true}); };
-        map.querySelector('.map-close').onclick = e => { e.stopPropagation(); close(); };
-        knowledge.mount(map, close, () => true, ui.dataset.note, savePins);
-        return;
-      }
       if (cmd === 'close') return closeMap();
       if (encounters && ['boons','revisit-atlas','discover-atlas'].includes(cmd)) {
         const action = Object.values(current).map(g => g[0]).find(a => a.at === 'channel' &&
           (cmd === 'boons' ? a.type === 'assign' : a.type === 'reply' && a.id === (cmd==='discover-atlas' ? 'discover' : 'restart')));
         if (!action || !canChat() || e.detail > 1) return;
         panel = false;
-        meterLink = assignedSign = roadTurn = null;
+        meterLink = assignedSign = roadTurn = assignment = null;
         if (cmd !== 'boons') {
           chatOpen = 'voice';
           return dispatch(action);
@@ -1711,7 +1938,37 @@
         chatOpen = 'boons';
         return render();
       }
-      if (encounters && (cmd === 'assistant' || cmd === 'voice')) return toggleChat(cmd);
+      if (discovery && chatOpen && assignment) {
+        const action=current[assignment.key]?.[0];
+        if (cmd==='cancel-assign') { assignment=null; return render(); }
+        if (cmd==='confirm-assign' && action?.type==='assign' && !(e.detail>1)) {
+          assignment=null;
+          return dispatch(action,true);
+        }
+      }
+      if (discovery && chatOpen==='voice') {
+        if (cmd==='replay-copy') return discovery.play(app.querySelector?.('#channel'));
+        const observation=discovery.observation(state,learned,observedTopic);
+        if (observation && assistantTurn?.fact) {
+          if (cmd==='quiet-voice') {
+            state.way.channel.quietVoice=true;
+            write(WAY,state.way);
+            write(SAVE,state);
+            return toggleChat();
+          }
+          if (cmd==='observe') {
+            recordConversation(k=>{
+              const history=k.observations ??= [];
+              if (!history.some(m=>m.reply===observation.reply && m.text===observation.text && m.where===observation.where))
+                history.push(observation);
+              k.lastSpeaker='signal';
+            });
+            assistantTurn={observation};
+            return render();
+          }
+        }
+      }
+      if (encounters && ((!discovery && cmd === 'assistant') || cmd === 'voice')) return toggleChat(cmd);
       if (encounters && chatOpen === 'assistant' && cmd === 'road-ask' && !roadTurn) {
         if (e.detail > 1) return;
         recordConversation(k => {
@@ -1726,14 +1983,6 @@
       }
       if (encounters && chatOpen === 'assistant' && cmd === 'ask') {
         recordConversation(k => { assistantTurn = encounters.ask(k,state,assistantTurn,ui.dataset.topic); });
-        return render();
-      }
-      if (encounters && cmd === 'recall') {
-        recallPin = roadTurn?.id ? 'question:' + roadTurn.id : chatOpen === 'assistant' ? 'system' : 'signal';
-        chatOpen = false;
-        panel = readKnown();
-        delete panel.notebookFresh;
-        write(KNOWN,panel);
         return render();
       }
       if (cmd === 'chat') return toggleChat();
@@ -1766,32 +2015,21 @@
       if (cmd === 'dev-bill' && !state.over) { const b = ui.dataset.b; state.bills[b] = Math.max(state.bills[b], R.billActsAt); if (!state.seen.includes('bill:' + b)) state.seen.push('bill:' + b); sync(); }
       if (cmd === 'dev-credit' && !state.over) { state.credit += 5; sync(); }
       if (cmd === 'dev-count') { state.way.count = {}; sync(); }
-      if (cmd === 'newgame') {
+      if (!opening && cmd === 'newgame') {
         for (const name of [SAVE, KNOWN, BODIES, KEPT, WAY]) localStorage.removeItem(name);
         panel = false;
         unsavedKnowledge = null;
         return start({intro:true});
       }
-      if (clarity && cmd === 'meter') {
-        const b = ui.dataset.b;
-        const rule = document.createElement('dialog');
-        rule.className = 'bill-rule';
-        rule.setAttribute('aria-label',E.BILL_NAMES[b]);
-        rule.innerHTML = `<h2>${clarity.mark(b)}${E.BILL_NAMES[b]} · ${state.bills[b]}/${E.billLimit(state)}</h2>
-          <p>${clarity.rule(state,b)}</p>
-          ${trial ? '' : '<button class="btn" data-ui="object-note" data-note="bill:' + b + '">What you know ↗</button>'}
-          <button class="btn" autofocus>Close</button>`;
-        rule.lastElementChild.onclick = e => { e.stopPropagation(); rule.close(); };
-        rule.onclose = () => { rule.remove(); ui.focus({preventScroll:true}); };
-        app.append(rule);
-        rule.showModal();
-        return;
-      }
+      if (clarity && cmd === 'meter') return;
       if (cmd === 'panel' || cmd === 'meter') {
         meterLink = cmd === 'meter' ? ui.dataset.b : null;
         panel = readKnown();
         knowledge.remember(panel, state);
-        if (journal && cmd === 'panel') delete panel.notebookFresh;
+        if (journal && cmd === 'panel') {
+          delete panel.notebookFresh;
+          if (panel.learning) panel.learning.topics.book = true;
+        }
         panel.fresh = panel.recent?.length || 0; // Older saves had a count without keys.
         write(KNOWN, panel);
       }
@@ -1800,9 +2038,15 @@
         if (single) return dispatch(single);
         return;
       }
-      if (cmd === 'cancel') { picking = null; picked = null; }
-      if (cmd === 'dev') { dev = !dev; try { localStorage.setItem(DEVKEY, dev ? 'on' : 'off'); } catch (e) { /* blocked storage: the setting lasts until reload */ } }
-      if (cmd === 'forget' && confirm('Forget everything you know, every body you left and the big test log?') && !changedElsewhere()) {
+      if (cmd === 'cancel') {
+        const source = current[picking]?.[0]?.uid;
+        picking = picked = null;
+        render();
+        if (source) app.querySelector?.(`[data-part="${source}"] .handle`)?.focus({preventScroll:true});
+        return;
+      }
+      if (cmd === 'dev') { dev = !dev; try { if (!temporary) localStorage.setItem(DEVKEY, dev ? 'on' : 'off'); } catch (e) { /* blocked storage: the setting lasts until reload */ } }
+      if (!opening && cmd === 'forget' && confirm('Forget everything you know, every body you left and the big test log?') && !changedElsewhere()) {
         for (const name of [SAVE, KNOWN, BODIES, KEPT, WAY, L.KEY]) localStorage.removeItem(name);
         panel = false;
         unsavedKnowledge = null;
@@ -1813,9 +2057,11 @@
   });
 
   const asked = params.get('seed');
-  const saved = read(SAVE, null);
   const seeded = asked !== null && asked !== '' && !Number.isNaN(Number(asked));
-  if (trial) {
+  const plain = opening && !trial && !ALL && !SHOW && params.get('dev') !== '1' && !GIVEN && !seeded;
+  const saved = plain ? null : read(SAVE, null);
+  if (plain) showTitle();
+  else if (trial) {
     const deal = params.get('deal');
     const reuse = /^[0-9]{1,9}$/.test(deal);
     const seed = reuse ? Number(deal) : Math.floor(Math.random() * 5e8);

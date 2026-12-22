@@ -6,7 +6,7 @@ import {apparatus} from './apparatus.js';
 import {vessel} from './vessel.js';
 import {spatialHUD} from './spatial.js';
 import {rig} from './rig.js';
-import {position, openingPassage} from './route.js';
+import {position} from './route.js';
 import {landmarks} from './landmarks.js';
 import {voyage} from './voyage.js';
 import {carcasses} from './carcasses.js';
@@ -15,16 +15,21 @@ import {flight} from './flight.js';
 
 const hud = window.PLEB_VIEW;
 const canvas = document.querySelector('#world');
-const context = canvas.getContext('webgl2', {alpha: false, antialias: true});
-canvas.addEventListener('webglcontextlost', () => document.body.classList.add('offline'));
-if (context) start();
-else {
-  document.body.classList.add('offline');
-  spatialHUD(hud, () => {}).attach(null);
-  carcasses(null, hud);
+// Load models and input only for a real view (or disposable practice).
+if (hud.current) mount();
+else addEventListener('journey',mount,{once:true});
+function mount() {
+  const context = canvas.getContext('webgl2', {alpha:false, antialias:true});
+  canvas.addEventListener('webglcontextlost', () => document.body.classList.add('offline'));
+  if (context) start(context);
+  else {
+    document.body.classList.add('offline');
+    spatialHUD(hud, () => {}).attach(null);
+    carcasses(null, hud);
+  }
 }
 
-function start() {
+function start(context) {
   const renderer = new T.WebGLRenderer({canvas, context});
   const debug = context.getExtension('WEBGL_debug_renderer_info');
   const software = debug && /swiftshader|llvmpipe/i.test(context.getParameter(debug.UNMASKED_RENDERER_WEBGL));
@@ -58,12 +63,11 @@ function start() {
     hit = 0;
   let distance = position(view),
     level = Math.floor(view.step / 2);
-  let open = Number(view.intro === 'parts'),
-    free = Number(view.ending === 'escape');
+  let free = Number(view.ending === 'escape');
   let magnify = 1,
     lift = 0;
   function schedule() {
-    if (!frame && !document.hidden && !context.isContextLost()) frame = requestAnimationFrame(draw);
+    if (hud.current && !frame && !document.hidden && !context.isContextLost()) frame = requestAnimationFrame(draw);
   }
   function resize() {
     const ratio = Math.min(
@@ -80,16 +84,8 @@ function start() {
     schedule();
   }
   addEventListener('resize', resize);
-  let approach, departed;
-  function setPassage(next) {
-    approach = next;
-    departed = performance.now();
-    document.body.classList.toggle('opening-travel', Boolean(approach));
-  }
-  canvas.addEventListener('webglcontextlost', () => setPassage(null));
   addEventListener('journey', () => {
     const next = hud.current;
-    setPassage(reduce.matches || context.isContextLost() ? null : openingPassage(view, next, distance));
     if (next.replaying !== view.replaying || next.step < view.step || next.run !== view.run) distance = position(next);
     if (view.turn !== next.turn || view.score !== next.score || next.ending !== view.ending) hit = 1;
     view = next;
@@ -107,6 +103,7 @@ function start() {
   });
   function draw(stamp) {
     frame = 0;
+    if (!hud.current) return;
     // A software rasterizer can tie up the browser rendering idle frames.
     // There, draw one frame on each change or explicit camera movement.
     const still = reduce.matches || software;
@@ -119,34 +116,24 @@ function start() {
     elapsed += dt;
     last = stamp;
     const ease = (a, b, k = 3) => (still || !dt || Math.abs(a - b) < 0.001 ? b : T.MathUtils.damp(a, b, k, dt));
-    const wake = view.intro === 'wake',
-      inspect = view.intro === 'parts';
     const mobile = innerWidth < 940,
       exit = view.ending === 'escape';
     const fallen = view.ending && !exit;
-    open = ease(open, Number(inspect));
-    if (approach && (reduce.matches || approach.advance(stamp - departed))) {
-      distance = position(view);
-      setPassage(null);
-      if (document.activeElement === document.body)
-        document.querySelector('.beacon button')?.focus({preventScroll:true});
-    }
     const drive = pilot.tick(dt, motionDt);
-    const course = approach || travel.course;
+    const course = travel.course;
     distance = course ? course.origin + course.distance : ease(distance, position(view), 2.25);
     level = ease(level, Math.floor(view.step / 2));
     free = ease(free, Number(exit), 1.45);
     hit = still ? 0 : ease(hit, 0, 4);
 
-    const traveling = !wake && !inspect && !exit;
-    const bottom = mobile && traveling;
-    const docked = !course && !wake && !inspect && view.phase === 'stop' && view.stop && !view.ending;
+    const bottom = mobile && !exit;
+    const docked = !course && view.phase === 'stop' && view.stop && !view.ending;
     const scale = course || docked
       ? mobile ? 0.27 : 0.36
-      : wake ? 0.95 : inspect ? 0.65 : bottom ? 0.37 : exit ? 0.52 : 0.61;
-    const widthLimit = camera.aspect * (wake || inspect ? 1.65 : mobile ? 1.1 : 0.49);
+      : bottom ? 0.37 : exit ? 0.52 : 0.61;
+    const widthLimit = camera.aspect * (mobile ? 1.1 : 0.49);
     magnify = ease(magnify, Math.min(scale, widthLimit));
-    const center = wake ? 0.91 : inspect ? 1.72 : exit ? 1.04 : 0.34;
+    const center = exit ? 1.04 : 0.34;
     // A phone has its own viewport between the status line and the controls.
     const mobileY = bottom ? (fallen ? -0.72 : -0.15) : null;
     lift = ease(
@@ -164,10 +151,8 @@ function start() {
     below.copy(camera);
     below.position.y *= -1;
     mounts.fractures.update(performance.now(), still);
-    const axis = body(elapsed, view, open, hit, free, ui.selection?.element.dataset.part, mounts.fractures);
-    // Keep the test ring at the destination as the camera approaches it.
-    const remaining = approach && !approach.inbound ? approach.span - approach.distance : 0;
-    const gate = test(view, z - remaining, elapsed, hit, mobileY);
+    const axis = body(elapsed, view, 0, hit, free, ui.selection?.element.dataset.part, mounts.fractures);
+    const gate = test(view, z, elapsed, hit, mobileY);
     camera.updateMatrixWorld();
     const building = quay(view, camera, course, ui.controls, elapsed, mounts.repair(dt));
     axis.rotation.y = drive.x * 0.29;
@@ -192,16 +177,15 @@ function start() {
     renderer.render(scene, below);
     cave.pool.visible = true;
     renderer.setRenderTarget(null);
-    // During the opening the vessel itself is the foreground subject.
     if (speaker) speaker.visible = false;
-    axis.visible = !wake && speaker !== axis;
+    axis.visible = speaker !== axis;
     renderer.render(scene, camera);
     axis.visible = true;
     if (speaker) {
       speaker.visible = true;
       mounts.portrait(renderer, speaker, speaker === axis);
-    } else if (!approach) mounts.draw(renderer, wake ? axis : null, camera, building);
-    if (!still || approach) schedule();
+    } else mounts.draw(renderer, null, camera, building);
+    if (!still) schedule();
   }
   ui.attach(mounts);
   travel.bind();

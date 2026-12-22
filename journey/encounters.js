@@ -126,6 +126,7 @@
     // A preview alone is not a test this player has experienced.
     if (s.test?.variant && !s.practice) (k.visitedTests ??= {})[s.test.variant] = true;
     const c = s.way.channel;
+    if (window.PLEB_CONNECTED) return;
     for (const m of c.assistant) {
       const name = Object.hasOwn(titles, m.id) && titles[m.id];
       if (name) (k.assistant ??= {})[name] = {where: 'Body ' + c.body, text: m.text};
@@ -184,32 +185,25 @@
       (sample.gain ? '+' + sample.gain * sample.effects + ' value' : sample.effects + (enabled ? ' effects' : ' effect'));
     if (track === 'occult') reading = sample.condition + ' condition · ' + sample.counted +
       (sample.counted===1 ? ' part counts' : ' parts count') + ' · ' + sample.value + ' value';
-    if (sample.copy) {
-      if (track==='ghost') reading = 'Check skipped · '+sample.value+' value still counts';
-      if (track==='glitch') reading = 'Twice · +'+sample.gain*sample.effects+' production · '+sample.payment;
-      if (track==='occult') reading = esc(D.PARTS[part].name)+' at 0 Condition · Both count · '+sample.value+' value';
-    }
     const pair = second ? ' &amp; ' + esc(D.PARTS[second].name) : '';
     return `<div class="specimen" data-specimen="${esc(part)}" data-second="${esc(second||'')}"
       data-effect="${enabled ? track : ''}" data-broken="${sample.condition===0}">
-      <small>Demonstration · ${sample.copy ? 'Your result stays the same' : 'Body '+sample.body+(sample.source!==sample.body ? ' · Earlier sign' : '')}</small>
-      <strong>${sample.copy ? sample.example ? 'Example · ' : 'Copy · ' : glyph(sign,22)}${esc(D.PARTS[part].name)}${pair}</strong>
-      <span>${reading}</span>${sample.copy ? '<p>'+esc(window.PLEB_ATLAS['boon.'+track+'.v1'].text)+'</p>' : ''}</div>`;
+      <small>Demonstration · Body ${sample.body+(sample.source!==sample.body ? ' · Earlier sign' : '')}</small>
+      <strong>${glyph(sign,22)}${esc(D.PARTS[part].name)}${pair}</strong>
+      <span>${reading}</span></div>`;
   }
 
   function atlasFrame(story,esc,glyph) {
     const lines = window.PLEB_ATLAS;
     const log = story.log, last = log.at(-1);
     const frame = story.frame ?? Math.max(0,log.length-2);
-    // The opening question is scripted. Never echo a chosen line.
-    const turn = log.slice(frame).filter(m => m.id === 'record' || (m.role !== 'you' && m.role !== 'action'));
-    const label = {system:'System assistant', voice:'Unrecognized voice', you:'You', body:'Body'};
+    // The reader already chose the question. Only show its response.
+    const turn = log.slice(frame).filter(m => (m.role !== 'you' && m.role !== 'action'));
+    const label = {system:'System record', voice:'The Voice', you:'You', body:'Body'};
     const content = turn.map(m=>{
       const text = '<span data-utterance>' + esc(window.PLEB_CONNECTED.display(m)) + '</span>';
       const attr = 'data-atlas-line="'+esc(m.id)+'"';
       if (m.role==='boon') return `<div ${attr} class="discovery" role="status"><b>${esc(lines[m.id].boon)} · ${m.recognised ? 'Already learned' : 'Learned'}</b><p>${text}</p></div>`;
-      if (m.id==='v.promise') return `<p ${attr} class="promise">${text}</p>`;
-      if (m.sample?.copy) return `<h2 ${attr}>${text}</h2>` + demonstration(m.sample,esc,glyph);
       if (m.role==='body' || m===last)
         return `<h2 ${attr}>${text}</h2>`;
       return `<p ${attr} class="exchange ${m.role}"><b>${label[m.role]}</b>${text}</p>`;
@@ -219,9 +213,12 @@
     return content + trial + rule;
   }
   // Assignment and replay alone never summon the visitor on the road.
-  const dialogue = a => a.at === 'channel' &&
+  const dialogue = a => window.PLEB_DISCOVERY ? window.PLEB_DISCOVERY.dialogue(a) : a.at === 'channel' &&
     (a.type === 'read' || (a.type === 'reply' && !['restart','discover'].includes(a.id)));
-  function render(s, speaker, conversation, {esc, actions, awards, renderTag, known, glyph, roadTurn}) {
+  function render(s, speaker, conversation, context) {
+    if (window.PLEB_DISCOVERY) return window.PLEB_DISCOVERY.render(s,speaker,conversation,context,atlasFrame);
+    // Only the earlier, disconnected presentation uses two speakers.
+    const {esc, actions, awards, renderTag, known, roadTurn}=context;
     const c = s.way.channel,
       p = c.pending;
     const question = actions.find(a => a.type === 'ask-assistant');
@@ -271,17 +268,6 @@
       if (!roadTurn) body += roadOptions(s,known,speaker,esc);
       if (recap) leave = `<button data-ui="chat">Return →</button>`;
       else if (options.length) leave = '<button data-ui="chat">Talk later</button>';
-    } else if (story) {
-      const discovery = window.PLEB_CONNECTED.discovering(story) && story.intro;
-      const reply = a => `<button data-key="${esc(a.key)}" data-atlas-choice="${esc(a.id)}">${esc(a.label)}</button>`;
-      const silence = actions.find(a=>a.id==='v.silence');
-      const replies = actions.filter(a=>a.type==='reply' && a!==silence && !['restart','discover'].includes(a.id)).map(reply).join('');
-      body = atlasFrame(story,esc,glyph) + replies + awards();
-      if (silence) body += reply(silence);
-      if (unassigned && (discovery?.learned || story.log.at(-1)?.earned)) leave = '<button data-ui="chat">Decide later</button>';
-      else if (discovery?.offer || story.accept) leave = '<button data-ui="chat">Later</button>';
-      else if (discovery && story.path.at(-1)==='v.promise') leave = '<button data-ui="chat">Leave</button>';
-      else if (replies) leave = '<button data-ui="chat">Talk later</button>';
     } else {
       const h = c.talk.history.at(-1);
       const current = p || h;
@@ -309,8 +295,7 @@
       `<dialog class="encounter ${portrait}" id="channel" aria-labelledby="speaker">
       <section><header><b id="speaker">${heading}</b>
         <button data-ui="chat" aria-label="Leave conversation" autofocus>×</button></header>
-        ${body}<footer><button data-ui="recall">What you know ↗${window.PLEB_NOTEBOOK.badge(known)}</button>
-        ${leave}</footer></section></dialog>`
+        ${body}<footer>${leave}</footer></section></dialog>`
     );
   }
   window.PLEB_ENCOUNTERS = {render, dialogue, annotate, remember, watch, greet, respond, paused, ask: window.PLEB_CARETAKER.answer};

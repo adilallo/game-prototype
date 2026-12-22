@@ -1,3 +1,4 @@
+import {turnDisplay} from './turn-display.js';
 import {readout} from './readout.js';
 import {service} from './services.js';
 // Bridge between the shared, action-owning interface and the two 3D spaces.
@@ -18,11 +19,12 @@ export function spatialHUD(hud, redraw) {
     terminal,
     glance,
     gate,
+    display,
     instance;
   const menu = () => app.querySelector('.run-menu[open]');
   const active = () =>
     !menu() &&
-    !document.body.classList.contains('opening-travel') &&
+    !!hud.current &&
     !dialog() &&
     !app.querySelector('.reading') &&
     document.body.classList.contains('piloting');
@@ -53,23 +55,27 @@ export function spatialHUD(hud, redraw) {
   // Measure the live handles again after rotation, font loading or a change
   // in the number of lines used by the public turn display.
   function anchor() {
-    if (!selection || !selection.info.isConnected || hud.current.intro === 'parts') return;
+    const faces=[...app.querySelectorAll('.active .face:not([hidden])')];
+    for (const node of faces) {
+      node.style.removeProperty('translate');
+      node.querySelector('.leader')?.remove();
+    }
+    const rects=faces.map(node=>node.getBoundingClientRect());
+    if (!selection || !selection.info.isConnected || hud.current.intro === 'parts')
+      return fitFaces(faces,rects);
     const {hit,info} = selection;
     const source = hit.getBoundingClientRect();
     const turn = app.querySelector(':scope > .turnbox');
     const narrow = innerWidth < 940;
     const landscape = narrow && innerHeight <= 510;
-    const bounds = turn?.getBoundingClientRect();
     const meters = app.querySelector('.status .meters')?.getBoundingClientRect();
-    const ceiling = (landscape ? 92 : Math.max(bounds?.bottom || app.querySelector(':scope > .gauge')?.getBoundingClientRect().bottom || 60,
-      narrow && turn ? meters?.bottom || 0 : 0)) + 4;
-    const width = Math.min(innerWidth - 16, narrow ? landscape ? innerWidth * .48 : 490 : 350);
+    const ceiling = narrow ? Math.max(52,meters?.bottom||0)+4 : 60;
+    const width = Math.min(innerWidth - 16, narrow ? landscape ? innerWidth * .48 : 380 : 330);
     let x = (innerWidth - width) / 2;
-    const rack = [...app.querySelectorAll('.rack.active .handle')];
-    const tokens = turn ? Math.min(...rack.map(node => node.getBoundingClientRect().top)) - (narrow ? 35 : 52) : Infinity;
-    let base = Math.min(source.top - 14,tokens);
+    const tokens = Math.min(...rects.map(rect=>rect.top-6));
+    let base = Math.min(source.top - 12,tokens);
     if (narrow && !landscape) {
-      base = Math.min(...[...app.querySelectorAll('.rack:not(.offer) .handle')].map(h => h.getBoundingClientRect().top)) - (innerHeight > 660 ? 16 : 5);
+      base = Math.min(...[...app.querySelectorAll(turn ? '.rack.active .handle' : '.rack:not(.offer) .handle')].map(h => h.getBoundingClientRect().top)) - (innerHeight > 660 ? 16 : 5);
       if (turn) base = Math.min(base,tokens);
       if (!turn && selection.place === 'offer') base = source.top - 6;
     } else if (landscape) {
@@ -82,13 +88,38 @@ export function spatialHUD(hud, redraw) {
       x = right ? source.right + 8 : source.left - width - 8;
       base = Math.min(innerHeight - 8, source.bottom);
     }
-    const room = Math.max(90,base - ceiling);
+    const room = Math.max(78,base - ceiling);
     info.style.maxHeight = room + 'px';
     info.style.left = Math.max(6,Math.min(innerWidth - width - 6,x)) + 'px';
     info.style.top = Math.max(ceiling,base - info.offsetHeight) + 'px';
+    fitFaces(faces,rects,info.getBoundingClientRect());
+  }
+  // Keep the same button (and mesh anchor) when a narrow edge or enlarged
+  // inspector leaves no room at a socket. Only the displaced face gets a lead.
+  function fitFaces(faces,rects,panel) {
+    const overlaps=(a,b)=>a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top;
+    const areas=rects.slice();
+    rects.forEach((r,i)=>{
+      if (r.left>=2 && r.right<=innerWidth-2 && (!panel || !overlaps(r,panel))) return;
+      for (const row of [0,1,2]) for (const col of [0,-1,1,-2,2]) {
+        const left=Math.max(2,Math.min(innerWidth-r.width-2,r.left+col*r.width));
+        const top=r.top-row*r.height;
+        const area={left,top,right:left+r.width,bottom:top+r.height};
+        if (top<2 || panel && overlaps(area,panel) || areas.some((b,j)=>i!==j && overlaps(area,b))) continue;
+        const dx=left-r.left, dy=top-r.top;
+        const node=faces[i], lead=make('i','leader');
+        node.style.translate=dx+'px '+dy+'px';
+        lead.style.height=Math.hypot(dx,dy)+'px';
+        lead.style.rotate=Math.atan2(dx,-dy)+'rad';
+        node.append(lead);
+        areas[i]=area;
+        return;
+      }
+    });
   }
   const positions = new ResizeObserver(anchor);
-  window.addEventListener('resize',anchor);
+  window.addEventListener('resize',()=>{anchor(); display?.fitLabels();});
+  document.addEventListener('visibilitychange',()=>hud.idleTips?.());
   // The inspector and the 3D pass share one focus, including when the
   // player closes Work to return to model selection.
   function spotlight() {
@@ -102,17 +133,21 @@ export function spatialHUD(hud, redraw) {
     positions.disconnect();
     if (selection) {
       selection.info.hidden = true;
+      selection.info.classList.remove('exact');
+      selection.info.querySelector('.part-reading').setAttribute('aria-expanded','false');
       selection.element.classList.remove('lit');
       selection.hit.setAttribute('aria-expanded', 'false');
     }
     selection = slot;
 
     if (slot) {
+      closeReading(false);
       voyage?.pause();
       slot.info.hidden = false;
       slot.element.classList.add('lit');
       slot.hit.setAttribute('aria-expanded', 'true');
       slot.info.scrollTop = 0;
+      display?.selected(slot);
       positions.observe(slot.hit);
       positions.observe(slot.info);
       const turn = app.querySelector(':scope > .turnbox');
@@ -120,21 +155,24 @@ export function spatialHUD(hud, redraw) {
       anchor();
     }
     for (const item of slots) {
-      const on = spotlight() === 'parts' ? !selection || selection === item :
-        hud.current.intro === 'lesson' && !item.hit.disabled;
+      const on = hud.current.intro === 'lesson' && !item.hit.disabled;
       item.element.classList.toggle('spotlit', on);
     }
+    if (!slot && display) display.selected(null);
     if (gate) gate.classList.toggle('ready', !slot && active());
     hud.preview?.(previewAction() || app);
     redraw();
   }
   function activate() {
+    if (reader || selection?.info.classList.contains('exact')) return;
     if (terminal?.armed) {
       if (glance) terminal.apply(glance);
       return;
     }
     if (!selection && voyage?.course) return voyage.confirm();
+    if (!selection && document.activeElement?.matches('.arrange')) return document.activeElement.click();
     if (!selection && glance) return choose(glance);
+    if (!selection && document.activeElement?.closest('[data-reading],.stitch,.book-control,.presence,.run-menu,#console')) return;
     if (!selection && app.querySelector('.pickbar')) return;
     if (!selection && gate?.parentElement.childElementCount > 1) return gate.focus();
     if (!selection) return gate?.getClientRects().length && gate.click();
@@ -158,7 +196,16 @@ export function spatialHUD(hud, redraw) {
     const close = make('button', 'dismiss', '×');
     close.setAttribute('aria-label', 'Close details');
     close.onclick = () => { choose(null); hit.focus({preventScroll:true}); };
-    info.append(close, make('h2', '', title));
+    const heading=make('button','part-reading',title);
+    heading.setAttribute('aria-label','Details for '+title);
+    heading.setAttribute('aria-expanded','false');
+    heading.onclick=()=>{
+      const exact=info.classList.toggle('exact');
+      heading.setAttribute('aria-expanded',String(exact));
+      info.scrollTop=0;
+      anchor();
+    };
+    info.append(close,heading);
     const top = element.querySelector('.card-top');
     const sign = top.querySelector('.sign-box');
     if (sign) {
@@ -174,43 +221,27 @@ export function spatialHUD(hud, redraw) {
     info.append(top);
     const value = element.querySelector('.val');
     const condition = element.querySelector('.hearts');
-    const note = element.querySelector('.val-note');
     if (value && condition) {
       const total = element.querySelector('.swap-total');
       if (total) hit.setAttribute('aria-label', 'Replace ' + title + ' ' + total.textContent);
-      const description = ['Value ' + value.textContent, note?.textContent, condition.getAttribute('aria-label')];
-      if (element.querySelector('.checktoken')) description.push('Check lands here');
-      hit.setAttribute('aria-description', description.filter(Boolean).join(', '));
-      // Keep the original counters on the models for previews and repairs.
-      // The pocket hides them on small screens. Show the usable value here.
-      if (hud.current.phase === 'act') {
-        const stats = make('span','part-stats',description.slice(0,3).filter(Boolean).join(' · '));
-        top.after(stats);
-      } else if (place === 'reserve') {
-        const stats = make('span', 'carried-stats');
-        const amount = make('b', 'guide-coin', value.textContent);
-        amount.setAttribute('aria-label', 'Value ' + value.textContent);
-        stats.append(amount, condition.cloneNode(true));
-        top.append(stats);
-      } else if (note && !value.classList.contains('off')) {
-        top.append(make('span', 'adjustment', 'Value ' + note.textContent.replace('from ', '') + ' → ' + value.textContent));
-      }
+      const amount = place==='reserve' ? value.textContent : element.dataset.contribution ?? value.textContent;
+      const text = (place==='reserve' ? 'In reserve · Potential ' : 'Value ') + amount + ' · ' + condition.getAttribute('aria-label');
+      hit.setAttribute('aria-description',text);
+      info.append(make('div','part-stats',text));
     }
-    for (const e of element.querySelectorAll('.text,.change,.flags,.card-actions')) info.append(e);
+    for (const e of element.querySelectorAll('.text,.change,.flags,.trigger,.card-actions')) info.append(e);
+    const action = info.querySelector('.card-actions');
+    const exact = [...action.querySelectorAll('[data-key]')].map(el=>el.getAttribute('aria-label')).filter(Boolean);
+    if (exact.length) info.append(make('div','part-breakdown',exact.join(' · ')));
+    if (action.querySelector('[data-key]')) element.classList.add('available');
+    if (action.querySelector('.na') || action.textContent.trim()) info.classList.add('offers-action');
+    if (element.querySelector('.ends')) hit.setAttribute('aria-label',hit.getAttribute('aria-label')+'. Ends this run');
+    if (window.PLEB_DATA.PARTS[id]) name.textContent=window.PLEB_CLARITY.short(window.PLEB_DATA.PARTS[id].name);
     if (app.querySelector('.pickbar')) {
       for (const action of info.querySelectorAll('button[data-key]')) action.disabled = true;
     }
     for (const flag of info.querySelectorAll('.flag.dark')) {
       if (flag.textContent === 'Check lands here') flag.remove();
-    }
-    // A separate button never participates in targeting or E-to-confirm.
-    if (place !== 'offer' && app.querySelector('[data-ui="panel"]')) {
-      const link = make('button', 'object-note', 'What you know ↗');
-      link.dataset.ui = 'object-note';
-      link.dataset.note = (place === 'hand' ? 'dose:' : 'part:') + id;
-      link.setAttribute('aria-label', 'What you know about ' + title);
-      link.setAttribute('aria-haspopup', 'dialog');
-      info.append(link);
     }
     const slot = {id, element, hit, info, place, index, count};
     if (place === 'offer') {
@@ -225,12 +256,21 @@ export function spatialHUD(hud, redraw) {
     const fallback = make('span', 'flat-object');
     fallback.innerHTML = window.PLEB_ICON(window.PLEB_DATA.DOSES[id] ? 'stop:dispensary' : id);
     pedestal.append(fallback);
-    if (sign) {
+    if (sign?.dataset.sources && place!=='offer' && !app.querySelector('.pickbar')) {
+      const badge=make('button','inspect-sign');
+      badge.dataset.reading=sign.dataset.reading;
+      badge.dataset.sources=sign.dataset.sources;
+      badge.dataset.family=sign.dataset.family;
+      badge.setAttribute('aria-label','Inspect '+sign.getAttribute('aria-label'));
+      badge.innerHTML=sign.innerHTML;
+      element.append(badge);
+    } else if (sign) {
       const badge = sign.cloneNode(true);
       badge.setAttribute('aria-hidden', 'true');
       pedestal.append(badge);
     }
     hit.disabled = element.classList.contains('gone') ||
+      (app.querySelector('.pickbar') && !element.hasAttribute('data-pick')) ||
       (hud.current.intro === 'lesson' && !info.querySelector('[data-key]'));
     if (place === 'active') hit.setAttribute('aria-keyshortcuts', String(index + 1));
     hit.append(pedestal, name);
@@ -257,8 +297,12 @@ export function spatialHUD(hud, redraw) {
     scene.parentElement.querySelector('.unfold').hidden = scene.scrollHeight <= scene.clientHeight + 1;
   });
   function build() {
+    closeReading(false);
     observeOverflow.disconnect();
     slots = [];
+    display=null;
+    hud.faces=null;
+    hud.drawForecast=null;
     terminal = null;
     selection = null;
     glance = null;
@@ -294,7 +338,7 @@ export function spatialHUD(hud, redraw) {
       const group = make('div', 'rack ' + place);
       group.style.setProperty('--slots', elements.length);
       if (place === 'reserve' || place === 'hand')
-        group.append(make('span', 'rack-title', place === 'reserve' ? 'In reserve · adds no Value' : 'Doses'));
+        group.append(make('span', 'rack-title', place === 'reserve' ? 'Reserve' : 'Doses'));
       rig.append(group);
       elements.forEach((node, i) => mount(node, place, i, elements.length, group));
     };
@@ -353,8 +397,22 @@ export function spatialHUD(hud, redraw) {
         menu.append(make('summary', '', 'Switch practice'), trials);
       }
       readout(app, s);
-      const cue = app.querySelector('.run-cue');
-      if (cue) road.before(cue);
+      app.classList.toggle('testing',!!app.querySelector('.test-head') && !s.ending);
+      // The legal controls themselves identify an arrangement opportunity.
+      // This affordance only selects its source, never the forward action.
+      if (s.phase==='setup' && !app.querySelector('.pickbar')) {
+        const source=slots.find(item=>actionsFor(item).some(button=>/^(swap|show|bind):/.test(button.dataset.key)));
+        if (source) {
+          const arrange=make('button','arrange','Arrange');
+          arrange.onclick=()=>{
+            choose(source);
+            source.hit.focus({preventScroll:true});
+          };
+          (source.place==='reserve' ? source.element.parentElement : source.element).append(arrange);
+        }
+      }
+      display=turnDisplay(app,hud,slots,anchor);
+
     }
     choose(null);
     instance?.rebuild(slots);
@@ -371,22 +429,86 @@ export function spatialHUD(hud, redraw) {
   document.addEventListener('pointerdown', (e) => {
     const open = menu();
     if (open && !open.contains(e.target)) open.open = false;
+    if (!e.target.closest('.exact-reading,[data-reading],.stitch')) closeReading(false);
+    if (hud.current && selection && e.target.id==='world') choose(null);
   });
   app.addEventListener(
     'toggle',
     (e) => {
-      if (e.target.matches('.run-menu[open]')) voyage?.pause();
+      if (e.target.matches('.run-menu[open]')) {
+        voyage?.pause();
+        display?.clearTip();
+      }
     },
     true
   );
+  let reader,restoring=false;
+  function closeReading(focus) {
+    if (!reader) return;
+    const {panel,button}=reader;
+    for (const el of app.querySelectorAll('.source-lit')) el.classList.remove('source-lit');
+    reader=null;
+    panel.remove();
+    if (focus && button.isConnected) {
+      restoring=true;
+      button.focus({preventScroll:true});
+      restoring=false;
+    }
+  }
+  function inspect(button,terminal) {
+    if (reader?.button===button && !terminal) return;
+    closeReading(false);
+    display?.clearTip();
+    if (button.dataset.sources) {
+      const ids=button.dataset.sources.split(' ');
+      for (const el of app.querySelectorAll('.rig [data-part]'))
+        if (ids.includes(el.dataset.part)) el.classList.add('source-lit');
+      app.dispatchEvent(new CustomEvent('inspect-source',{detail:button.dataset.family || 'parts'}));
+    }
+    const panel=make('aside','exact-reading');
+    const close=make('button','dismiss','×');
+    close.setAttribute('aria-label','Close reading');
+    close.onclick=()=>closeReading(true);
+    panel.append(close);
+    const template=button.querySelector('template');
+    if (template) panel.append(template.content.cloneNode(true));
+    else panel.append(terminal ? 'Run ends at '+button.dataset.limit+'.' : button.dataset.reading);
+    panel.setAttribute('role','status');
+    app.append(panel);
+    const source=button.getBoundingClientRect();
+    const max=innerHeight-panel.offsetHeight-6;
+    const lit=Array.from(app.querySelectorAll('.source-lit'),el=>el.getBoundingClientRect().top);
+    if (lit.length && button.matches('.inspect-sign')) {
+      source.y=Math.min(...lit);
+      panel.style.top=Math.max(6,source.top-panel.offsetHeight-64)+'px';
+      panel.style.left=Math.max(6,(innerWidth-panel.offsetWidth)/2)+'px';
+      reader={panel,button};
+      return;
+    }
+    panel.style.left=Math.max(6,Math.min(innerWidth-panel.offsetWidth-6,source.left+source.width/2-panel.offsetWidth/2))+'px';
+    panel.style.top=Math.max(6,source.bottom+6<=max && !button.matches('.face') ? source.bottom+6 : source.top-panel.offsetHeight-6)+'px';
+    reader={panel,button};
+  }
+  app.addEventListener('click',e=>{
+    const button=e.target.closest('[data-reading],.stitch:enabled');
+    if (!button) return;
+    e.stopPropagation();
+    inspect(button,e.target.closest('.terminal'));
+  },true);
+  app.addEventListener('focusin',e=>{
+    if (restoring) return;
+    const button=e.target.closest('.bill,.credit[data-reading]');
+    if (button && button.matches(':focus-visible')) inspect(button);
+    else if (!e.target.closest('.exact-reading')) closeReading(false);
+  });
   app.addEventListener('pointerdown', (e) => {
-    if (dialog() || e.target.closest('.object-note')) return;
+    if (dialog() || e.target.closest('[data-reading],.stitch,.exact-reading')) return;
     if (terminal?.armed && !e.target.closest('.service,.instrument')) terminal.cancel();
     if (selection && !e.target.closest('.instrument,.insight,.bill,.run-menu') && !dialog()) choose(null);
   });
   window.addEventListener('keydown', (e) => {
     if (
-      dialog() ||
+      !hud.current || dialog() ||
       e.repeat ||
       e.ctrlKey ||
       e.altKey ||
@@ -404,14 +526,24 @@ export function spatialHUD(hud, redraw) {
       return;
     }
     if (e.key === 'Escape') {
+      if (reader) return closeReading(true);
+      if (selection?.info.classList.contains('exact')) {
+        const button=selection.info.querySelector('.part-reading');
+        button.click();
+        return button.focus();
+      }
       if (terminal?.armed) terminal.cancel();
+      else if (app.querySelector('.pickbar')) app.querySelector('.pickbar [data-ui=cancel]').click();
       else if (selection) selection.info.querySelector('.dismiss').click();
       else if (app.querySelector('.reading')) app.querySelector('.reading .unfold').click();
-      else app.querySelector('.pickbar [data-ui=cancel]')?.click();
+
     }
     if (/^[1-5]$/.test(e.key)) {
       const slot = slots.filter((item) => item.place === 'active')[Number(e.key) - 1];
-      if (slot && !terminal?.apply(slot)) choose(slot);
+      if (slot && !slot.hit.disabled && !terminal?.apply(slot)) {
+        slot.hit.focus({preventScroll:true});
+        choose(slot);
+      }
     }
     if (e.key.toLowerCase() === 'e' && active()) {
       e.preventDefault();

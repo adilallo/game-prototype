@@ -18,19 +18,12 @@ function menuFor(top) {
   menu.className = 'run-menu';
   menu.innerHTML = `<summary aria-label="Run and controls" title="Run and controls">${menuIcon}</summary>
     <div class="run-info"><div class="identity"></div>
-      <details class="bindings"><summary>Controls</summary>
-        <p>Drag or use WASD to steer. Space starts or pauses cruise.</p>
-        <p>Select a part or press 1–5. E confirms a single action. Escape closes details.</p>
-      </details>
-      <div class="options">
-        <button class="btn quiet" data-ui="replay-guide">Replay practice</button>
-        ${top.querySelector('[data-ui="panel"]') ? '<details class="bindings"><summary>Saved progress</summary><button class="btn quiet" data-ui="forget">Forget everything</button></details>' : ''}
-      </div></div>`;
+      <div class="options"></div></div>`;
   const info = menu.querySelector('.run-info');
   const options = menu.querySelector('.options');
   const move = (parent, selector) => parent.append(...top.querySelectorAll(selector));
   move(menu.querySelector('.identity'), '#route,.sub');
-  move(options, ':scope > a,[data-ui="new"],[data-ui="dev"],[data-ui="toggle-hints"],[data-ui="full-opening"]');
+  move(options, ':scope > a,[data-ui="new"],[data-ui="dev"],[data-ui="settings"]');
   for (const button of top.querySelectorAll('[data-ui="panel"]')) {
     if (!button.title) button.title = button.textContent.trim();
     if (!button.hasAttribute('aria-label')) button.setAttribute('aria-label', button.title);
@@ -57,7 +50,7 @@ function explainTest(stage, info, view) {
   const rule = document.createElement('p');
   rule.className = 'test-rule';
   rule.textContent = guide?.description || tests[view.test].cue;
-  info.querySelector('.bindings').before(rule);
+  info.querySelector('.options').before(rule);
   if (!cue || !guide) return;
   // The stage is rebuilt on each move. Animate the example only on arrival.
   cue.classList.toggle('in-test', view.phase === 'act');
@@ -65,7 +58,6 @@ function explainTest(stage, info, view) {
   cue.firstChild.textContent = rule.textContent;
 }
 
-let previousBar;
 export function readout(app, view) {
   const top = app.querySelector('.top');
   if (!top) return;
@@ -86,79 +78,41 @@ export function readout(app, view) {
   if (!stage) return;
   const credit = status?.querySelector('.credit');
   if (credit) {
-    credit.title = 'Credit';
-    credit.insertAdjacentHTML('afterbegin', '<span class="symbol" aria-hidden="true"></span>');
+    credit.tabIndex = 0;
+    credit.setAttribute('role','button');
+    credit.dataset.reading = 'Credit ' + credit.querySelector('.v').textContent + ' · Spend on actions and services.';
+    credit.setAttribute('aria-label', credit.dataset.reading);
+    credit.insertAdjacentHTML('afterbegin', '<span class="symbol" aria-hidden="true">'+window.PLEB_CLARITY.mark('credit')+'</span>');
+    credit.onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); credit.click(); }
+    };
   }
   const heading = stage.querySelector('.test-head');
   const meter = stage.querySelector('.gauge') || status?.querySelector('.gauge');
-  if (meter) {
-    const values = meter.querySelector('.g-nums');
-    const target = meter.querySelector('.g-mark b');
-    const label = document.createElement('span');
-    label.className = 'meter-label';
-    label.textContent = 'Value';
-    const goal = document.createElement('span');
-    goal.className = 'goal';
-    goal.innerHTML = '<span class="meter-label">Target</span>';
-    goal.append(target);
-    values.prepend(label);
-    const gap = Number(meter.dataset.q) - Number(meter.dataset.target);
-    const distance = document.createElement('span');
-    distance.className = 'distance';
-    distance.textContent = gap === 0 ? 'At target' : Math.abs(gap) + (gap < 0 ? ' short' : ' above');
-    values.append(distance,goal);
-    values.setAttribute('aria-live', 'polite');
-    values.setAttribute('aria-atomic', 'true');
-    meter.insertAdjacentHTML('afterbegin', '<span class="symbol" aria-hidden="true"></span>');
-    meter.style.setProperty('--threshold', meter.querySelector('.g-mark').style.left);
-    meter.style.setProperty('--unit', 100 / Number(meter.dataset.max) + '%');
-    meter.classList.toggle('passed', view.pass === true);
-    top.after(meter);
-    const fill = meter.querySelector('.g-fill');
-    if (
-      previousBar?.run === view.run &&
-      previousBar.replaying === view.replaying &&
-      previousBar.step === view.step &&
-      previousBar.width !== fill.style.width &&
-      !matchMedia('(prefers-reduced-motion:reduce)').matches
-    ) {
-      fill.animate([{width: previousBar.width}, {width: fill.style.width}], {duration: 390, easing: 'ease-out'});
-    }
-    previousBar = {run: view.run, step: view.step, replaying: view.replaying, width: fill.style.width};
-  }
+  if (meter) top.after(meter);
   if (heading) {
     if (view.phase === 'setup') heading.querySelector('.eyebrow')?.remove();
     const result = stage.querySelector('.result');
     const turn = stage.querySelector('.turnbox');
-    // Preserve the full receipt, including any Lender cut, behind the
-    // menu. Show only the amount actually paid beside the coin.
-    if (result) {
-      heading.querySelector('.eyebrow').remove();
-      if (credit && result.dataset.payout) {
-        const amount = document.createElement('span');
-        amount.className = 'earned';
-        amount.textContent = '+' + result.dataset.payout;
-        credit.append(amount);
-      }
-    }
+    if (result) heading.querySelector('.eyebrow').remove();
     if (turn) {
       meter.after(turn);
       // Keep one set of dice, including the busy state used by the rig.
       const control = app.querySelector('.pickbar') || app.querySelector('.beacon');
       if (control) turn.append(control);
     }
-    info.querySelector('.bindings').before(heading);
+    info.querySelector('.options').before(heading);
     if (result || turn) heading.after(stage.querySelector('.turns'));
     if (result) heading.after(result);
     if (view.test && !result) explainTest(stage, info, view);
     const cue = stage.querySelector(':scope > .cue');
-    if (turn && cue) info.querySelector('.bindings').before(cue);
+    if (turn && cue) info.querySelector('.options').before(cue);
   }
   if (view.phase === 'stop') {
     stage.querySelector(':scope > .eyebrow')?.remove();
     // A failed search has no location. Keep its outcome in the scene.
     const place = stage.querySelector(':scope > h2');
-    if (view.stop && place) info.querySelector('.bindings').before(place);
+    if (view.stop && place) info.querySelector('.options').before(place);
   }
   const step = document.createElement('span');
   step.textContent = 'Step ' + (view.step + 1);

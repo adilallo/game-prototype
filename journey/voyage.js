@@ -13,13 +13,14 @@ export function voyage(hud, ui, redraw) {
     committing = false,
     signature;
   function persist() {
-    if (suspended) return;
+    if (!hud.current || hud.current.replaying || hud.temporary || suspended) return;
     try {
       if (course) sessionStorage.setItem(storageKey, JSON.stringify(course.snapshot()));
       else sessionStorage.removeItem(storageKey);
     } catch {}
   }
   function restore() {
+    if (hud.temporary) return null;
     try {
       return JSON.parse(sessionStorage.getItem(storageKey));
     } catch {
@@ -41,6 +42,7 @@ export function voyage(hud, ui, redraw) {
     panel = null;
     persist();
     redraw();
+    hud.idleTips?.();
   }
   function finish() {
     if (!course?.arrived || !ui.active() || app.querySelector('.pickbar')) return;
@@ -139,6 +141,7 @@ export function voyage(hud, ui, redraw) {
     const view = hud.current;
     // Practice borrows the HUD at the test ring. Keep the player's
     // crossing paused, even if the page is reloaded during practice.
+    if (!view) return;
     if (view.replaying) {
       if (course) {
         course.halt();
@@ -166,7 +169,7 @@ export function voyage(hud, ui, redraw) {
     const entering =
       from &&
       from.run === view.run &&
-      (from.phase === 'result' || from.phase === 'body' || (['parts','lesson'].includes(from.intro) && view.intro === 'play'));
+      (from.phase === 'result' || from.phase === 'body');
     const inbound = entering || course?.inbound || (!from && saved?.inbound === true);
     const candidate = crossing(view, entering ? null : saved, Boolean(inbound), from?.phase === 'body');
     if (entering) {
@@ -207,7 +210,7 @@ export function voyage(hud, ui, redraw) {
   window.addEventListener('keydown', (e) => {
     if (!course || !ui.active() || e.target.closest('input,select,textarea') || e.ctrlKey || e.altKey || e.metaKey)
       return;
-    if (e.code === 'Space' && !e.repeat && (!e.target.matches('button:focus-visible') || e.target === gate)) {
+    if (e.code === 'Space' && !e.repeat && !e.defaultPrevented && !e.target.closest('button,summary,a,[role=button]')) {
       e.preventDefault();
       cruise();
     }

@@ -39,7 +39,22 @@
     const title = watchingTitle && !s.name.own && E.nameTag(s).title;
     // A later check can take the very part the player was named for.
     if (a.type === 'begin' && t?.variant === 'harvest') t.collectionName = E.nameTag(s).title;
+    const paid = a.type==='work' && actor?.id==='payroll' && !E.coveringValve(s,E.def(actor).work.cost);
+    const credit = s.credit;
     E.apply(s, a);
+    if (window.PLEB_CONNECTED && !s.practice) {
+      if (paid && s.credit<credit) t.paidSpool=true;
+      const intro=s.way.channel.connected?.intro;
+      if (intro?.learned && !intro.witnessed) {
+        const seen = {
+          glitch:a.type==='work' && s.fx.some(e=>e.kind==='twice' && e.uid===actor.uid),
+          mask:!!s.name.own,
+          ghost:s.fx.some(e=>e.kind==='check' && !e.stopped && E.byUid(s,e.uid)?.boon==='ghost' && !e.hit),
+          occult:s.fx.some(e=>e.kind==='check' && e.broke && E.byUid(s,e.uid)?.bind && E.counts(s,E.byUid(s,e.uid)))
+        };
+        if (seen[intro.learned]) intro.witnessed=true;
+      }
+    }
     // Keep just the last visible action at this stop or in this test.
     // It expires with the scene. The assistant never reads a future roll.
     if (!s.over && !s.practice && (s.stop || s.test)) {
@@ -162,6 +177,11 @@
     const end = t.quotes[turn];
     const moves = t.moves || [];
     (t.review ??= {})[turn] = {moves, prices: last.prices, on: last.on, before: start, hits, lost};
+    if (window.PLEB_CONNECTED && !s.practice) {
+      s.stamp = {paid:!!t.paidSpool,guard:hits.some(hit=>hit.blocker===D.PARTS.governor.name),
+        hold:moves.some(m=>m.type==='hold')};
+      delete t.paidSpool;
+    }
     delete t.moves;
     note('market', last.market.join(' '));
     if (moves.some((m) => m.type === 'hold')) note('hold', last.market.join(' '));

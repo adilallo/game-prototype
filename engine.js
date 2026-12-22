@@ -1303,7 +1303,9 @@
     return s.parts.filter(p => isShown(p) && working(p)).sort((a, b) => partValue(s, b) - partValue(s, a)).slice(0, times(clutch)).map(p => p.uid);
   }
   // The end of a turn: the market moves, the check lands, and the next turn or the result follows.
-  function resolve(s) {
+  // Journey previews run this same settlement on a private copy. Stop
+  // before progression, scoring, rewards or drawing the following turn.
+  function settleTurn(s) {
     const t = s.test, from = s.log.length;
     const face = rollNow(t);
     if (!R.rollOnUsedPart) say(s, `The market rolls ${signedText(face)}.`, 'market');
@@ -1330,6 +1332,10 @@
       if (e.removed) return {name: e.removed, removed: true};
       return {name: part ? def(part).name : '', lost: e.lost || 0};
     });
+  }
+  function resolve(s) {
+    const t = s.test;
+    settleTurn(s);
     checkEnd(s);
     if (s.over) return;
     if (t.turn >= t.turns) return finishTest(s);
@@ -1563,7 +1569,7 @@
   // A one-part (or paired) rehearsal, using the actual rules on isolated
   // specimens. Its check never settles a test or revives a fallen body.
   function boonTrial(s, earlier, entries, experiment) {
-    if (experiment && (!TRACK_IDS.includes(experiment.track) || experiment.action !== 'use')) return null;
+    if (experiment && (!TRACK_IDS.includes(experiment.track) || !['prepare','use'].includes(experiment.action))) return null;
     const [track,step] = experiment ? [experiment.track,experiment.action] : entries[0].id.split('.');
     const responding = !experiment && entries[0].role === 'action';
     const enabled = ['try','use'].includes(step) || step === 'carried' && track !== 'occult';
@@ -1590,6 +1596,7 @@
       source:responding ? earlier.source : ids.includes(part) ? body : earlier?.body ?? body};
     if (experiment) {
       result.copy = true;
+      result.base = def(p).value;
       result.example = !ids.includes(part) || !!second && !ids.includes(second);
     }
     if (enabled) p.boon = track;
@@ -1604,6 +1611,7 @@
       result.gain = def(p).work?.gain || def(p).act?.gain;
       if (experiment) {
         const price = def(p).work.cost;
+        result.cost = {...price};
         result.payment = (price.credit || price.cond ? '−' : '') + costText(price);
       }
     } else if (track === 'ghost') {
@@ -1725,7 +1733,7 @@
     }
     return s;
   }
-  const ENGINE = {forcedTurnAction, line:C.line, boonTrial, newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText, priceOf, harvestPool, coveringValve, routeNotice,
+  const ENGINE = {forcedTurnAction, line:C.line, boonTrial, newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText, priceOf, harvestPool, settleTurn, coveringValve, routeNotice,
     sees, activeGuard, turnStop, checkAims, fieldRoll, rollNow, isShown, inPlay: isShown, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
     newWay, wayWith, turningAt, offerNow, assignmentPreview, nameOf, nameTag, nameText, floorHeld, certifiable, targetOf, signsOpen, TRACK_IDS, FAMILY_IDS};
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;

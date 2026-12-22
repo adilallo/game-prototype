@@ -60,10 +60,6 @@ body:not(.offline) .presence.voice > .strands {
   inset: 74% 10% -76%;
   border-radius: 35%;
 }
-.presence.assistant::before {
-  box-shadow: 0 0 0 1.5px #653409bc, 0 0 20px 3px #ffb14d, inset 0 0 16px #ffd589;
-  border: 2px solid #fff0b9;
-}
 .presence.calling::before {
   opacity: 0.92;
 }
@@ -97,11 +93,6 @@ body:not(.offline) .presence.voice > .strands {
   }
 }
 /* Without WebGL the static illustration has no projected speakers. */
-.offline .presence.assistant {
-  background: radial-gradient(ellipse, #ff8755 12%, #a42c1c 30%, #271624 45%, #ffd296 53%, #160d1b 60%);
-  border: 1px solid var(--gold);
-}
-.offline .waking .presence.assistant { left: 50%; top: 32%; }
 
 .presence:focus-visible {
   outline: 2px solid var(--glow);
@@ -279,9 +270,6 @@ html:has(.encounter[open]) {
   width: min(96%, 540px);
 }
 @media (max-width: 939px) {
-  .offline .presence.assistant {
-    left: 50%;
-  }
   .offline .presence.voice {
     left: 80%;
   }
@@ -520,11 +508,6 @@ html:has(.encounter[open]) {
 .encounter .specimen ~ .award { border-top:1px solid #fff3; padding-top:12px; }
 .encounter section:has(.specimen) h2 { font-size:clamp(21px,2.1vw,32px); }
 
-/* Keep the fallback shell clear of the two offers and the center controls. */
-.offline #app:has(.rig[data-stop]) > .presence.assistant {
-  top: 27svh;
-  left: calc(100% - 34px);
-}
 
 .encounter .specimen p { margin: 7px 0 0; font-size: 15px; }
 .encounter .promise { margin: 14px 0; color: var(--glow); }

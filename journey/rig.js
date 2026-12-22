@@ -2,7 +2,6 @@ import * as T from './vendor/three.module.min.js';
 import {settlement} from './settlement.js';
 import {socket, workshop} from './stations.js';
 import {creditCoin} from './growths.js';
-import {valueMark} from './vessel.js';
 import {organ} from './organs.js';
 import {fracture, fractureTrack} from './fracture.js';
 import {metal, surface} from './materials.js';
@@ -33,17 +32,15 @@ export function rig(scene, hud, ui, redraw, software) {
     lens = new T.PerspectiveCamera(42, 1, 0.1, 30);
   const fractures = fractureTrack();
   const counters = settlement(foreground, lens, hud, redraw, software, fractures);
-  // These two models belong to the same perspective pass as the parts.
-  // Read their sockets only on layout changes, never on a preview frame.
+  // The mint belongs to the same perspective pass as the parts.
+  // Read its socket only on layout changes, never on a preview frame.
   const mint = workshop();
   creditCoin(mint);
-  const coin = mint.finish(),
-    heart = valueMark();
+  const coin = mint.finish();
   const symbols = [
-    {selector: '.credit .symbol', model: coin, diameter: 1.55},
-    {selector: '.gauge .symbol', model: heart, diameter: 2.5}
+    {selector: '.credit .symbol', model: coin, diameter: 1.55}
   ];
-  foreground.add(coin, heart);
+  foreground.add(coin);
   // Only the live transition pays out. Loading a result or reopening its
   // menu must not look like a second award.
   const rewards = [];
@@ -266,8 +263,39 @@ export function rig(scene, hud, ui, redraw, software) {
   function update(time, camera, dt, axis, building, gate, still) {
     if (dirty) measure();
     coin.rotation.set(-0.2, 0.28 * Math.sin(time * 1.15) + 0.15, 0);
-    heart.rotation.y = 0.26 * Math.sin(time * 0.76) + 0.17;
     camera.updateMatrixWorld();
+    // Keep the vessel in the clear area reserved by the HUD. Its centre
+    // follows steering while the surrounding crescent stays face-on.
+    const dial = document.querySelector('#app.testing > .gauge');
+    if (dial) {
+      const width=dial.offsetWidth;
+      const center=dial.offsetLeft;
+      at.copy(axis.position).project(camera);
+      const x=T.MathUtils.clamp(center+at.x*innerWidth*.5,width*.55,innerWidth-width*.55);
+      at.x=x*2/innerWidth-1;
+      at.y=1-dial.offsetTop*2/innerHeight;
+      axis.position.copy(at.unproject(camera));
+      const distance=camera.position.z-axis.position.z;
+      if (gate?.visible && !document.body.classList.contains('opening-travel')) {
+        const depth=camera.position.z-gate.position.z;
+        gate.position.lerpVectors(camera.position,axis.position,depth/distance);
+        gate.scale.setScalar(width*.51*depth*Math.tan(camera.fov*Math.PI/360)*2/(innerHeight*2.33));
+      }
+      const scale=width*.24*distance*Math.tan(camera.fov*Math.PI/360)*2/innerHeight;
+      axis.scale.setScalar(Math.min(axis.scale.x,scale));
+      dial.style.translate=(x-center)+'px';
+    }
+    // While travelling, keep the road clear for the helm. Project the
+    // same dial onto the vessel instead of drawing another heart above it.
+    const travelDial=document.querySelector('body.sailing #app:not(.testing) > .gauge');
+    if (travelDial) {
+      at.copy(axis.position).project(camera);
+      const depth=camera.position.z-axis.position.z;
+      const diameter=axis.scale.x*innerHeight*4/(2*depth*Math.tan(camera.fov*Math.PI/360));
+      travelDial.style.setProperty('--travel-diameter',diameter+'px');
+      travelDial.style.setProperty('--travel-x',T.MathUtils.clamp((1+at.x)*innerWidth/2,diameter/2,innerWidth-diameter/2)+'px');
+      travelDial.style.setProperty('--travel-y',(1-at.y)*innerHeight/2+'px');
+    }
     pay(dt, axis, camera, still);
     const compact = innerWidth < 940;
     for (const item of items) {
@@ -350,6 +378,7 @@ export function rig(scene, hud, ui, redraw, software) {
   const bridge = new T.Mesh(new T.CylinderGeometry(.055,.055,2.2,12),lit);
   bridge.rotation.z = Math.PI / 2;
   let lastSample;
+  window.addEventListener('play-copy',redraw);
   function specimenModel(element) {
     if (element === lastSample) return study;
     lastSample = element;
@@ -381,8 +410,15 @@ export function rig(scene, hud, ui, redraw, software) {
   }
   function portrait(renderer, model, assistant) {
     const sample = document.querySelector('.encounter[open] [data-specimen]');
-    if (sample) model = specimenModel(sample);
-    const narrow = innerWidth < 760;
+    if (sample) {
+      model = specimenModel(sample);
+      const play=sample.started && sample.dataset.effect==='glitch';
+      const age=play ? performance.now()-sample.started : 1000;
+      const turn=T.MathUtils.smoothstep(age,180,630);
+      study.rotation.z=turn<1 ? -turn*Math.PI*2 : 0;
+      if (turn<1) redraw();
+    }
+    const narrow = innerWidth < 760 && !(innerHeight<=510 && sample?.closest(".visitor"));
     const focus = hud.current.reveal?.focus || 0;
     const reading = narrow ? Math.min(innerHeight*0.27,innerWidth*0.6) : Math.min(innerHeight*0.56,innerWidth*0.37);
     const height = T.MathUtils.lerp(reading, Math.min(innerHeight*0.59,innerWidth*0.89), focus);
@@ -411,7 +447,7 @@ export function rig(scene, hud, ui, redraw, software) {
   }
   const subjects = [];
   function draw(renderer, body, camera, building) {
-    if (!body && !band.children.length && !heart.visible && !coin.visible) return;
+    if (!body && !band.children.length && !coin.visible) return;
     const focus = ui.spotlight();
     if (focus) {
       subjects.length = 0;

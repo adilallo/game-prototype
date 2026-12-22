@@ -63,7 +63,7 @@ function fade() {
 function respond(state) {
   const old = previous;
   previous = state;
-  if (!enabled) return;
+  if (!enabled || !state) return;
   const depth = Math.floor(state.step / 2);
   gate.frequency.setTargetAtTime([0.13, 1.5, 4.5][depth], ctx.currentTime, 0.5);
   if (!old) return;

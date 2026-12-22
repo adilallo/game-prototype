@@ -32,26 +32,33 @@
     });
   }
   sound.hidden = !window.AudioContext;
-  sound.onclick = async () => {
-    const {score} = await import('./sound.js');
-    const enabled = await score.toggle(view.current);
-    sound.innerHTML = icon(enabled ? 'sound' : 'mute');
-    label(sound, enabled ? 'Mute sound' : 'Enable sound');
-  };
+  sound.onclick = () => view.toggleSound();
   const view = (window.PLEB_VIEW = {
+    logo, sound:false,
+    async toggleSound(button) {
+      const {score} = await import('./sound.js');
+      const enabled = view.sound = await score.toggle(view.current);
+      sound.innerHTML = icon(enabled ? 'sound' : 'mute');
+      label(sound, enabled ? 'Mute sound' : 'Enable sound');
+      if (button) {
+        button.setAttribute('aria-pressed',String(enabled));
+        button.querySelector('span').textContent = enabled ? 'On' : 'Off';
+      }
+    },
+    title() {
+      document.body.dataset.mode = 'title';
+      document.body.classList.remove('piloting','spatial','sailing');
+      delete document.body.dataset.depth;
+      view.current = view.tips = null;
+      view.temporary = false;
+      document.getElementById('message-alert').textContent = '';
+    },
     show(app, state) {
-      const intro = app.querySelector('main.waking');
-      document.body.dataset.mode = intro ? state.intro : app.querySelector('.winscreen') ? 'escape' : 'road';
+      document.body.dataset.mode = app.querySelector('.winscreen') ? 'escape' : 'road';
       document.body.dataset.depth = Math.floor(state.step / 2) + 1;
       (app.querySelector('.top>div') || instruments).prepend(route);
       route.querySelector('span').textContent = 'Depth 0' + document.body.dataset.depth;
       route.querySelectorAll('i').forEach((el, i) => el.classList.toggle('lit', i <= Math.floor(state.step / 2)));
-      if (intro) {
-        window.PLEB_GUIDE.orient(intro, state.intro, state);
-        if (state.intro === 'parts')
-          intro.querySelector('#wake-next span:last-child').innerHTML =
-            '<svg viewBox="0 0 32 14" aria-hidden="true"><path d="M0 7h30m-7-6 7 6-7 6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
-      }
       for (const a of app.querySelectorAll('a[href]')) {
         if (a.getAttribute('href') === './') a.href = 'journey.html';
         if (a.pathname.endsWith('/log.html')) {

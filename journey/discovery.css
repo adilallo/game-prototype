@@ -1,0 +1,134 @@
+/* The stamp and signs share the road's exact reading. */
+#app .filed-name {
+  position:fixed; z-index:4; left:50%; top:9%; transform:translateX(-50%);
+  min-height:44px; max-width:66vw; padding:4px 9px; background:transparent; border:0;
+  font:italic clamp(16px,1.6vw,24px)/1.1 Georgia,serif; text-shadow:0 1px 4px #110920,0 0 12px #110920;
+  color:#ffe3ad; text-wrap:balance;
+}
+#app:has(.pickbar,.insight:not([hidden]),.run-menu[open],dialog[open],.road.reading) .filed-name { display:none }
+#app .rig .inspect-sign {
+  position:absolute; right:0; bottom:14%; width:44px; height:44px; z-index:2; pointer-events:auto;
+  display:flex; align-items:center; justify-content:center; padding:0; background:none; border:0;
+}
+.inspect-sign .sign { width:19px; height:19px; background:#ffefd3; border:1px solid #2c172d; border-radius:5px; padding:2px; box-shadow:0 0 8px #21102f }
+.rig .source-lit .socket { border-radius:50%; box-shadow:0 0 0 2px #ffdb9a,0 0 20px #ffc473ad,inset 0 0 15px #ffd68a88 }
+#app .family-discovery { width:max-content; max-width:95vw }
+#app .family-reveal { display:flex; align-items:center; gap:10px }
+#app .family-reveal svg { background:#ffe6c0; border-radius:6px; padding:3px }
+#app .presence.remembering::before { opacity:1; animation:remembered 1.6s both }
+@keyframes remembered { 0%,50% { box-shadow:0 0 34px 12px #bd8bff } 100% { opacity:0 } }
+
+.visitor section > button:is([data-ui="observe"],[data-ui="confirm-assign"],[data-key^="read:"],[data-atlas-choice^="run."],[data-atlas-choice="v.remember"],[data-atlas-choice="v.keep"]) {
+  display:block; border-radius:14px; background:linear-gradient(110deg,#624387,#402f58);
+  border:1px solid #d4b2f9; text-align:center; color:#fff8ff; font-weight:600;
+  width:100%; min-height:48px; padding:11px 12px; margin:8px 0 0;
+}
+.visitor :is(button,summary) { min-height:44px; cursor:pointer }
+.visitor .copy-nav { display:flex; align-items:center; justify-content:space-between }
+.visitor .copy-nav button { width:auto; padding:8px 10px }
+.instrument-copy { padding:12px 0; text-align:center; border-block:1px solid #baabf53b; background:radial-gradient(ellipse,#8256b82b,transparent 70%) }
+.instrument-copy .copy-label { font-size:18px; color:#ffeed9; text-wrap:balance }
+.instrument-copy small { color:#c5abdf }
+.instrument-copy .machine { position:relative; display:flex; gap:20px; align-items:center; justify-content:center; margin:8px 0 13px; min-height:76px }
+.instrument-copy .replica { width:76px; height:76px; display:grid; place-items:center; color:#ffdea0; border-radius:50%; box-shadow:0 0 0 1px #db9cff9c,0 0 24px #af86fc44; background:#21162e }
+.instrument-copy .replica svg { width:84%; height:84% }
+.instrument-copy .payment, #app .instrument-copy .face {
+  position:absolute; left:calc(50% - 120px); right:auto; top:calc(50% - 22px); width:44px; height:44px;
+  display:flex; align-items:center; justify-content:center; font-size:18px; transform:none; pointer-events:none;
+}
+.instrument-copy .machine .resource { width:34px; height:34px; fill:currentColor }
+.instrument-copy .payment { color:#ffd379 }
+.instrument-copy [data-price="debt"] { color:#ff9987 }
+.instrument-copy [data-price="cond"] { color:#ffb1bd }
+.instrument-copy .payment small { display:none; position:absolute; top:85%; color:inherit; font-size:13px }
+.named-units .instrument-copy .payment small, .instrument-copy .payment.teaching small { display:block }
+.instrument-copy.done .payment { opacity:.64; filter:saturate(.55) }
+.instrument-copy.done .payment::after { content:''; width:36px; height:2px; transform:rotate(-45deg); background:currentColor; position:absolute; box-shadow:0 1px 2px black }
+.instrument-copy summary { display:grid; place-items:center; list-style:none }
+.instrument-copy summary::-webkit-details-marker { display:none }
+.instrument-copy summary:hover .output { filter:brightness(1.3) }
+.instrument-copy .output { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center; color:#f7d19e }
+.instrument-copy .recess { display:flex; padding:9px; gap:3px; border-radius:12px; background:#0b0817bc; border:1px solid #7e6e97 }
+.instrument-copy .recess .resource { width:clamp(15px,4.8vw,27px); height:auto; fill:#453b58; color:#493a58 }
+.instrument-copy .full { border-color:#67decc94 }
+.instrument-copy .full .resource { fill:#76f2d6; color:#76f2d6; filter:drop-shadow(0 0 4px #44ffd291) }
+.instrument-copy .output strong { width:100%; font:italic 20px Georgia,serif }
+.instrument-copy .wear { position:absolute; display:flex; align-items:center; right:3%; color:#ffb6b6 }
+.instrument-copy .wear .resource { width:20px }
+.instrument-copy.done.occult .replica:nth-last-child(2) { opacity:.45; transform:rotate(-20deg) }
+.instrument-copy.done.occult .machine::before { position:absolute; content:''; width:42px; height:4px; background:#90ffe0 }
+#app .instrument-copy.occult .face { left:1% }
+#app .instrument-copy.ghost.done .face { left:calc(50% + 72px); opacity:.6 }
+.instrument-copy.ghost.done .seal { text-decoration:line-through; color:#efa8ac }
+.instrument-copy details p { text-align:left; max-width:42ch; margin:10px auto; color:#e0d7f5 }
+@media (prefers-reduced-motion:no-preference) {
+  .playing.glitch .payment { animation:paid-once .48s ease-in-out both }
+  .playing.glitch .replica { animation:turn-once .45s .18s ease-in-out both }
+  .playing .recess:first-child { animation:arrive .34s .43s both }
+  .playing .recess:last-child { animation:arrive .34s .78s both }
+  #app .playing.ghost .face { animation:missed .78s both }
+  #app .playing.occult .face { animation:struck .58s both }
+  .playing.occult .replica:nth-last-child(2) { animation:broken-copy .7s both }
+  .playing.mask strong { animation:imprint .44s both }
+  @keyframes paid-once { from { opacity:1 } 70%,80% { transform:translateX(var(--offset,92px)) scale(.36); opacity:0 } 81% { transform:none; opacity:0 } }
+  @keyframes turn-once { from { transform:rotate(-360deg) } }
+  @keyframes arrive { from { opacity:.16; transform:translateY(-18px) } 75% { transform:translateY(3px) } }
+  @keyframes missed { from { transform:translateX(-192px); opacity:1 } 50% { transform:translate(-96px,-36px) } }
+  @keyframes struck { 65% { transform:translateX(52px) } }
+  @keyframes broken-copy { 0%,55% { opacity:1; transform:none } }
+  @keyframes imprint { from { opacity:0; transform:scale(1.35) } }
+}
+@media (max-width:759px) {
+  #app .filed-name { font-size:16px; top:12%; max-width:72vw }
+  #app .visitor section { padding:0 5vw max(9px,env(safe-area-inset-bottom)); }
+  .offline #app .visitor section { height:auto; max-height:97dvh }
+  .visitor section:has(.instrument-copy) h2 { font-size:clamp(19px,5.5vw,24px); margin:6px 0 10px }
+  .instrument-copy { padding:6px 0 }
+  .instrument-copy .copy-label { font-size:16px }
+  .instrument-copy .replica { width:58px; height:58px }
+  .instrument-copy .machine { min-height:60px; margin:6px 0 8px }
+  .instrument-copy .recess { gap:1px; padding:8px 6px }
+  .instrument-copy .output { gap:6px }
+}
+#app:has(.quiet-end) .book-control { left:calc(var(--margin) + 52px); top:3px }
+#app:has(.quiet-end) .status .meters { display:none }
+#app:has(.quiet-end) .stage { padding-top:12px }
+#app:not(.testing) .filed-name { top:calc(13svh + clamp(39px,7.5svh,75px)); }
+#app:has(.quiet-end) .filed-name { top:46svh }
+#app.testing .filed-name { top:calc(var(--dial-y) + var(--dial)*.48); width:max-content; max-width:75vw }
+#app.testing .reserve .inspect-sign { bottom:calc(100% - 9px); right:calc(50% - 22px) }
+#app.testing .reserve .inspect-sign .sign { transform:translateY(7px) }
+.offline #app.testing .presence.voice { left:82%; top:35% }
+@media (min-width:940px) {
+  .offline #app.testing .presence.voice { left:72%; top:40% }
+}
+@media (max-height:510px) {
+  #app.testing .filed-name { left:18%; top:30%; max-width:25vw }
+}
+.visitor .copy-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+/* On the rendered road the mesh itself is the copy. Place the price or
+   incoming check beside it, keeping the same output in both renderers. */
+body:not(.offline) .instrument-copy .replica,
+body:not(.offline) .instrument-copy .machine::before { display:none }
+body:not(.offline) .instrument-copy .machine {
+  --offset:min(20vw,30vh);
+  position:fixed; z-index:1; top:50%; left:26%; width:0; height:0; min-height:0; margin:0;
+}
+body:not(.offline) #app .instrument-copy .machine :is(.payment,.face) { left:calc(-22px - var(--offset)) }
+body:not(.offline) #app .instrument-copy.ghost.done .face { left:calc(var(--offset) - 22px) }
+body:not(.offline) .instrument-copy .wear { position:absolute; right:calc(-20px - var(--offset)) }
+body:not(.offline) .instrument-copy summary { margin-top:9px }
+@media (max-width:759px) {
+  body:not(.offline) .instrument-copy .machine { --offset:min(38vw,16svh); left:50%; top:15.5svh }
+}
+@media (max-height:510px) {
+  body:not(.offline) .visitor section { height:98dvh; width:51%; margin-left:49% }
+  body:not(.offline) .instrument-copy .machine { --offset:18vw; left:25%; top:50% }
+}
+.output-name { display:none }
+.named-units .output-name { display:block; width:100% }
+#app:has(.exact-reading) .filed-name:not(:focus) { visibility:hidden }
+@media (prefers-reduced-motion:no-preference) {
+  .filed-name.imprint { animation:filed .45s both }
+  @keyframes filed { from { opacity:.2; letter-spacing:1px; filter:blur(2px) } }
+}

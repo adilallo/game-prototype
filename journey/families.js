@@ -63,10 +63,15 @@
     const originals = window.PLEB_CHANNEL.originals;
     const reward = Object.keys(originals).find(id => D.PARTS[id].family === family);
     if (s.way.channel.laterParts[reward]) {
+      if (window.PLEB_CONNECTED) return D.PARTS[reward].name+' earned.';
       return ids.includes(reward) ? '' : D.PARTS[reward].name + ' is available in new bodies and at scrap heaps.';
     }
     const missing = originals[reward].filter(id => !s.way.count[id]?.used);
     if (!missing.length) return '';
+    if (window.PLEB_CONNECTED && missing.length===1 && ids.includes(missing[0])) {
+      const use=missing[0]==='valve' ? 'Let the Valve refuse a cost' : 'Use the '+D.PARTS[missing[0]].name;
+      return use+' to earn '+D.PARTS[reward].name+'.';
+    }
     if (missing.length === 1 && ids.includes(missing[0]))
       return 'Use the ' + D.PARTS[missing[0]].name + ' to earn the third part.';
     return 'Use each part once to earn the third. Progress carries across bodies.';
@@ -75,6 +80,7 @@
     const ids = new Set(s.parts.map(p => p.id));
     const rows = [...families].map(family => {
       const parts = [...ids].filter(id => D.PARTS[id].family === family);
+      if (window.PLEB_CONNECTED) return `<div class="family-reveal">${glyph(family,22)} <strong>${esc(family)}</strong></div>`;
       const names = parts.map(id => D.PARTS[id].name);
       const progress = nextPart(s,family,parts);
       return `<div class="family-reveal">
@@ -113,5 +119,5 @@
       if (known(k,family)) n.text += ' ' + family + ' · ' + D.SIGNS[family].shape + '.';
     }
   }
-  window.PLEB_FAMILIES = {eligible, known, recognised, discover, banner, guide, annotate};
+  window.PLEB_FAMILIES = {eligible, known, nextPart, clues, recognised, discover, banner, guide, annotate};
 })();

@@ -225,5 +225,36 @@
     ((k.questionUpdates ??= {})[id] ??= {}).road = true;
     return {id,reply,text};
   }
-  window.PLEB_ROAD_TALK = {choices,ask};
+  // A filed explanation never answers a question in the conversation,
+  // changes a pin or claims the player heard the old assistant.
+  const facts={
+    same:'The two kinds of work the System expects from you still lead.',
+    changed:'A leading family left view or another family overtook it by two uses.',
+    renamed:'Your earlier work stays on the record when your name changes.',
+    tag:'A tag keeps the final inscription and the step where that body stopped.',
+    earned:'The larger capacity applies to a future body unless a place opens on this road.',
+    place:'You have another place in view. Move a reserve part into it when you arrange.',
+    reserve:'Parts in reserve can replace a part in view before the next test.',
+    swap:'Parts in reserve normally contribute no Value. Their use history stays with you.',
+    hold:'Hold skips the action. The market and check still happen.',
+    protected:'Preventing a hit preserves Condition and can keep a part in the count.',
+    repair:'The Clinic takes Credit to restore Condition.',
+    broken:'A broken part occupies its place until you replace it.',
+    worn:'Condition and Value are separate. A part can work until its Condition runs out.',
+    passed:'The last check settled before the comparison with the target.',
+    missed:'Only the final Value counts. Reaching the target earlier is temporary.',
+    crossing:'Work and market changes last for the test. The road uses lasting Value.',
+    lost:'A part that breaks on the last check can drop out before the final count.',
+    taken:'Harvest measures what remains after collection.',
+    escaped:'The remaining Value met the last target. No further assessment is due.'
+  };
+  function record(s,id,kind,note) {
+    const script=lines(id,kind);
+    if (!script) return;
+    const key=kind.replace(/\d+$/,'');
+    const text=id==='cost' ? window.PLEB_CLARITY.rule(s,key.replace(/Up$|Down$/,'')) :
+      id==='worth' && key==='reserve' ? 'The test counts working parts in view. Reserve parts normally contribute no Value.' : facts[key];
+    if (text) return {question:question(id,kind,note,note.session===window.PLEB_CARETAKER.session(s),script),text};
+  }
+  window.PLEB_ROAD_TALK = {choices,ask,record};
 })();

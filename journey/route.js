@@ -5,8 +5,6 @@ export const length = 36;
 const approach = 12;
 export const stride = length * 2 + 12;
 export function position(s) {
-  if (s.intro === 'wake') return -approach - 1;
-  if (s.intro === 'parts') return -approach;
   const start = s.step * stride;
   if (s.phase === 'body') return start - approach;
   if (s.phase === 'setup') return start + length;
@@ -25,21 +23,6 @@ export function restingPlace(step, tag) {
     return position({step, phase:'act', turn:tag.turn, turns:tag.turns});
   if (tag.phase === 'act' && !tag.turns) return start + length;
   return position({...tag, step});
-}
-
-// Starting the staged journey commits setup immediately. The short camera
-// approach has no second departure, gate action or saved travel decision.
-export function openingPassage(from, to, origin) {
-  if (!from.opening || to.replaying || to.intro || to.phase !== 'setup') return null;
-  const span = position(to) - origin;
-  return {
-    origin, span, distance:0, inbound:false,
-    advance(ms) {
-      const t = Math.min(1, Math.max(0, ms / 1600));
-      this.distance = span * t * t * (3 - 2 * t);
-      return t === 1;
-    }
-  };
 }
 
 export function crossing(view, saved, inbound = false, short = false) {

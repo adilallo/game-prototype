@@ -23,9 +23,9 @@
   const round = line => sections[line.section].round;
   const current = story => lines[story.path.at(-1)];
   const options = story => connectedReplies(current(story),story.path);
-  const discovering = story => story?.intro?.version === 1 && !story.intro.continued;
+  const discovering = story => [1,2].includes(story?.intro?.version) && !story.intro.continued;
   function beginIntro(story,fall) {
-    story.intro = {version:1,fall};
+    story.intro = {version:2,fall};
     story.due = fall.greeting;
     story.path = [];
     story.steps = [];
@@ -38,6 +38,7 @@
     if (t?.variant === 'harvest' && t.collectedPart) {
       facts.greeting = 'fall.taken';
       facts.taken = t.collectedPart;
+      facts.partName = window.PLEB_DATA.PARTS[t.collectedPart]?.name;
     } else if (r && r.pass === false && Number.isFinite(r.quote) && Number.isFinite(r.target) &&
         r.target > r.quote && r.quote === t.quotes?.[t.turns] && r.target === t.target) {
       facts.greeting = 'fall.missed';
@@ -58,58 +59,99 @@
     d.offer = {body:c.body,test:s.step+1,sequence:r.sequence,pass:r.pass,quote:r.quote,target:r.target};
     story.due = 'return.'+d.remembered.track;
   }
+  // A v1 save may end on the promise after the automatic demonstration.
+  // The preceding entry owns that copy. Never replay its effects on resume.
+  function specimen(story) {
+    const last = story.log.at(-1);
+    return last?.id==='v.promise' ? story.log.at(-2)?.sample : last?.sample;
+  }
   function introOptions(story) {
-    const d = story.intro;
-    return options(story).filter(n=>{
-      if (n.role!=='you' && n.role!=='action') return false;
-      if (n.id==='v.keep' || n.id==='v.switch') return !!d.offer;
-      if (n.id==='v.remember' || n.id==='v.another') return !d.offer;
+    const d = story.intro, at = current(story), sample = specimen(story);
+    const node = (at?.trial?.action==='prepare' || at?.id==='v.again') && sample?.resolved ? lines['run.'+sample.track] : at;
+    return connectedReplies(node,story.path).filter(n=>{
+      if (n.id==='v.keep') return d.offer && sample?.resolved && sample.enabled;
+      if (n.id==='v.remember') return !d.offer && sample?.resolved && sample.enabled;
+      if (n.id==='v.switch') return (!!d.offer && !!sample?.resolved) || at.id.startsWith('echo.');
+      if (n.id==='v.another') return !at.id.startsWith('echo.') && !(sample?.resolved && d.offer);
       return n.id!=='v.silence' || !d.silent;
     });
   }
-  // Restart only the bounded fork. Every actual choice and sample remains
-  // in the shared log, including alternatives that were never remembered.
+  function remembered(story) {
+    const d = story.intro, track = d.remembered.track;
+    const limit = story.log.findLastIndex(m=>m.id==='v.remember');
+    const entry = story.log.slice(0,limit<0 ? story.log.length : limit)
+      .findLast(m=>m.sample?.resolved && m.sample.track===track);
+    return entry?.sample || window.PLEB_ENGINE.boonTrial(null,null,[],{...lines['run.'+track].trial,fall:d.fall});
+  }
+  // On the same body the player can revise a request. Save the
+  // recollection itself for the next waking, unless a score comes first.
+  const waiting = (c,story) => story.due?.startsWith('echo.') && story.body===c.body &&
+    current(story)?.id==='v.remember';
   function experiment(s,a) {
     const c = s.way.channel, story = c.connected, d = story.intro;
-    const menu = story.due ? [] : introOptions(story).map(n=>n.id);
-    if (story.due ? a.id!==story.due : !menu.includes(a.id)) return;
-    const selected = story.trial?.track;
+    const reading=story.due && !waiting(c,story);
+    const menu = reading ? [] : waiting(c,story) ? ['v.switch'] : introOptions(story).map(n=>n.id);
+    if (reading ? a.id!==story.due : !menu.includes(a.id)) return;
+    const copy = specimen(story), selected = copy?.track;
+    const line = lines[a.id];
     let next;
     if (a.id==='v.keep') {
-      const award = connectedReplies(lines[a.id],['try.'+selected])[0];
+      const award = connectedReplies(line,['run.'+selected])[0];
       if (!award || award.boon.toLowerCase()!==selected || !d.offer || !d.remembered || d.learned ||
           d.offer.body<=d.fall.body || d.offer.sequence<=d.remembered.sequence ||
-          story.log.at(-1).sample?.track!==selected || !story.trial.enabled) return;
+          !copy.resolved || !copy.enabled || (story.trial && story.trial.track!==selected)) return;
       next = award.id;
       d.learned = selected;
     } else if (a.id==='v.remember') {
       d.remembered = {track:selected,sequence:c.scored||0};
-    } else if (a.id==='v.again') next = 'try.'+d.remembered.track;
-    else if (a.id==='v.switch' || a.id==='v.another') next = d.fall.greeting;
+    } else if (line.trial?.action==='use') {
+      if (story.pendingSample?.track!==line.trial.track || current(story)?.trial?.track!==line.trial.track) return;
+    } else if (a.id==='v.switch' || a.id==='v.another') next = 'v.fork';
     else if (a.id==='v.silence') d.silent = true;
-    else if (lines[a.id].role==='you') next = lines[a.id].next[0];
+    else if (line.role==='you') next = line.next[0];
 
     story.frame = story.log.length;
     story.body = c.body;
-    if (story.due || ['v.again','v.switch','v.another'].includes(a.id)) story.path = [];
+    if (story.due || next==='v.fork') story.path = [];
     story.due = null;
+    delete story.pendingSample;
+    story.trial = null;
     for (const id of [a.id,next].filter(Boolean)) {
-      const line = lines[id];
-      let text = display(line);
-      if (id==='fall.missed') text = text.replace('{short}',d.fall.score.target-d.fall.score.quote);
-      if (id.startsWith('return.')) {
-        const r = d.offer;
-        text = text.replace('{result}', 'Body '+r.body+' '+(r.pass?'passed':'fell short')+' with '+r.quote+' of '+r.target+'.');
+      const n = lines[id];
+      let text = display(n);
+      if (id==='fall.taken') {
+        const name = d.fall.partName || window.PLEB_DATA.PARTS[d.fall.taken]?.name;
+        text = name ? text.replace('{part}',name) : display(lines['fall.unknown']);
       }
+      if (id==='v.keep') text = text.replace('{boon}',lines[next].boon);
       const entry = append(s,id,id===a.id ? menu : [],text);
-      const trial = line.trial || (id.startsWith('return.') && lines['try.'+d.remembered.track].trial);
-      if (trial) entry.sample = story.trial = window.PLEB_ENGINE.boonTrial(s,null,[],{...trial,fall:d.fall});
-    }
-    if (!d.offer && current(story).trial) {
-      append(s,'v.promise',[],display(lines['v.promise']));
+      if (n.trial) {
+        const trial = window.PLEB_ENGINE.boonTrial(s,null,[],{...n.trial,fall:d.fall});
+        if (n.trial.action==='prepare') story.pendingSample = trial;
+        else entry.sample = story.trial = trial;
+      }
+      if (id.startsWith('return.') || id==='v.again') entry.sample = story.trial = remembered(story);
     }
     if (a.id==='v.remember') story.due = 'echo.'+selected;
     if (a.id==='v.silence') story.due = d.fall.greeting;
+  }
+  // Only a chosen record question enters the historical reader. The
+  // bridge never manufactures a recall to reach a later guarded branch.
+  function continuation(s,a) {
+    const c = s.way.channel, story = c.connected, d = story.intro;
+    story.frame = story.log.length;
+    story.body = c.body;
+    if (a.id==='restart') {
+      story.bridge = true;
+      story.path = [];
+      const id = (d.witnessed ? 'live.' : 'copy.')+d.learned;
+      append(s,id,[],display(lines[id]));
+    } else {
+      const menu = options(story).map(n=>n.id);
+      const reply = lines[a.id], answer = lines[reply.next[0]];
+      append(s,a.id,menu,display(reply));
+      append(s,answer.id,[],display(answer));
+    }
   }
   function append(s,id,menu,text) {
     const c = s.way.channel, story = c.connected, line = lines[id];
@@ -176,6 +218,7 @@
   }
   function calling(s) {
     const c = s.way.channel, story = c.connected;
+    if (c.quietVoice) return false;
     if (discovering(story)) {
       const d = story.intro;
       return !d.silent && !!story.due && (d.offer ? d.offer.body===c.body && d.offer.sequence===c.scored :
@@ -194,13 +237,19 @@
     const action = (type,id,label) => ({at:'channel',type,id,label,
       key:[type,'atlas',c.body,c.attempt,story.log.length,id].join(':')});
     if (discovering(story)) {
-      if (story.intro.learned) return [action('reply','restart','Talk about the assessment')];
+      if (story.bridge) {
+        const choices = current(story).id==='c.already' ? [first] : options(story);
+        return choices.map(n=>action('reply',n.id,display(n)));
+      }
+      if (story.intro.learned) return [action('reply','restart','Ask about '+lines['boon.'+story.intro.learned+'.v1'].boon)];
+      if (waiting(c,story)) return [action('reply','v.switch',display(lines['v.switch']))];
       if (story.due) return [action('read',story.due,'Listen')];
-      return introOptions(story).map(n=>action(n.id==='v.silence' ? 'later' : 'reply',n.id,display(n)));
+      return introOptions(story).map(n=>action(n.id==='v.silence' ? 'later' : 'reply',n.id,
+        n.id==='v.keep' ? display(n).replace('{boon}',lines['boon.'+specimen(story).track+'.v1'].boon) : display(n)));
     }
     if (story.accept) return [action('reply',story.accept,'Keep this ability')];
     if (current(story)?.id === 'c.collect') {
-      return [action('ask-assistant','c.more','What do you do with the value you collect?')];
+      return [action('ask-assistant','c.more','Read collection record')];
     }
     if (story.due) return story.body < c.body ? [action('read',story.due,'Listen')] : [];
     if (story.finished) {
@@ -249,8 +298,12 @@
       beginIntro(story,{body:story.introducedOn,parts:[],greeting:'fall.unknown'});
       return experiment(s,{id:story.due});
     }
-    if (discovering(story) && a.id!=='restart') return experiment(s,a);
-    if (a.id==='restart') {
+    if (discovering(story)) {
+      if (!story.intro.learned) return experiment(s,a);
+      if (a.id!==first.id) return continuation(s,a);
+      delete story.bridge;
+    }
+    if (a.id==='restart' || (a.id===first.id && story.intro?.learned)) {
       if (story.intro) story.intro.continued = true;
       Object.assign(story,{path:[],steps:[],finished:false,legacy:false,trial:null,track:null});
     }
@@ -298,5 +351,5 @@
       story.due = next[0].id;
     }
   }
-  window.PLEB_CONNECTED = {introduce,restore,scored,discovering,calling,actions,quiet,followup,apply,display,previewEdits};
+  window.PLEB_CONNECTED = {specimen,introduce,restore,scored,discovering,calling,actions,quiet,followup,apply,display,previewEdits};
 })();

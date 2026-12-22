@@ -1,240 +1,263 @@
-/* Small equivalents of the rig's resource sockets. */
-.resource {
-  display:inline-block;
-  width:1.08em; height:1.08em;
-  vertical-align:-.18em;
-  margin-right:.25em;
-  fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round;
+/* The same cut metal units in a price, a socket and a receipt. */
+.resource { display:inline-block; width:1.18em; height:1.18em; vertical-align:-.24em;
+  fill:currentColor; stroke:currentColor; stroke-width:.65; stroke-linejoin:round; }
+.quantity { display:inline-flex; align-items:center; gap:2px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.unit-credit { color:#ffcc72; }
+.unit-value, .unit-barrier { color:#84f5dc; }
+.unit-cond { color:#ff9e86; }
+.unit-load { color:#92e7ed; }
+.unit-offload { color:#dfafff; }
+.unit-debt { color:#ffb897; }
+#app .unit-name { display:none; }
+#app.named-units .quantity .unit-name, #app .quantity[data-tip] .unit-name { display:inline; font-size:.84em; }
+.spatial #app .status .credit { pointer-events:auto; cursor:pointer; min-height:44px; top:8px; }
+.spatial #app .credit .k { display:none; }
+.spatial #app .credit .symbol { display:grid; place-items:center; }
+.credit .symbol svg { width:100%; height:100%; }
+body:not(.offline) .credit .symbol svg { visibility:hidden; }
+.spatial #app .status .meters { display:grid; grid-template-rows:repeat(3,44px); position:fixed;
+  top:80px; left:var(--margin); width:auto; gap:0; margin:0; padding:0; pointer-events:none; }
+.spatial #app .status .meters::before { display:none; }
+.spatial #app .status .bill { display:flex; align-items:center; justify-content:center; pointer-events:auto;
+  height:44px; min-width:44px; width:auto; margin:0; gap:3px; padding:0 5px;
+  border:0; border-radius:14px; background:radial-gradient(ellipse,#150e20ad,transparent 75%); }
+.spatial #app .status [data-b=debt] { grid-row:1; }
+.spatial #app .status [data-b=offload] { grid-row:2; }
+.spatial #app .status [data-b=load] { grid-row:3; }
+.unit { display:inline-flex; position:relative; width:20px; height:20px; flex-shrink:1; filter:drop-shadow(0 1px 2px #130b1c); }
+.unit svg { width:100%; height:100%; }
+.unit:not(.full) svg { fill:none; stroke-width:1.2; opacity:.72; }
+.unit.pending svg { opacity:1; fill:currentColor; mask-image:repeating-linear-gradient(125deg,black 0 2px,#0003 2px 4px); }
+.unit.removing::after { content:''; position:absolute; left:49%; top:-18%; height:136%; border-left:2px solid #fff; transform:rotate(40deg); }
+.unit.tooth::before { content:''; position:absolute; bottom:-8px; left:25%; width:50%; height:7px; background:var(--gold); clip-path:polygon(50% 0,100% 100%,0 100%); }
+.acting .tooth::before { bottom:-4px; box-shadow:0 1px 5px gold; }
+.unit.terminal { border-right:3px solid #ffc59c; padding-right:3px; box-sizing:content-box; }
+.unit.terminal::before { content:'×'; position:absolute; right:-6px; top:-10px; font:bold 12px/1 var(--title); color:#ffc59c; }
+.danger .terminal { border-color:#ff725a; filter:drop-shadow(0 0 5px red); }
+.danger .terminal::before { color:#ff725a; }
+#app.testing .book-control { left:calc(var(--margin) + 52px); top:5px; }
+#app.testing .book-label { display:none; }
+#app.testing > .status { padding:0; height:0; }
+#app.testing .road .scene:has(.stage > .flow:empty:only-child) { visibility:hidden; }
+#app.testing { --dial:clamp(146px,33svh,380px); --dial-y:30svh; --dial-x:50%; --flow:72px; --wing:0px; }
+#app > .gauge {
+  position:fixed; display:block; left:var(--dial-x,50%); top:var(--dial-y,13svh);
+  width:var(--dial,clamp(78px,15svh,150px)); aspect-ratio:1; height:auto;
+  transform:translate(-50%,-50%); margin:0; padding:0; border:0; background:none;
+  pointer-events:none; z-index:3;
 }
-.quantity { display:inline-block; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.quantity.charge { color:#ffad8f; }
-.quantity.relief { color:#91f4d8; }
-.btn:is(:hover,:focus-visible) .quantity, .btn.fatal .quantity { color:inherit; }
-.spatial #app .status .bill .n, #app > .gauge .meter-label {
-  position:static; clip-path:none; width:auto; height:auto; overflow:visible;
-  font:550 13px/1 var(--title);
+#app > .gauge .vital { position:relative; display:block; width:100%; height:100%; cursor:pointer;
+  background:none; border:0; padding:0; pointer-events:auto; border-radius:50%; }
+.vital > .unit-value { width:45%; height:45%; position:absolute; top:27.5%; left:27.5%; color:#ffb782;
+  filter:drop-shadow(0 0 15px #ff8951); }
+body:not(.offline) .testing .vital > .unit-value { display:none; }
+.crescent { display:block; width:100%; height:100%; fill:none; stroke-width:8; filter:drop-shadow(0 2px 3px #0e0615); }
+.crescent .brass { stroke:#ffce85; stroke-width:11; }
+.crescent .groove { stroke:#301b29; }
+.crescent .surplus { stroke:#285451; }
+.crescent .enamel { stroke:#f48257; stroke-width:7; }
+.gauge:has(.teeth) .crescent .enamel { filter:drop-shadow(0 0 3px #ffa872); }
+.crescent .future { stroke:#9bffe4; stroke-dasharray:3 3; }
+.crescent .loss { stroke:#351732; stroke-dasharray:2 3; }
+.crescent .end { stroke:#a1ffe8; fill:#1d1730; stroke-width:2.5; }
+.crescent .tick, .crescent .fork, .crescent .overflow { stroke:white; stroke-width:2.5; }
+.crescent .teeth { fill:#ffdc91; stroke:#472333; stroke-width:1.2; }
+.seams { position:absolute; display:flex; left:50%; transform:translateX(-50%); top:-25px; }
+.seams .stitch { width:44px; height:44px; pointer-events:auto; border:none; background:none; display:grid; place-items:center; padding:0; }
+.seams .stitch::before { content:''; width:20px; height:5px; border-radius:6px; border:1px solid #ffdd97; background:#241626; box-shadow:0 1px 6px #15091f; }
+.stitch:last-child::before { border-right:4px double #ffdd97; }
+.stitch.done::before { background:var(--gold); }
+.stitch.now::before { background:white; box-shadow:0 0 10px #ffcf70; }
+#app .stitch:disabled { opacity:1; }
+#app .stitch:enabled { cursor:pointer; z-index:3; }
+#app > .turnbox { position:fixed; background:none; margin:0; padding:0; border:none; height:0; width:0; z-index:5; }
+.turnbox .spoken { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+#app > .turnbox :is(.prices,.checks), #app .rig .instrument > :is(.rolltoken,.checktoken,.concealed) { display:none; }
+#app.testing .turnbox[aria-busy] .beacon, #app:has(.pickbar) > .beacon { visibility:hidden; }
+.spatial #app.testing :is(.beacon,.pickbar) {
+  position:fixed; left:50%; top:auto; bottom:max(6px,env(safe-area-inset-bottom)); transform:translateX(-50%);
+  display:flex; align-items:center; justify-content:center; width:max-content; max-width:98vw;
+  margin:0; padding:0; gap:9px; z-index:6; font:500 14px/1.18 var(--title);
 }
-.spatial #app .status .bill { min-height:44px; }
-.spatial #app .status .pip.mark { outline:1px solid currentColor; outline-offset:1px; }
-.spatial #app .status .pip.cap { border:2px solid currentColor; border-radius:2px; }
-#app dialog.bill-rule {
-  width:min(350px,92vw); color:var(--snow); background:#201428;
-  border:1px solid var(--gold); border-radius:18px; padding:18px;
+.spatial #app.testing .beacon button.btn { white-space:normal; padding:8px 32px; font:600 17px/1.15 var(--title);
+  min-height:46px; border:1px solid #ffd495; border-radius:40px; background:var(--gold); color:#210e21; }
+.spatial #app.testing .beacon button[data-key=hold] { background:#180e22ab; color:#fff1dc; border-color:#fff1dc8a; }
+.spatial #app.testing .beacon button:hover { filter:brightness(1.2); }
+#app.testing .beacon::after, #app.testing .beacon .btn::before { display:none; }
+#app.testing .rig .rack.active { bottom:calc(var(--flow) + var(--wing)); }
+#app.testing .rig .rack:is(.reserve,.hand) { bottom:var(--flow); top:auto; }
+#app .rig .handle { min-height:44px; min-width:44px; }
+#app .rig .instrument .value { display:none; }
+#app .rig .instrument:has(.swap-total) .value { display:inline; }
+#app .rig .instrument:has(.swap-total) .val { display:none; }
+#app .rig .instrument .hearts { display:flex; gap:7px; }
+#app .rig .heart { width:9px; height:9px; position:relative; border:1px solid #ffc9ae; transform:rotate(45deg) skew(9deg,9deg); }
+#app .rig .heart.on { background:linear-gradient(135deg,#ffd09b 0 48%,#fa735f 50%); }
+#app .rig .heart.crack::before { content:''; position:absolute; inset:-2px; background:#230e20; clip-path:polygon(14% 0,78% 42%,48% 55%,98% 100%,19% 62%,52% 43%); }
+#app .rig .available .socket::after { border-color:#ffda95bf; box-shadow:0 0 10px #ffd89066; }
+#app .rig .lit .socket { outline:2px solid #fff5db; outline-offset:3px; }
+#app .rig .broken.kept .name { opacity:1; color:#ffe79e; }
+#app .face { pointer-events:auto; position:absolute; z-index:3; padding:0; margin:0; display:grid; place-items:center;
+  top:-58px; width:46px; height:46px; border:none; background:none; cursor:pointer; color:#f4ffed; font:700 15px/1 var(--title); }
+#app .face[hidden] { display:none; }
+#app .face .leader { position:absolute; left:50%; top:100%; transform-origin:top center;
+  background:#ebb97e; width:1px; pointer-events:none; }
+#app .face span { display:none; pointer-events:none; }
+#app .face.disc { left:50%; }
+#app .face.stone { right:50%; }
+#app .face.second { transform:translateY(-85%); }
+#app .face.blocked::after { content:''; position:absolute; bottom:0; width:94%; height:30%; border:solid #89ffe3;
+  border-width:0 0 4px; border-radius:0 0 50% 50%; filter:drop-shadow(0 1px 4px #072439); }
+#app :is(.face.veiled,.gauge .face,.face.flat) span, .offline #app .face span {
+  display:grid; place-items:center; width:88%; height:88%; border:2px solid #ffda85; border-radius:50%;
+  background:radial-gradient(#267d75,#0c2a38 70%); box-shadow:0 0 0 2px #261221,0 0 12px #88ffdc73;
 }
-.bill-rule h2 { margin:0; font:500 23px var(--title); }
-.bill-rule p { line-height:1.45; }
-.bill-rule .btn { min-height:44px; }
-#app > .gauge .goal { position:static; margin-left:auto; transform:none; }
-#app > .gauge .distance { color:var(--liquid); font:600 13px var(--title); }
-#app > .gauge .g-next { font-size:17px; color:var(--ice); }
-#app[data-lesson] .distance { display:none; }
-
-/* The single active turn owns the real flow buttons and dice. */
-.spatial #app > .turnbox {
-  position:relative; z-index:5;
-  flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
-  width:min(610px,97vw); gap:4px 16px; margin:0 auto;
-  padding:6px 10px; border:none; border-radius:18px;
-  text-align:center; font:500 14px/1.25 var(--title);
-  background:linear-gradient(90deg,transparent,#160d20cc 18% 82%,transparent);
-  color:var(--snow); text-shadow:var(--shade);
+#app .face.stone span { background:linear-gradient(130deg,#e9706b,#641128 65%); border-radius:0; border:none;
+  clip-path:polygon(50% 0,100% 24%,89% 70%,50% 100%,11% 70%,0 24%); }
+#app .face.parked span { transform:scaleX(.16); font-size:0; }
+#app > .gauge .face { top:76%; }
+#app .face.veiled span { background:#302337; border-color:#987aaf; }
+#app .face[data-tip]::before, #app .vital[data-tip]::after, #app .beacon [data-tip]::after {
+  content:attr(data-tip); display:block; position:absolute; bottom:100%; left:50%; transform:translateX(-50%); text-shadow:0 1px 4px #180e1e;
+  width:max-content; max-width:220px; padding:4px 7px; border-radius:9px; color:#fff6db; background:#201225db; font:550 14px/1.15 var(--title); pointer-events:none;
 }
-#app > .turnbox .eyebrow {
-  width:100%; margin:0; letter-spacing:normal; text-transform:none; font:inherit; color:var(--gold);
+#app .beacon [data-tip]::after { left:102%; bottom:20%; transform:none; }
+#app .face[data-tip]::before {
+  left:calc(50% + var(--caption-x)); bottom:calc(100% + 2px); transform:none;
+  width:var(--caption-width); box-sizing:border-box; white-space:normal; padding:4px;
 }
-.turnbox .decision { margin-left:10px; color:var(--snow); font-weight:650; }
-.turnbox small { margin-left:6px; color:inherit; font:inherit; }
-#app > .turnbox :is(.prices,.checks,.aim) { margin:0; display:inline-flex; align-items:center; gap:5px; }
-#app > .turnbox :is(.rolltoken,.checktoken,.concealed) {
-  margin:0; min-width:24px; padding:3px 5px; font-size:13px; text-shadow:none;
+#app .vital[data-tip]::after {
+  bottom:53%; left:100%; width:130px; text-align:left; white-space:normal; transform:none;
+  border-left:2px solid var(--gold); border-bottom-left-radius:0;
 }
-#app > .turnbox .rolltoken.gone { opacity:.85; }
-#app > .turnbox .outlook-value { width:100%; min-height:1.25em; margin:0; font-weight:650; color:var(--ice); }
-#app > .turnbox .receipt { font-size:12px; color:var(--ice); }
-#app > .turnbox:has(.outlook-value:not(:empty)) .receipt { display:none; }
-#app > .turnbox:has(.receipt) .outlook-value:empty { display:none; }
-.spatial #app > .turnbox :is(.beacon,.pickbar) {
-  position:static; transform:none; width:100%; max-width:none; margin:0;
-  display:flex; align-items:center; justify-content:center; gap:8px;
+.spatial #app:has(.road) > .insight, #app .exact-reading {
+  position:fixed; margin:0; right:auto; z-index:6; color:var(--snow);
+  font:500 15px/1.35 var(--title); background:linear-gradient(150deg,#301e31f7,#120b1bf5);
+  box-shadow:0 6px 28px #11091580; border:1px solid #eabc7b85; border-radius:20px;
+  padding:4px 10px 10px; overscroll-behavior:contain; overflow:auto; text-align:center;
 }
-.spatial #app > .turnbox .pickbar { padding:0; }
-.spatial #app > .turnbox .beacon::after { display:none; }
-.spatial #app > .turnbox .beacon button.btn {
-  min-height:46px; padding:6px 14px; white-space:normal; gap:7px; flex-shrink:1;
-  border-radius:18px; max-width:480px; font-size:15px;
+#app .exact-reading { z-index:10; padding:13px 44px 13px 16px; width:min(300px,95vw); max-height:60svh; }
+#app :is(.insight,.exact-reading) .dismiss { position:absolute; height:44px; width:44px; top:0; right:0; cursor:pointer;
+  background:none; border:none; color:var(--snow); font:500 20px var(--title); }
+#app .insight .part-reading { display:block; font:600 19px/1.1 var(--title); color:inherit;
+  background:none; border:none; min-height:42px; cursor:pointer; text-align:left; width:calc(100% - 36px); }
+.part-reading::after { content:' ⓘ'; color:var(--gold); font-size:.8em; }
+#app .insight:not(.exact) :is(.card-top,.part-stats,.flags,.change,.part-breakdown), #app .insight.offers-action:not(.exact) .text,
+#app .insight:not(.exact):has(.trigger) .text, #app .insight.exact :is(.card-actions,.trigger) { display:none; }
+#app .insight.exact .card-top { display:flex; }
+#app .insight.exact .text { margin:.5em 0; }
+#app .insight.exact .part-stats { color:var(--gold); }
+#app .insight .trigger { font-size:14px; color:#92ffe6; }
+.trigger::before { content:'⚡ '; }
+#app .insight .card-actions { margin:0; }
+#app .insight .card-actions:empty { display:none; }
+#app .insight .card-actions .btn, #app .service .operate, #app .service .btn {
+  display:inline-flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:6px; margin:0;
+  min-height:44px; padding:7px 10px; white-space:normal; border-radius:15px; background:#684056; color:var(--snow);
+  font:600 16px/1.15 var(--title); border:1px solid #f6bd91;
 }
-.spatial #app > .turnbox .beacon small {
-  margin:0; font:450 13px/1.25 var(--title); color:inherit; text-align:left;
-}
-.turnbox .beacon button + button { border-style:dashed; }
-.turnbox .beacon button[data-key=end] { border-color:var(--gold); }
-.turnbox .beacon button:not(:only-child)::after { display:none; }
-.spatial #app .beacon [data-key=begin] small { color:inherit; font:450 13px/1.2 var(--title); }
-#app > .turnbox[aria-busy] .beacon { visibility:hidden; }
-.spatial #app:has(> .turnbox) .road .scene:has(.stage > .flow:empty:only-child) { visibility:hidden; }
-@media (min-width:940px) {
-  .spatial #app:has(> .turnbox) .status .meters {
-    position:fixed; left:var(--margin); top:71px; flex-direction:column; gap:0;
-  }
-  .spatial #app:has(> .turnbox) .status .bill { justify-content:space-between; width:204px; }
-  .spatial #app:has(> .turnbox) .status .bill .k { margin-right:auto; }
-  .spatial #app:has(> .turnbox) > .status { padding:0; }
-  .spatial #app > .turnbox { width:min(610px,53vw); }
-}
-.spatial #app:has(.road) > .insight {
-  position:fixed; margin:0; right:auto; z-index:6;
-  background:linear-gradient(150deg,#301e31f7,#120b1bef);
-  box-shadow:0 6px 28px #11091580; border:1px solid #eabc7b85;
-  border-bottom:2px solid var(--gold); border-radius:18px;
-  padding:14px 16px; overscroll-behavior:contain;
-}
-.spatial .rig .lit .socket { outline:2px solid var(--gold); outline-offset:2px; }
-.spatial #app .insight .dismiss { height:44px; width:44px; right:0; }
-.spatial #app .insight h2 { font-size:25px; margin:0 26px 5px 0; }
-.spatial #app .insight .card-top { margin:0; }
-.spatial #app .insight .part-stats { color:var(--ice); font:550 14px/1.35 var(--title); }
-.spatial #app .insight .card-actions { margin-top:6px; }
-.spatial #app .insight .card-actions .btn { min-height:44px; white-space:normal; background:#42283c; color:var(--snow); }
-.spatial #app .insight .card-actions .btn:hover { background:#613d50; }
-.spatial #app .insight .card-actions .btn.fatal { background:#7b243c; color:white; }
-.spatial #app .insight .card-actions .btn.fatal .cost.fatal { color:white; font-weight:bold; }
-.spatial #app .insight .card-actions .btn :is(small,.cost) {
-  display:block; margin:0; padding:0; background:none; white-space:normal;
-  color:var(--ice); font:500 14px/1.35 var(--title);
-}
-.spatial #app .insight .card-actions .btn small { font-size:12px; }
-.spatial #app .insight .threshold { display:block; margin-top:3px; }
-.spatial #app .insight .text { line-height:1.25; margin-block:5px; }
-#app .insight .object-note { margin-top:4px; min-height:32px; }
-#app .settled .quantity { margin-top:8px; font-size:20px; }
+#app .insight .btn[data-free] { background:none; }
+#app .insight .btn:hover { background:#88556a; }
+#app .insight .btn.fatal, #app .ends { background:#8d203d; color:white; }
+#app .insight .btn .cost, #app .service .cost, #app .service .operate .verb { display:inline; font:inherit; margin:0; padding:0; background:none; color:inherit; }
+#app .service .operate .quantity { display:inline-flex; }
+#app .threshold { flex-basis:100%; display:block; font:500 13px/1.2 var(--title); color:#ffdbad; }
+#app .service .routes .choice-label { font-size:14px; }
+#app .insight .btn:focus-visible,#app.testing button:focus-visible { outline:2px solid #fff6db; outline-offset:2px; }
+#app .settled .balance { display:flex; align-items:center; justify-content:center; gap:22px; font:600 24px var(--title); }
+#app .settled .limit { display:flex; align-items:center; font-size:19px; gap:6px; }
 #app .settled p { margin:6px 0; }
-#app .settled details { margin-top:10px; }
-#app .settled details summary, #app .settled .ask {
+#app .settled details { margin-top:12px; }
+#app .settled details summary {
   display:block; text-align:left; width:100%; cursor:pointer;
   background:none; color:var(--ice); border:0; border-top:1px solid #ffdbad40;
   padding:12px 5px; min-height:44px; font:500 16px/1.25 var(--title);
 }
 .settled summary::before { content:'▸ '; color:var(--gold); }
 .settled details[open] > summary::before { content:'▾ '; }
-.settled summary svg { width:34px; height:34px; vertical-align:middle; }
 .settled footer { padding:8px 0; }
 #app .settled footer .btn { background:var(--gold); color:var(--ink); min-height:48px; border-radius:30px; width:100%; }
 #app .settled .roll-detail { padding-left:22px; }
-@media (max-width:939px) {
-  .spatial #app .status .meters { flex-wrap:nowrap; }
-  .spatial #app .status .bill { flex-wrap:wrap; justify-content:center; width:30vw; max-width:128px; gap:3px; }
-  .spatial #app .status .bill .pips { order:3; flex-basis:58px; gap:5px; }
-  .spatial #app .status .bill .n { font-size:11px; }
-  .spatial #app .status .bill .k { letter-spacing:normal; }
-  #app > .gauge .g-nums { gap:5px; }
-  #app > .gauge .meter-label, #app > .gauge .distance { font-size:11px; }
-  #app > .gauge .g-next { font-size:13px; }
-  .spatial #app > .turnbox { font-size:12px; gap:3px 7px; padding:4px 2px; }
-  .spatial #app > .turnbox .beacon button.btn { padding:5px 9px; gap:4px; font-size:14px; }
-  .spatial #app > .turnbox .beacon small { font-size:12px; }
-  .spatial #app > .turnbox .beacon button::before { display:none; }
-  .spatial #app:has(.road) > .insight { padding:9px 12px; }
-  .spatial #app .insight h2 { font-size:20px; }
-  .spatial #app .insight :is(.part-stats,.text) { font-size:13px; }
-  .spatial #app .insight .card-actions { margin:4px 0 0; }
-
+@media(max-width:939px) {
+  .spatial #app .status .meters { grid-template-columns:repeat(3,1fr); grid-template-rows:44px; grid-auto-flow:column; top:48px; left:2vw; width:96vw; }
+  .spatial #app .status .meters [data-b] { grid-row:1; gap:2px; }
+  .spatial #app .status [data-b=debt] { grid-column:1; }
+  .spatial #app .status [data-b=offload] { grid-column:2; }
+  .spatial #app .status [data-b=load] { grid-column:3; }
+  .spatial #app .status .credit { top:3px; }
+  .unit { width:17px; height:17px; }
+  #app.testing { --dial:clamp(112px,26svh,235px); --dial-y:calc(106px + var(--dial)*.5); --flow:68px; }
+  #app.testing:has(.rack.hand,.rack.reserve) { --wing:82px; }
+  #app.testing .rig .rack.active { --pitch:min(30vw,92vw / var(--slots)); --size:min(22vw,12svh,var(--pitch) * .82); }
+  #app.testing .rig .rack.active .instrument { bottom:0; }
+  #app.testing .rig .rack:is(.hand,.reserve) { --pitch:clamp(44px,14vw,65px); --size:min(var(--pitch),6svh); width:auto; }
+  #app.testing .rig .rack-title { display:none; }
+  #app.testing .rig .rack.hand { left:5px; }
+  #app.testing .rig .rack.reserve { right:5px; }
+  #app .face { width:44px; height:44px; font-size:14px; top:-51px; }
+  #app .face[data-tip]::before { max-width:84px; font-size:12px; }
+  #app .vital[data-tip]::after { box-sizing:border-box; width:min(110px,calc((100vw - var(--dial))/2 - 4px)); left:100%; font-size:13px; padding-inline:4px; }
+  #app .beacon [data-tip]::after { width:84px; font-size:12px; text-align:left; }
+  #app .insight .part-reading { font-size:17px; min-height:38px; }
+  #app .insight .card-actions .btn { font-size:15px; }
+  #app.testing .rig .active:has(:nth-child(4)) .face { width:calc(var(--pitch)/2); height:38px; top:-46px; font-size:12px; }
 }
-@media (max-width:939px) and (max-height:510px) {
-  .spatial #app > .turnbox { width:49vw; margin:0; }
-  .spatial #app:has(> .turnbox) > .status .meters { position:fixed; right:6px; top:48px; width:47vw; gap:0; }
-  .spatial #app:has(> .turnbox) .status .bill { width:33%; }
-  .spatial #app:has(> .turnbox) .status .bill .k { font-size:9px; }
-  .spatial #app:has(> .turnbox) .rig .rack.active { left:25%; --pitch:calc(47vw / var(--slots)); --size:min(13svh,var(--pitch)); }
-  .spatial #app:has(> .turnbox) .rig .rack:is(.hand,.reserve) { top:auto; bottom:6px; }
-  .spatial #app:has(> .turnbox) .rig .rack.hand { left:52%; }
-}
-#app > .turnbox .eyebrow { display:block; }
-#app > .turnbox .receipt .eyebrow { display:inline; }
-#app > .gauge .g-next { display:none; }
-#app:has(> .turnbox) .book-control { top:5px; left:calc(var(--margin) + 52px); }
-#app:has(> .turnbox) .book-label { display:none; }
-#app > .turnbox .checks { flex-wrap:wrap; justify-content:center; }
-#app > .turnbox .checks .aim { text-align:left; }
-.spatial #app:has(> .turnbox) .insight .card-actions .btn { padding:6px 9px; }
-.spatial #app:has(> .turnbox) .insight .card-actions .btn small { display:inline; }
-.spatial #app:has(> .turnbox) .insight .card-actions .btn small::after { content:' · '; }
-.spatial #app:has(> .turnbox) .insight .threshold { font-size:12px; }
-@media(max-width:939px) and (min-height:511px) {
-  .spatial #app:has(> .turnbox) .rig .rack:is(.hand,.reserve) { top:70svh; --pitch:max(44px,11.5vw); }
-  .spatial #app:has(> .turnbox) .rig .rack-title { top:-14px; }
-}
-@media(max-width:939px) and (max-height:660px) {
-  .spatial #app:has(> .turnbox) .insight .role { display:none; }
-  .spatial #app:has(> .turnbox) .insight .card-top:empty { display:none; }
-  .spatial #app:has(> .turnbox) .insight .card-actions .btn { font-size:14px; padding:4px; margin:0; }
-  .spatial #app:has(> .turnbox) .insight .card-actions .btn .cost { font-size:12px; }
-  .spatial #app:has(> .turnbox) .insight .flags { margin:1px 0; }
-  .spatial #app:has(> .turnbox) .insight .text { margin:0; }
-  .spatial #app:has(> .turnbox) .insight h2 { font-size:18px; margin-bottom:1px; }
-  .spatial #app:has(> .turnbox) .insight .part-stats { font-size:12px; }
-  .spatial #app:has(> .turnbox) .rig .rack-title { display:none; }
+@media(max-width:939px) and (max-height:700px) {
+  #app.testing { --dial:clamp(110px,21svh,146px); --flow:57px; }
+  #app.testing:has(.rack.hand,.rack.reserve) { --wing:57px; }
+  #app.testing .rig .rack.active { --size:min(9svh,var(--pitch)*.8); }
+  #app.testing .rig .instrument .name { margin-top:3px; font-size:12px; }
+  #app.testing .rig .rack:is(.hand,.reserve) { --size:32px; }
+  #app.testing .rig :is(.reserve,.hand) .name { display:none; }
+  #app.testing .rig .heart { width:7px; height:7px; }
+  #app.testing .rig .hearts { gap:4px; }
+  #app.testing .insight .card-actions .btn { font-size:14px; padding:4px 6px; }
+  #app.testing .insight .part-reading { font-size:16px; min-height:34px; }
+  .spatial #app.testing > .insight { padding:0 7px 5px; }
 }
 @media(max-width:939px) and (max-height:510px) {
-  .spatial #app:has(> .turnbox) .rig .rack:is(.hand,.reserve) { bottom:3px; --pitch:44px; }
-  .spatial #app:has(> .turnbox) .rig .rack.active { bottom:3px; }
+  #app.testing { --dial-x:25%; --dial-y:36svh; --dial:32svh; --flow:8px; }
+  #app.testing:has(.rack.hand,.rack.reserve) { --wing:0px; }
+  .spatial #app.testing .status .meters { left:auto; right:2%; width:48%; }
+  .spatial #app.testing .status .bill { padding:0; }
+  .spatial #app.testing .status .unit { width:14px; height:14px; }
+  #app.testing .rig .rack.active { left:25%; --pitch:min(15vw,48vw / var(--slots)); --size:min(13svh,var(--pitch)*.8); }
+  .spatial #app.testing :is(.beacon,.pickbar) { left:75%; max-width:48vw; }
+  #app.testing .rig .rack:is(.hand,.reserve) { top:92px; bottom:auto; --pitch:44px; }
+  #app.testing .rig .rack.hand { left:51%; }
+  #app.testing .rig .rack.reserve { right:4px; }
+  #app.testing .face { top:-44px; }
 }
-
-.spatial #app > .turnbox .beacon small { text-wrap:balance; }
-#app > .turnbox .receipt { width:100%; }
-#app:has(.pickbar) > .beacon { display:none; }
-#app .settled .review-detail .quantity { margin:0; font-size:14px; }
-@media(max-width:939px) and (min-height:511px) {
-  .spatial #app:has(> .turnbox) .status .bill {
-    display:grid;
-    grid-template-columns:auto auto;
-    grid-template-rows:14px 12px;
-    column-gap:5px;
-    align-content:center;
-  }
-  .spatial #app:has(> .turnbox) .status .bill .pips {
-    grid-column:1/-1; width:58px; justify-self:center;
-  }
-  .spatial #app:has(> .turnbox) .insight .role { display:none; }
-  .spatial #app:has(> .turnbox) .insight .card-top:has(.role:only-child) { display:none; }
+.spatial #app.testing:has(.test-head) .beacon:not(:has([data-key=leave])) { top:auto; }
+#app .face span { box-sizing:border-box; min-width:0; min-height:0; }
+#app .face { grid-template-columns:100%; grid-template-rows:100%; }
+#app .rig .offer .instrument .val { display:none; }
+#app .rig .offer .name { width:auto; }
+#app .insight :is(.card-actions,.trigger):empty { display:none; }
+#app .insight:not(.exact) .text { font-size:14px; }
+#app .insight.exact .flags { display:none; }
+#app .insight > .card-top .cost { white-space:normal; }
+#app .face.veiled { pointer-events:auto; }
+#app .exact-reading .turn-event svg { width:26px; height:26px; }
+#app .exact-reading .turn-row { margin-top:5px; }
+#app .exact-reading .turn-row small { display:block; }
+#app .vital svg, #app .face span { pointer-events:none; }
+#app:not(.testing) > .gauge { --dial:clamp(62px,13svh,116px); --dial-y:calc(93px + var(--dial)*.5); }
+#app:not(.testing) .gauge .seams:empty { display:none; }
+#app:not(.testing) .gauge .vital > .unit-value { color:#ffad8f; }
+@media(min-width:940px) {
+  #app:not(.testing) > .gauge { --dial-y:calc(10px + var(--dial)*.5); }
 }
-@media(max-width:939px) and (min-height:511px) and (max-height:660px) {
-  .spatial #app:has(> .turnbox) .status { order:-1; }
-  .spatial #app:has(> .turnbox) .top { order:-3; }
-  .spatial #app:has(> .turnbox) > .gauge { order:-2; }
-  .spatial #app:has(> .turnbox) .status .bill { min-height:33px; padding:0; }
-
-  .spatial #app:has(> .turnbox) .rig .rack.active { bottom:7px; }
-
-  .spatial #app:has(> .turnbox) .insight .card-actions .btn { line-height:1.1; }
-  .spatial #app:has(> .turnbox) .insight .card-actions .btn .cost { line-height:1.18; }
-  .spatial #app:has(> .turnbox) .insight .flag { padding:0; background:none; color:var(--gold); }
-  .spatial #app:has(> .turnbox) .insight .flags { margin:0; }
-  .spatial #app:has(> .turnbox) .insight { padding-block:5px; }
+.spatial:has(#app.testing) #glass::before { display:none; }
+.change-at-source { position:fixed; z-index:7; pointer-events:none; background:#200e24ee; color:#fff;
+  padding:3px 7px; font:600 14px/1.2 var(--title); border:1px solid #ffc49099; border-radius:16px; }
+.change-at-source .quantity { display:flex; }
+.sailing #app:not(.testing) > .gauge {
+  width:var(--travel-diameter,110px); left:var(--travel-x,50%); top:var(--travel-y,60%);
 }
-
-@media(max-width:939px) and (max-height:660px) {
-  .spatial #app:has(> .turnbox) .insight .card-actions .cost .quantity { font-size:11px; }
-  .spatial #app:has(> .turnbox) .insight .flags { display:inline; }
-  .spatial #app:has(> .turnbox) .insight .text { display:inline; }
-  .spatial #app:has(> .turnbox) .insight .part-stats { display:block; }
-  .spatial #app:has(> .turnbox) .insight .flag { margin-left:4px; font-size:11px; }
-}
-@media(max-width:939px) {
-  .spatial #app .status .meters::before { inset-inline:0; }
-  .spatial #app > .turnbox .beacon small { text-align:center; text-wrap:pretty; }
-}
-@media(max-width:665px) and (max-height:510px) {
-  #app > .gauge { width:41vw; left:46%; }
-  #app > .gauge .distance { white-space:nowrap; }
-  .spatial #app .status .credit .k { position:absolute; clip-path:inset(50%); }
-  .offline #app .status .credit .symbol { display:block; width:18px; height:18px; border:2px solid var(--gold); border-radius:50%; }
-}
-
-.spatial #app > .turnbox .beacon button:not(:only-child) {
-  display:grid; gap:2px; flex:1; padding:5px;
-}
-.spatial #app > .turnbox .beacon button:not(:only-child)::before { display:none; }
-.spatial #app > .turnbox .beacon button:not(:only-child) small { text-align:center; }
-@media(max-width:939px) and (min-height:511px) {
-  .offline #app:has(> .turnbox) .presence.assistant { top:60%; }
+.sailing #app:not(.testing) .vital > .unit-value { display:none; }
+.spatial #app:not(.testing):has(.rack.offer) .insight:not([hidden]) { z-index:6; }
+@media (max-width:939px) and (min-height:511px) {
+  #app:not(.testing):has(.rack.offer) > .gauge { --dial-y:calc(84px + var(--dial)*.5); }
+  #app:not(.testing):has(.rack.offer) .insight:not([hidden]) { padding-block:0 4px; }
 }

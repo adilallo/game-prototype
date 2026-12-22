@@ -81,7 +81,7 @@ export function settlement(scene, lens, hud, redraw, software, fractures) {
       return;
     }
     spinning = !!app.querySelector('.turnbox[aria-busy]');
-    previews = forecasts(
+    previews = !spinning && hud.faces ? hud.faces.filter(face=>!face.veiled && face.uid) : forecasts(
       [...slots.values()].map((item) => item.slot.element),
       spinning
     );
@@ -255,6 +255,14 @@ export function settlement(scene, lens, hud, redraw, software, fractures) {
     for (const preview of previews) {
       const {uid, label, check} = preview;
       const item = slots.get(uid);
+      const rect = preview.element?.getBoundingClientRect();
+      if (rect) {
+        // At five phone pitches the minted numeral can shrink past legibility.
+        // Use this face's full-size DOM ink until there is room for its mesh.
+        const flat = !item || Math.min(rect.width,rect.height)<32;
+        preview.element.classList.toggle('flat',flat);
+        if (flat) continue;
+      }
       if (events.some((e) => e.uid === uid && (e.check === check || e.removed))) continue;
       const side = check ? -1 : 1;
       const key =
@@ -269,11 +277,14 @@ export function settlement(scene, lens, hud, redraw, software, fractures) {
       const m = take(key, check, label);
       m.rolling = !item;
       const radius = item ? socket(item) : 58 * pixel;
-      const size = Math.min(
+      let size = Math.min(
         item ? item.pitch * pixel * 0.23 : Infinity,
         clamp(radius * 0.37, 16 * pixel, 24 * pixel)
       );
-      if (item) {
+      if (rect) {
+        end.set((rect.left+rect.width/2-innerWidth/2)*pixel,(innerHeight/2-rect.top-rect.height/2)*pixel,-depth);
+        size=Math.min(rect.width,rect.height)*.43*pixel;
+      } else if (item) {
         end.x += side * Math.min(radius * 0.83, item.pitch * pixel * 0.5 - size * 1.09);
         end.y += radius * 0.99 + size * 0.97;
       } else {
@@ -292,11 +303,11 @@ export function settlement(scene, lens, hud, redraw, software, fractures) {
       m.position.y += arc * size * 2.3;
       m.position.z += arc * 0.36;
       m.root.position.copy(m.position);
-      m.root.position.y += pixel * 1.7 * Math.sin(time * 2 + side);
+      if (!preview.element) m.root.position.y += pixel * 1.7 * Math.sin(time * 2 + side);
       m.root.scale.setScalar(size * (1 + 0.16 * arc));
       m.root.rotation.set(
-        0.14 * Math.cos(time * 1.6),
-        spinning && !still ? time * 10 : 0.27 * Math.sin(time * 1.72) + arc * 0.62,
+        preview.element ? 0 : 0.14 * Math.cos(time * 1.6),
+        preview.element?.classList.contains('parked') ? 1.43 : spinning && !still ? time * 10 : arc * 0.62,
         0
       );
       if (m.wheel) m.wheel.rotation.set(0.38, 0.25, time * 0.9);

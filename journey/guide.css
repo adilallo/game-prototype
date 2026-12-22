@@ -1,30 +1,3 @@
-/* Keep the opening body and its three selectable models in the scene. */
-.spatial main.waking.inspecting {
-  padding: 60svh 14px max(5svh, 44px);
-  align-items: center;
-  background: linear-gradient(transparent 51%, #0f0615a6 78%, #0f061577);
-}
-main.inspecting .wake-center h1 {
-  margin: 0;
-}
-main.waking:not(.inspecting) {
-  padding: 47svh 12px max(6svh, 48px);
-}
-main.waking .wake-center p {
-  margin: 0 auto;
-  font: 500 clamp(15px, 1.45vw, 19px)/1.35 var(--title);
-  color: var(--snow);
-  text-wrap: balance;
-}
-main.waking:not(.inspecting) .wake-center h1 {
-  margin-bottom: 2svh;
-}
-main.inspecting .wake-center p {
-  margin-top: 1.6svh;
-}
-main.waking .wake-next {
-  margin-top: 2.2svh;
-}
 .spatial #app dialog.guidance,
 #app dialog.guidance {
   --mint: #81f5d8;
@@ -470,7 +443,6 @@ main.waking .wake-next {
 }
 
 /* No second travel prompt between the opening and Begin. */
-.opening-travel #app > :not(.top,.gauge,.status,.book-control) { visibility:hidden; }
 #app[data-lesson] .run-menu,
 #app[data-lesson] .road,
 #app[data-lesson] .unfold { display:none; }
@@ -676,45 +648,16 @@ main.waking .wake-next {
 .balance-change .charge { color:#ffab88; }
 .lesson .balance-change { position:static; transform:none; margin:0 auto 6px; max-width:100%; letter-spacing:normal; }
 
-main.waking:has(.opening-options) {
-  padding: 39svh 12px 5svh;
-  text-shadow: var(--shade);
-}
-main.waking:has(.opening-options) .wake-center h1 {
-  font-size: clamp(30px, 6svh, 65px);
-}
-.opening-options { display:flex; justify-content:center; gap:10px; margin:6px 0 12px; }
-.opening-options button, .run-cue button {
-  background:#24172dd9; color:var(--ice); cursor:pointer; border:1px solid #ffd59455;
-  border-radius:24px; padding:9px 13px; min-height:40px; font:600 14px/1.2 var(--title);
-}
-.opening-options button:hover, .run-cue button:hover { color:white; border-color:var(--ice); }
-.spatial #app .status .dormant:not(:hover,:focus-visible) { opacity:.52; }
-.swap-total { color:var(--ice); font:600 14px var(--title); white-space:nowrap; }
-.run-cue {
-  z-index:4; text-align:center; padding:8px 10px; border-radius:18px;
-  background:#1c1026d9; color:var(--snow); text-shadow:var(--shade);
-  font:500 16px/1.28 var(--title); text-wrap:balance;
-  position:fixed; top:max(216px,31svh); left:var(--margin); width:min(22vw,310px);
-}
-.run-cue p { margin:0 0 6px; }
-.run-cue button { font-size:13px; min-height:34px; padding:6px 10px; }
-.run-cue button + button { background:transparent; border-color:transparent; color:var(--snow); }
-.sailing .run-cue, #app:has(.insight:not([hidden]), .service.aiming, .run-menu[open],
-  .reading, dialog[open], .family-discovery, .turnbox[aria-busy]) .run-cue,
 #app[data-lesson='choose']:has(.insight:not([hidden])) .lesson { display:none; }
 .spatial #app[data-lesson] .lesson { top:max(213px,30svh); font-size:clamp(17px,1.55vw,23px); }
 @media (max-width:939px) and (min-height:511px) {
-  .spatial #app .run-cue, .spatial #app[data-lesson] .lesson {
+  .spatial #app[data-lesson] .lesson {
     flex:none; position:relative; width:min(95%,430px); top:auto; left:auto;
     margin:5px auto; font-size:15px;
   }
-  .spatial #app .run-cue p { margin-bottom:3px; }
 }
 @media (max-height:510px) {
-  main.waking:has(.opening-options) { padding:10px; align-items:center; }
-  main.waking:has(.opening-options) .wake-center { width:48%; margin-left:50%; }
-  .run-cue, .spatial #app[data-lesson] .lesson { top:100px; left:auto; right:6px; width:31vw; font-size:14px; }
+  .spatial #app[data-lesson] .lesson { top:100px; left:auto; right:6px; width:31vw; font-size:14px; }
 }
 .spatial #app .rack.reserve .rack-title {
   white-space:normal; line-height:1.25; width:max-content; max-width:185px; right:0; top:auto; bottom:calc(100% + 4px);
@@ -723,19 +666,9 @@ main.waking:has(.opening-options) .wake-center h1 {
 @media (max-width:939px) {
   .spatial #app .rack.reserve .rack-title { max-width:92px; }
   .swap-total { display:block; font-size:12px; }
-  .offline.spatial #app:has(.rig[data-stop]) .run-cue { padding-right:64px; }
 }
 
 /* Leave a full row for replacement on short portrait screens. */
 @media (max-width:939px) and (min-height:511px) and (max-height:745px) {
-  .spatial #app:has(.rig[data-stop]:not([data-stop="heap"])) .run-cue {
-    margin-block:0;
-    padding-block:4px;
-    font-size:13px;
-  }
-  .spatial #app:has(.rig[data-stop]) .run-cue button {
-    min-height:30px;
-    padding-block:4px;
-  }
   .spatial #app:has(.rig[data-stop]) .stage > .flow:has([data-key="look"]) { margin-block:3px; }
 }

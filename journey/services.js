@@ -15,7 +15,7 @@ export function service(id, road, slots, redraw) {
     controls.classList.toggle('aiming', value);
     if (routes) {
       routes.hidden = !value;
-      opener.textContent = value ? 'Cancel' : 'Choose stop';
+      opener.innerHTML = value ? 'Cancel' : routes.querySelector('.choice-label').innerHTML;
       opener.setAttribute('aria-expanded', String(value));
     } else opener?.setAttribute('aria-pressed', String(value));
     for (const [slot, action] of targets) {
@@ -39,9 +39,8 @@ export function service(id, road, slots, redraw) {
       opener = document.createElement('button');
       opener.className = 'operate';
       opener.setAttribute('aria-pressed', 'false');
-      opener.textContent = sample.firstChild.textContent.trim();
-      const cost = sample.querySelector('.cost');
-      if (cost) opener.append(' · ' + cost.textContent);
+      opener.innerHTML = sample.innerHTML;
+      opener.setAttribute('aria-label', sample.getAttribute('aria-label'));
       opener.onclick = () => toggle(!armed);
       const instruction = document.createElement('span');
       instruction.textContent = 'Choose a lit part · Cancel';
@@ -56,7 +55,7 @@ export function service(id, road, slots, redraw) {
   if (id === 'desk' && routes) {
     opener = document.createElement('button');
     opener.className = 'operate';
-    opener.textContent = 'Choose stop';
+    opener.innerHTML = routes.querySelector('.choice-label').innerHTML;
     opener.setAttribute('aria-expanded', 'false');
     opener.onclick = () => toggle(!armed);
     routes.before(opener);

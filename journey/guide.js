@@ -7,69 +7,6 @@
   const coin = (n) => `<span class="guide-coin ${n > 0 ? 'gain' : n < 0 ? 'loss' : ''}">${signed(n)}</span>`;
   const arrow = '<span class="guide-arrow"></span>';
   const delta = (n) => `<b class="${n < 0 ? 'minus' : n > 0 ? 'plus' : ''}">${signed(n)} value</b>`;
-  function orient(intro, mode, view) {
-    const staged = view.opening;
-    const skip = intro.querySelector('[data-ui="full"]');
-    skip.textContent = staged ? 'Use the full opening' : 'Skip intro';
-    if (staged) skip.dataset.ui = 'full-opening';
-    intro.querySelector('.wake-top span').remove();
-    if (mode === 'parts') {
-      const next = intro.querySelector('#wake-next');
-      next.dataset.ui = staged ? 'start-journey' : 'heap';
-      next.firstElementChild.textContent = 'Start the journey';
-      return;
-    }
-    if (staged) intro.querySelector('.wake-top').remove();
-    const select = matchMedia('(pointer:coarse)').matches ? 'Tap' : 'Click';
-    intro.insertAdjacentHTML('beforeend', `<button class="presence assistant calling" data-ui="meet"
-      aria-label="Talk to the System assistant" aria-haspopup="dialog"></button>`);
-    intro.querySelector('.wake-center').innerHTML = `
-      <h1 tabindex="-1">You have a <em>body.</em></h1>
-      ${staged ? `<p>${view.parts.map(p => D.PARTS[p.id].name).join(' · ')}</p>
-      <p><b>${view.score} Value · ${view.credit} Credit</b> · Finish turn ${view.turns} at ${view.target} Value or more.</p>
-      <button class="wake-next" data-ui="start-journey">Start the journey →</button>
-      <div class="opening-options"><button data-ui="replay-guide">Try one turn</button>
-      <button data-ui="full-opening">Use the full opening</button></div>` : ''}
-      <p class="shell-hint">I’m your assistant. I’ll look after every part of you.</p>
-      <p class="shell-hint">${select} on me to talk.</p>`;
-  }
-
-  // Practice uses the road's conversation view without reading a notice or
-  // touching the live conversation, even when replayed in the middle of a turn.
-  function meet(app) {
-    const shell = app.querySelector('.waking [data-ui="meet"]');
-    if (!shell || app.querySelector('.encounter')) return;
-    const talk = document.createElement('dialog');
-    talk.className = 'encounter assistant';
-    talk.setAttribute('aria-labelledby', 'speaker');
-    talk.innerHTML = `<section><header><b id="speaker">System assistant</b>
-      <button aria-label="Leave conversation" autofocus>×</button></header>
-      <h2>I’ll light up when I have something to tell you. You can talk to me anytime.</h2>
-      <button data-intro>Where are we?</button>
-      <button data-ui="inspect">Can I see my body?</button></section>`;
-    const question = talk.querySelector('[data-intro]');
-    question.onclick = () => {
-      const speech = talk.querySelector('h2');
-      speech.textContent = 'At the start of the road. I have ' + D.RULES.targets.length + ' tests to see you through. Let’s count your parts before we set out.';
-      const spoken = document.createElement('p');
-      spoken.className = 'spoken';
-      spoken.textContent = '“' + question.textContent + '”';
-      speech.before(spoken);
-      question.remove();
-      speech.tabIndex = -1;
-      speech.focus();
-    };
-    talk.querySelector('header button').onclick = () => talk.close();
-    talk.onclose = () => {
-      talk.remove();
-      window.dispatchEvent(new Event('journey'));
-      shell.focus({preventScroll:true});
-    };
-    app.append(talk);
-    talk.showModal();
-    window.dispatchEvent(new Event('journey'));
-  }
-
   // The sample uses ordinary actions, with only the first face and aim fixed.
   const E = window.PLEB_ENGINE, R = D.RULES;
   function lesson() {
@@ -113,7 +50,7 @@
         summary = '<b>Value ' + t.quotes[0] + ' → ' + t.quotes[1] + '</b><br>' +
           (work ? 'Work added ' + (t.quotes[1] - t.quotes[0] - roll.n) + ' for ' + sample.bills.debt + ' Debt. ' : 'Hold spent nothing. ') +
           'Roll ' + signed(roll.n) + ' went to ' + E.def(E.byUid(sample,roll.uid)).name + '. ' +
-          hit.name + ' lost ' + hit.lost + ' Condition. Finish turn ' + t.turns + ' at ' + t.target + ' or more.';
+          hit.name + ' lost ' + hit.lost + ' Condition.';
         step = 'finish';
       }
       return true;
@@ -123,7 +60,7 @@
         'Finish turn ' + t.turns + ' with at least <b>' + t.target + ' Value</b>. Try the first turn.' :
         'Select <b>Leveraged Eye</b> to work, or choose <b>Hold</b>.';
       return `<aside class="lesson" aria-live="polite"><p>${text}</p>
-        ${step === 'finish' ? '<button data-ui="heap">Return to game</button><button data-ui="again">Try the other choice</button>' : ''}</aside>
+        ${step === 'finish' ? '<button data-ui="heap">Return</button><button data-ui="again">Try the other choice</button>' : ''}</aside>
         ${step === 'finish' ? '' : '<button class="leave-lesson" data-ui="heap">Skip practice</button>'}`;
     }
     return {sample, advance, prompt, get step() {return step;}, get allowedActions() {return allowed();}};
@@ -132,7 +69,7 @@
   function learning(s, enabled = false) {
     const legacy = Array.isArray(s.guidance) ? s.guidance : [];
     const known = ['heap','carry','credit',...Object.keys(D.STOPS),...Object.keys(E.BILL_NAMES)];
-    return {enabled:enabled || Array.isArray(s.guidance),
+    return {enabled:enabled || Array.isArray(s.guidance), labels:{},
       topics:Object.fromEntries(legacy.filter(id => known.includes(id)).map(id => [id,true]))};
   }
 
@@ -148,68 +85,7 @@
     if (a.again) topics.again = true;
     if (['swap','show'].includes(a.type)) topics.carry = true;
     if (s.test?.result) topics[s.test.variant ? 'test:' + s.test.variant : 'goal'] = true;
-    if (s.fx.some(x => x.kind === 'check') && !s.test?.variant) topics.roll = true;
-  }
-
-  function cue(s, memory) {
-    if (!memory?.enabled || s.over || s.practice || !['act','stop','setup'].includes(s.phase)) return '';
-    const fresh = id => !memory.topics[id];
-    const legal = E.legalActions(s).filter(a => !a.fatal && a.at !== 'channel');
-    const find = type => legal.find(a => a.type === type);
-    const tip = (id,text) => `<aside class="run-cue" data-topic="${id}" aria-live="polite">
-      <p>${text}</p><button data-ui="understood">Got it</button>
-      <button data-ui="skip-guidance">Turn off tips</button></aside>`;
-    const limit = E.billLimit(s);
-    for (const [id,name] of Object.entries(E.BILL_NAMES)) {
-      if (s.bills[id] === limit - 1 && fresh('bill-limit:' + id))
-        return tip('bill-limit:' + id, `${name} is at ${s.bills[id]}. Reaching ${limit} ends this run.`);
-    }
-    const t = s.test;
-    // Keep the big test diagram as the single setup explanation.
-    if (s.phase === 'setup' && t.variant) return '';
-    if (s.phase === 'act') {
-      if (!E.sees(s)) return fresh('blind') ? tip('blind','Offload hides the roll and check until you act or Hold.') : '';
-      if (fresh('bud') && legal.some(a => a.heal)) return tip('bud','Resting Bud can heal while you Hold.');
-      if (fresh('roll') && !t.variant && !t.settled) return tip('roll','The disc changes Value. The stone takes Condition.');
-      if (fresh('dose') && find('dose') && !t.played && find('hold'))
-        return tip('dose','Taking a dose leaves your action available.');
-      if (fresh('optional-end') && find('end-turn') && legal.length > 1)
-        return tip('optional-end','You still have options. Choose End turn when you’re finished.');
-    }
-    if (fresh('show') && find('show')) return tip('show','Choose Bring out to fill an empty place.');
-    if (fresh('carry') && find('swap')) {
-      const name = E.def(E.byUid(s,find('swap').uid)).name;
-      return tip('carry', name + ' adds no Value in reserve. Select it and choose Swap in.');
-    }
-    if (s.phase === 'setup') {
-      if (fresh('goal')) return tip('goal',`Finish turn ${t.turns} with at least ${t.target} Value.`);
-    }
-    if (s.phase === 'stop') {
-      const th = s.stop.thing, d = D.STOPS[th.id];
-      if (fresh('heap') && find('get')) return tip('heap', th.price ?
-        `A part costs ${th.price} Credit. You can leave without one.` : 'Inspect the parts. Take one for free or leave without one.');
-      const pay = find('repay');
-      if (pay && fresh(pay.key)) return tip(pay.key,`Spend ${d.repay} Credit here to remove 1 ${E.BILL_NAMES[pay.bill]}.`);
-      if (fresh(th.id)) {
-        if (find('heal')) return tip('clinic',`Select a damaged part to restore 1 Condition for ${d.price} Credit.`);
-        if (find('borrow')) return tip('lender',`Borrow ${d.give} Credit for 1 Debt.`);
-        if (find('buy')) return tip('dispensary',`Buy a dose for ${d.price} Credit. Taking it costs Load.`);
-        if (legal.some(a => a.type === 'route' && a.cost)) return tip('desk','Choose a future stop for 1 Offload. A guaranteed heap comes first.');
-        if (find('change')) return tip('certifier',`Certification adds ${D.CHANGES.certified.gain} Value. Ordinary checks target certified parts first.`);
-      }
-      if (fresh('look') && find('look')) return tip('look',`Replace stop costs ${R.lookPrice} Credit. You might find nothing.`);
-    }
-    for (const [id,name] of Object.entries(E.BILL_NAMES)) {
-      if (s.bills[id] && fresh(id)) return tip(id,`${name} is at ${s.bills[id]}. ${clarity.rule(s,id)}`);
-    }
-    if (s.phase === 'act') {
-      const weak = s.parts.find(p => p.shown && p.cond === 1);
-      if (weak && fresh('condition')) return tip('condition',E.def(weak).name + ' has 1 Condition left. At zero it stops working.');
-      if (fresh('work') && find('work')) return tip('work','Select a working part to see its action and price.');
-    }
-    if (fresh('credit') && s.step && legal.some(a => a.cost && E.priceOf(s,a).credit))
-      return tip('credit','Passing tests earns Credit. Spend it at stops or on parts.');
-    return '';
+    if (a.type === 'begin' && memory.labels?.goal) topics.goal = true;
   }
 
   function graph(t, values) {
@@ -386,9 +262,7 @@
         ? `<span>Test <b>${Number(change.final)}</b> → Body <b>${Number(change.value)}</b></span>`
         : '';
     if (!slotChange && !reset) return;
-    app
-      .querySelector('.status')
-      ?.insertAdjacentHTML('afterend', `<div class="reset-score">${reset}${slotChange}</div>`);
+    app.querySelector('.run-info')?.insertAdjacentHTML('beforeend',`<div class="last-balance">${reset}${slotChange}</div>`);
   }
   // Use the settled result, never the preview or an intermediate roll.
   // A bill can end the run without a final score.
@@ -405,42 +279,37 @@
     const count = s.step === 1 ? 4 : 5;
     return {count, usable:window.PLEB_ENGINE.slotsOf(s) >= count};
   }
-  function earnedBy(id) {
-    const [first,second] = window.PLEB_CHANNEL.originals[id];
-    return `You used the ${D.PARTS[first].name} and the ${D.PARTS[second].name}.`;
-  }
-  function resultSheet(t, s, canAsk, proceed, past) {
+  function resultSheet(t, s, _canAsk, proceed, past) {
     const {bill,result:res,payout} = t;
-    const {title,passed,test} = outcome(t);
-    const name = D.TESTS[t.variant]?.name || test;
-    const score = bill ? `${clarity.mark(bill.key)}${bill.name} limit reached · ${bill.value} / ${bill.limit}` :
-      `<div class="score-pair">Value <b>${res.quote}</b> <span></span> Target <b>${res.target}</b></div>`;
+    const {title,passed} = outcome(t);
+    const score = bill ? `<div class="limit" aria-label="${bill.name} ${bill.value} of ${bill.limit}">${clarity.units(bill.key,bill.value,bill.limit)} ${bill.name} limit</div>` :
+      `<div class="final-pair" aria-label="Value ${res.quote} of ${res.target}">${clarity.mark('value')} ${res.quote} / ${res.target}</div>`;
     const cut = D.RULES.payout - payout;
-    const pay = payout == null ? '' : clarity.quantity('credit',payout) +
-      (cut > 0 ? `<p>Debt reduced your payout by ${cut} Credit.</p>` : '');
+    const pay = payout == null || t.escaped ? '' : clarity.quantity('credit',payout);
     const last = t.review?.[t.quotes.length - 1];
     const hit = last?.hits?.find(h => h.removed || h.broke);
     const part = D.PARTS[hit?.id];
     const why = part ? part.name + (hit.removed ? ' was taken.' : hit.counted ? ' broke but still counts.' : ' broke on the last check.') : '';
     const place = milestone(s);
-    const places = place ? `<p>${place.count === 4 ? 'Fourth' : 'Fifth'} place ${place.usable ?
-      'opened · Show ' + place.count + ' parts now.' : 'earned · Available to a later body.'}</p>` : '';
-    const parts = (s.practice ? [] : s.test?.earnedParts || []).filter(id => D.PARTS[id]).map(id =>
-      `<details><summary>${icon(id)} Earned · ${D.PARTS[id].name}</summary>${earnedBy(id)} Available in starting bodies and at scrap heaps.</details>`).join('');
+    const notices = (s.practice ? [] : s.test?.earnedParts || []).filter(id => D.PARTS[id]).map(id =>
+      D.PARTS[id].name + ' earned for future deals');
+    if (place) notices.unshift((place.count === 4 ? 'Fourth' : 'Fifth') + ' place ' +
+      (place.usable ? 'open now' : 'earned for a later body'));
+    const review = past.length || t.quotes.length > 1 || cut>0 ?
+      `<details><summary>Review turns</summary>${cut>0?'<p>Debt reduced your payout by '+cut+' Credit.</p>':''}
+        ${why ? '<p>'+why+'</p>' : ''}<div class="assistant-review"></div></details>` : '';
     return `<dialog class="guidance settled" aria-labelledby="settled-title">
-      <div class="guide-label">${name}</div>
-      <h2 id="settled-title" class="${passed ? 'plus' : 'minus'}">${passed ? '✓' : '×'} ${title}</h2>
-      ${score}${!bill && !passed ? `<p>${res.target - res.quote} short</p>` : ''}${pay}
-      ${!bill && why ? '<p>' + why + '</p>' : ''}${places}${parts}
-      ${past.length || t.quotes.length > 1 ? '<details><summary>Review turns</summary><div class="assistant-review"></div></details>' : ''}
-      ${canAsk ? '<button class="ask" data-ui="assistant">Ask the assistant ↗</button>' : ''}
+      <h2 id="settled-title" class="${passed ? 'plus' : 'minus'}">${title}</h2>
+      <div class="balance">${score}${pay}</div>
+      ${notices.length ? '<p>'+notices.join(' · ')+'</p>' : ''}${review}
       <footer>${proceed}</footer></dialog>`;
   }
 
   // Take a snapshot only around committed moves. Previewing a cost,
   // reopening a menu and returning from practice never play this effect.
   function balances(s) {
-    return {...s.bills, credit:s.credit, doses:s.doses.length};
+    return {...s.bills, credit:s.credit, doses:s.doses.length,
+      parts:new Map(s.parts.map(p=>[p.uid,{cond:p.cond,value:E.partValue(s,p),counted:E.counts(s,p)}]))};
   }
   function changes(before, s) {
     const list = [];
@@ -454,50 +323,57 @@
     // Payouts already have their own animation in the test result.
     const spent = s.credit - before.credit;
     if (spent && (spent < 0 || !s.test?.result))
-      list.push({key:'credit',good:spent > 0,text:signed(spent) + ' Credit'});
+      list.push({key:'credit',amount:spent,good:spent > 0,text:signed(spent) + ' Credit'});
     return list;
   }
-  function showChanges(app, before, s) {
-    const list = changes(before,s);
-    if (!list.length || !document.createElement) return;
-    const toast = document.createElement('div');
-    toast.className = 'balance-change';
-    toast.setAttribute('role','status');
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    for (const {key,amount,good,text} of list) {
-      const item = document.createElement('span');
-      item.className = good ? 'relief' : 'charge';
-      if (amount) item.innerHTML = clarity.quantity(key,amount);
-      else item.textContent = text;
-      toast.append(item);
-      const target = app.querySelector(key === 'credit' ? '.status .credit' :
-        key === 'dose' ? '.rack.hand .dose:last-child .socket' : '.bill[data-b="' + key + '"]');
-      if (!target || still) continue;
-      const color = good ? '#8dffe0' : '#ff9e75';
-      target.animate([{filter:'none'},{filter:'brightness(1.85) drop-shadow(0 0 7px '+color+')',offset:.25},
-        {filter:'none'}], {duration:1150});
-      if (amount) {
-        const pips = [...target.querySelectorAll('.pip')].slice(Math.min(before[key],s.bills[key]), Math.max(before[key],s.bills[key]));
-        for (const pip of pips) pip.animate([{scale:.7,background:color},
-          {scale:1.85,boxShadow:'0 0 8px '+color,background:color,offset:.33},{scale:1}],{duration:920});
-      }
+  // Capture the committed action before the forced check can break its
+  // recipient or add a payout. A roll has its own moment in settlement.
+  function actionChanges(before,s,a) {
+    const list=changes(before,s);
+    if (!before.parts || ['end-turn','begin','continue'].includes(a.type)) return list;
+    for (const p of s.parts) {
+      const old=before.parts.get(p.uid);
+      if (!old) continue;
+      const wear=p.cond-old.cond;
+      if (wear) list.push({key:'cond',amount:wear,uid:p.uid});
+      if (!old.counted || !E.counts(s,p)) continue;
+      const roll=s.fx.find(x=>x.kind==='roll' && x.uid===p.uid);
+      const delta=E.partValue(s,p)-old.value-(roll && !roll.blocker ? roll.n : 0);
+      if (delta>0) list.push({key:'value',amount:delta,uid:p.uid});
     }
-    const lesson = app.querySelector('.lesson');
-    if (lesson) {
-      // Keep the feedback in the instruction flow so it can't cover
-      // the next move on a narrow screen.
-      lesson.prepend(toast);
-      if (!still) toast.animate([{opacity:0,translate:'0 -6px',scale:.93},
-        {opacity:1,translate:'0 0',scale:1}],{duration:320});
-      return;
-    }
-    app.append(toast);
-    const meters = app.querySelector('.meters')?.getBoundingClientRect();
-    if (meters) toast.style.top = Math.round(meters.bottom + 6) + 'px';
-    if (!still) toast.animate([{opacity:0,translate:'0 -9px',scale:.92},
-      {opacity:1,translate:'0 0',scale:1,offset:.15},{opacity:1,offset:.75},
-      {opacity:0,translate:'0 -6px'}],{duration:1800,fill:'forwards'});
-    setTimeout(() => toast.remove(),1850);
+    return list;
   }
-  window.PLEB_GUIDE = {balances, changes, showChanges, outcome, resultSheet, milestone, orient, meet, learning, demonstrated, lesson, cue, review, transition};
+  function showChanges(app,before,s,committed) {
+    if (!document.createElement || app.querySelector('.settled')) return;
+    const list=committed || changes(before,s);
+    const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const {key,amount,uid,text} of list) {
+      const target=app.querySelector(uid ? `[data-part="${uid}"] .socket` : key==='credit' ? '.status .credit' :
+        key==='dose' ? '.rack.hand .dose:last-child .socket' : `.status [data-b="${key}"]`);
+      if (!target) continue;
+      const item=document.createElement('span');
+      item.className='change-at-source';
+      item.setAttribute('aria-hidden','true');
+      if (amount) item.innerHTML=clarity.quantity(key,amount);
+      else item.textContent=text;
+      app.append(item);
+      const box=target.getBoundingClientRect();
+      const centre=box.left+(box.width-item.offsetWidth)/2;
+      const top=uid || key==='dose' ? box.top+box.height*.38 : box.bottom-5;
+      item.style.left=Math.max(2,Math.min(innerWidth-item.offsetWidth-2,centre))+'px';
+      item.style.top=top+'px';
+      const gain=key==='value' || (key==='cond' && amount>0) || (key==='credit' && amount>0) || key==='dose';
+      const delay=gain?240:0;
+      if (still) {
+        item.style.visibility='hidden';
+        setTimeout(()=>item.style.visibility='visible',delay);
+      } else {
+        item.animate([{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0',offset:.18},
+          {opacity:1,offset:.72},{opacity:0,translate:'0 -10px'}],{duration:620,delay,fill:'both'});
+        target.animate([{filter:'brightness(1)'},{filter:'brightness(1.9)',offset:.33},{filter:'brightness(1)'}],{duration:440,delay});
+      }
+      setTimeout(()=>item.remove(),delay+640);
+    }
+  }
+  window.PLEB_GUIDE = {detail, balances, changes, actionChanges, showChanges, outcome, resultSheet, milestone, learning, demonstrated, lesson, review, transition};
 })();

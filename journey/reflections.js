@@ -35,7 +35,7 @@
   function finding(subject, level, ids, thought) {
     for (const id of ids.split(' ')) findings.set(id, {subject, level, thought});
   }
-  finding('heard', 1, 'fall.unknown fall.missed fall.taken fall.bill', 'The voice wanted to know what the assistant missed about me.');
+  finding('heard', 1, 'fall.unknown fall.missed fall.taken fall.bill', 'The voice wanted to know what the System missed about me.');
   finding('name', 1, 'try.mask', 'On a copy, a different name doubled the printed value. My result stayed the same.');
   finding('record', 1, 'try.ghost', 'I saw a check pass over a copy. Its work still counted.');
   finding('cost', 1, 'try.glitch', 'The voice showed me a copy doing the work twice for a single payment.');
@@ -301,10 +301,17 @@
       }
       else if (note.where === 'Body ' + s.run) guidance = text;
     }
-    for (const {id,role} of c.connected?.log || []) {
-      const fact = findings.get(id);
-      if (!fact || (role !== 'voice' && role !== 'system')) continue;
-      const speaker = role === 'voice' ? 'signal' : 'system';
+    for (const note of k.observations || []) {
+      const subject = {pair:'families',similar:'parts',parts:'parts',old:'memory',reserve:'parts',
+        repair:'harm',hold:'choice',credit:'cost',load:'cost',offload:'cost',certified:'worth',passed:'test',heap:'parts'}[note.id] || 'name';
+      add('signal',[subject,note.text],{...note,heading:note.reply});
+    }
+    for (const {id,role,sample} of c.connected?.log || []) {
+      if (id.startsWith('try.') && !sample?.resolved) continue;
+      const run=id.startsWith('run.') && sample?.resolved;
+      const fact = findings.get(run ? 'try.'+sample.track : id);
+      if (!fact || (!run && role !== 'voice' && role !== 'system')) continue;
+      const speaker = run || role === 'voice' ? 'signal' : 'system';
       const {subject,level,thought} = fact;
       const page = pages.get(subject) || {};
       if (page[speaker]?.[0].level >= level) continue;
@@ -313,7 +320,7 @@
       last.atlas = subject;
       if (speaker === 'signal') last.signal = subject;
     }
-    if (window.PLEB_FAMILIES.recognised(k).length || k.pins?.includes('question:families')) pages.set('families',{});
+    if (window.PLEB_FAMILIES.recognised(k).length || k.pins?.includes('question:families')) pages.set('families',pages.get('families') || {});
     // A follow-up can move to a different subject. Keep a pin reachable
     // without changing the conversation's current subject.
     for (const [id, page] of Object.entries(k.keptQuestions || {}))
@@ -352,7 +359,7 @@
   function render(nodes, s, k, helpers, esc, ink) {
     if (!nodes.has('system')) return;
     const {last, latest, pages, marks, path, guidance} = collect(s, k, helpers);
-    if (!last.system) {
+    if (!window.PLEB_CONNECTED && !last.system) {
       last.system = 'guide';
       pages.set('guide', {id:'guide', system:[{thought:guidance ||
         'The shell that leads me through the tests gives me a name and measures my value.'}]});
@@ -383,7 +390,7 @@
     function view(speaker, notes, updates) {
       if (!notes?.length) return '';
       const note = notes[0];
-      const title = speaker === 'system' ? 'Assistant' : 'The voice';
+      const title = speaker === 'system' ? (window.PLEB_CONNECTED?'System record':'Assistant') : 'The voice';
       const fresh = updates?.[speaker] ? '<span class="added">New</span>' : '';
       const challenged = notes.find(n => n.challenge);
       const compare = challenged && !window.PLEB_CONNECTED ? `<button class="thought-link" data-thought="path" data-revisit="${esc(challenged.visit)}">Compare with the assistant ↗</button>` : '';
@@ -400,7 +407,10 @@
           return `<div class="road-answer ${speaker === 'assistant' ? 'system' : 'signal'}">
             <b>${label}</b><p>“${esc(answer.text)}”</p></div>`;
         }).join('');
-        return `<p>${esc(note.text)}</p><small>${esc(note.where)}</small>${answers}`;
+        const kind=Object.keys(k.roadNotes[id]).find(key=>k.roadNotes[id][key]===note);
+        const record=window.PLEB_CONNECTED && !answers && window.PLEB_ROAD_TALK.record(s,id,kind,note);
+        const detail=record ? `<details class="earlier"><summary>${esc(record.question)}</summary>${esc(record.text)}</details>` : '';
+        return `<p>${esc(note.text)}</p><small>${esc(note.where)}</small>${answers}${detail}`;
       };
       return `<div class="account observed">
         <span class="source">${ink('road')}On the road${updates?.road ? '<span class="added">New</span>' : ''}</span>

@@ -86,7 +86,7 @@ export function speakers(scene, schedule, reduce) {
   scene.add(other);
   const at = new T.Vector3();
   const duration = 1500;
-  let shell, voice, arrivalStart;
+  let voice, arrivalStart;
   // Closing a recap or inspecting a part can change the available road
   // without a HUD redraw. Follow the same visibility gate as the hit target.
   let onRoad;
@@ -99,7 +99,6 @@ export function speakers(scene, schedule, reduce) {
     }
   });
   function bind() {
-    shell = document.querySelector('.presence.assistant');
     voice = document.querySelector('.presence.voice');
     visibility.disconnect();
     onRoad = undefined;
@@ -111,15 +110,14 @@ export function speakers(scene, schedule, reduce) {
     if (!button) return;
     at.copy(model.position).project(camera);
     button.style.left = (1 + at.x) * 50 + '%';
-    // Fit the shell casing or the visitor’s bell as it approaches on the water.
-    const radius = button === shell ? model.scale.x : model.scale.x * 0.71;
+    // Fit the visitor’s bell as it approaches on the water.
+    const radius = model.scale.x * 0.71;
     const distance = camera.position.z - model.position.z;
     const diameter = innerHeight * camera.projectionMatrix.elements[5] * radius / distance;
     button.style.width = Math.max(44, diameter) + 'px';
     button.style.top = (1 - at.y) * 50 + '%';
   }
   return (axis, camera, time, course, mobile, docked, stamp) => {
-    project(shell, axis, camera);
     // The recap opens later in the same render as the new question.
     // Sample layout on the first frame, after the dialog has opened.
     onRoad ??= !!voice?.getClientRects().length;
@@ -128,7 +126,7 @@ export function speakers(scene, schedule, reduce) {
     other.visible = speaking || onRoad;
     if (!other.visible) {
       arrivalStart = undefined;
-      return dialog && !dialog.classList.contains('boons') ? axis : null;
+      return null;
     }
 
     // Swim up from the water, turning toward the player as the bell settles.
