@@ -137,7 +137,7 @@ export function voyage(hud, ui, redraw) {
   }
   function bind() {
     const view = hud.current;
-    // The walkthrough has its own camera passages. Keep the player's
+    // Practice borrows the HUD at the test ring. Keep the player's
     // crossing paused, even if the page is reloaded during practice.
     if (view.replaying) {
       if (course) {
@@ -157,7 +157,7 @@ export function voyage(hud, ui, redraw) {
     }
     // A stop is only drawn after the ordinary Continue or Walk action.
     // Don't inspect future draws to prepare the scenery.
-    gate = app.querySelector('.beacon [data-key=leave]');
+    gate = app.querySelector('.beacon :is([data-key=leave],[data-key=service])');
     if (view.intro === 'lesson' || !gate || hud.current.ending || document.body.classList.contains('offline')) {
       if (course) stop();
       return;
@@ -182,6 +182,8 @@ export function voyage(hud, ui, redraw) {
       if (saved?.key === candidate.key) course = candidate;
     }
     if (course) mount();
+    // A preliminary heap arrives by water. Its service replaces it in place.
+    if (gate.dataset.key === 'service') return;
     gate.textContent = 'Travel to test';
     gate.addEventListener('click', (e) => {
       if (committing || document.body.classList.contains('offline')) return;

@@ -1472,10 +1472,10 @@
 }
 
 @media (max-width: 939px) and (orientation: portrait) {
-  .spatial #app .beacon:has([data-key='leave']) {
+  .spatial #app .beacon:has(:is([data-key='leave'],[data-key='service'])) {
     top: 70svh;
   }
-  .spatial .beacon button[data-key='leave'] {
+  .spatial .beacon button:is([data-key='leave'],[data-key='service']) {
     min-height: 34px;
     padding: 6px 11px;
     font-size: 12px;
@@ -1483,12 +1483,12 @@
 }
 
 @media (max-height: 730px) and (orientation: portrait) {
-  .spatial #app:has([data-key='leave']) .stage > .eyebrow:first-child {
+  .spatial #app:has(:is([data-key='leave'],[data-key='service'])) .stage > .eyebrow:first-child {
     display: inline;
     font-size: 10px;
     margin-right: 5px;
   }
-  .spatial #app:has([data-key='leave']) .stage > h2 {
+  .spatial #app:has(:is([data-key='leave'],[data-key='service'])) .stage > h2 {
     display: inline;
     font-size: 18px;
   }
@@ -1496,7 +1496,7 @@
 
 /* Keep the middle of each organ clear and directly selectable. */
 @media (min-width: 940px) {
-  .spatial #app:has(.rig[data-stop]:not([data-stop='heap'])) .beacon:has([data-key='leave']) {
+  .spatial #app:has(.rig[data-stop]:not([data-stop='heap'])) .beacon:has(:is([data-key='leave'],[data-key='service'])) {
     left: auto;
     right: var(--margin);
     transform: none;

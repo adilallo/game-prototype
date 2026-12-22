@@ -161,7 +161,7 @@
       c.largestUsed=Math.max(c.largestUsed,Math.min(limit,oldLimit(b.run)));
       if(!b.left && b.run===s.run-1)c.fall={body:'Body '+b.run,test:b.step+1};
     }
-    connected?.restore(c);
+    connected?.restore(c,s);
     const previousBody=c.body ?? (resuming ? s.run : s.run-1);
     restoreParts(c,(legacy || c.body!==undefined) && previousBody>=3);
     if(journey)earnParts(s);
@@ -194,7 +194,7 @@
   function migrate(s){
     const saved=s.way.channel;
     if(saved){
-      connected?.restore(saved);
+      connected?.restore(saved,s);
       restoreParts(saved,s.run>=3);
       if(journey)earnParts(s);
       // Older saves kept one active tip outside the thread. Preserve its
@@ -266,7 +266,7 @@
     if(kind==='fall'){
       c.fall={body:body(c),test};
       notice(c,c.unlocked===3?'fall.initial':'fall');
-      return connected ? connected.introduce(c) : contact(c,test,'fall');
+      return connected ? connected.introduce(c,s) : contact(c,test,'fall');
     }
     // A voluntary departure leaves a record, never a fall or a new
     // question. Leave any pending exchange available on the result screen.
@@ -357,7 +357,7 @@
     if(h.offer!==null)w.held[tracks[h.offer]]=true;
     c.pending=null;
   }
-  const api={wake,migrate,importAwards,originals,earnParts,event,actions,apply,line};
+  const api={scored:connected?.scored,wake,migrate,importAwards,originals,earnParts,event,actions,apply,line};
   if(typeof module!=='undefined')module.exports=api;
   else root.PLEB_CHANNEL=api;
 })(globalThis);

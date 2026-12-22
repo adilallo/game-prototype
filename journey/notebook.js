@@ -163,6 +163,7 @@
       test ? 'Test ' + (s.step+1) + ' · Target ' + test.target : stop || 'Step ' + (s.step+1);
     const channel = window.PLEB_CONNECTED ? E.legalActions(s).filter(a => a.at === 'channel') : [];
     const assign = channel.some(a => a.type === 'assign');
+    const discover = channel.find(a => a.type === 'reply' && a.id === 'discover');
     const replay = channel.find(a => a.type === 'reply' && a.id === 'restart');
     const home = `${feature}<div class="kept" hidden><h4>Pinned</h4><div></div><button class="more-pins" hidden></button></div>
       ${row('body','parts','My body',visible.length + ' of ' + places + ' places filled')}
@@ -170,6 +171,7 @@
       ${row('road','road','The road',roadLabel)}
       ${questions.length && (questions.length > 1 || !questions.includes(now)) ? row('questions','name','Questions',
         (questions.length === 1 ? '1 subject' : questions.length + ' subjects') + (questions.some(q => q.both) ? ' · Two perspectives' : '')) : ''}
+      ${discover ? `<button class="book-row" data-ui="discover-atlas">${ink('signal')}<span>${esc(discover.label)}</span>${arrow}</button>` : ''}
       ${replay ? `<button class="book-row" data-ui="revisit-atlas">${ink('signal')}<span>${esc(replay.label)}</span>${arrow}</button>` : ''}
       ${trail?.button || ''}`;
     const screen = (id,content) => `<article data-page="${id}" hidden>${content}</article>`;

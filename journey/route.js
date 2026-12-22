@@ -27,27 +27,16 @@ export function restingPlace(step, tag) {
   return position({...tag, step});
 }
 
-// Follow the same waterway in practice without creating a saved crossing.
-// Replacing a stop changes the building at the same point on the route.
-export function practicePassage(from, to, origin) {
-  if (to.intro !== 'lesson') return null;
-  const inbound = to.phase === 'stop';
-  const replace = inbound && from.intro === 'lesson' && from.stop && from.stop !== to.stop;
-  const approachStop = inbound && (from.intro === 'parts' || from.phase === 'result');
-  if (!replace && !approachStop && !(from.phase === 'stop' && to.phase === 'setup')) return null;
+// Starting the staged journey commits setup immediately. The short camera
+// approach has no second departure, gate action or saved travel decision.
+export function openingPassage(from, to, origin) {
+  if (!from.opening || to.replaying || to.intro || to.phase !== 'setup') return null;
   const span = position(to) - origin;
-  const duration = replace ? 850 : span < length / 2 ? 1050 : 2000;
   return {
-    origin,
-    inbound,
-    span,
-    distance: 0,
-    rise: 0,
+    origin, span, distance:0, inbound:false,
     advance(ms) {
-      const t = Math.min(1, Math.max(0, ms / duration));
-      const progress = t * t * (3 - 2 * t);
-      this.distance = span * progress;
-      this.rise = replace ? 1 - progress : 0;
+      const t = Math.min(1, Math.max(0, ms / 1600));
+      this.distance = span * t * t * (3 - 2 * t);
       return t === 1;
     }
   };

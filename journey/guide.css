@@ -469,30 +469,11 @@ main.waking .wake-next {
   }
 }
 
-/* Let the player watch the approach. The skip control stays available. */
-.practice-travel #app[data-lesson] > :not(.leave-lesson) {
-  visibility: hidden;
-}
-@media (prefers-reduced-motion: no-preference) {
-  body:not(.practice-travel) #app[data-lesson] > :is(.lesson, .service, .beacon) {
-    animation: guide-in 0.26s both;
-  }
-}
-
-/* One instruction at a time. Keep the live controls, model sockets,
-   meter and check in their ordinary positions throughout the turn. */
+/* No second travel prompt between the opening and Begin. */
+.opening-travel #app > :not(.top,.gauge,.status,.book-control) { visibility:hidden; }
 #app[data-lesson] .run-menu,
 #app[data-lesson] .road,
-#app[data-lesson] .insight :is(.text, .card-top:not(:has(.part-family)), .card-top .cost, .flags),
-#app[data-lesson] .unfold,
-#app[data-lesson] .earned,
-#app[data-lesson] .use-worker,
-#app[data-lesson]:has(.instrument.lit) .pick-worker {
-  display: none;
-}
-#app[data-lesson]:has(.instrument.lit) .use-worker {
-  display: inline;
-}
+#app[data-lesson] .unfold { display:none; }
 #app[data-lesson] > .top {
   height: 62px;
 }
@@ -514,23 +495,6 @@ main.waking .wake-next {
 .lesson b {
   color: var(--ice);
   font-weight: 650;
-}
-.lesson .condition,
-.lesson .missed {
-  color: #ff9384;
-}
-.lesson .lesson-gain {
-  display: block;
-  margin-bottom: 0.35em;
-}
-.lesson-gain .guide-coin {
-  display: inline-grid;
-  vertical-align: middle;
-  font-size: 0.68em;
-  margin-left: 0.15em;
-}
-.lesson .passed {
-  color: #8effdf;
 }
 .lesson button,
 .leave-lesson {
@@ -570,7 +534,7 @@ main.waking .wake-next {
   cursor: default;
   opacity: 1;
 }
-#app:is([data-lesson='choose'], [data-lesson='gain']) .instrument.spotlit .socket::after {
+#app[data-lesson='choose'] .instrument.spotlit .socket::after {
   border: 2px solid #ffe3a1;
   box-shadow:
     0 0 16px #ffcb6899,
@@ -588,8 +552,6 @@ main.waking .wake-next {
   transform: rotate(45deg);
   filter: drop-shadow(0 2px 3px #2e1610);
 }
-#app[data-lesson] .service button[data-key],
-#app[data-lesson] .lesson button[data-key],
 #app[data-lesson] .insight button[data-key],
 #app[data-lesson] .beacon button.btn {
   box-shadow:
@@ -597,9 +559,7 @@ main.waking .wake-next {
     0 0 0 4px #ffcb78,
     0 0 24px #ffbf6861;
 }
-#app[data-lesson='goal'] > .gauge .goal,
-#app[data-lesson='gain'] > .gauge .q,
-#app[data-lesson='check'] .targeted .hearts {
+#app[data-lesson='goal'] > .gauge .goal {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
   border-radius: 5px;
@@ -612,8 +572,7 @@ main.waking .wake-next {
   margin: 6px 0 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .lesson p,
-  .lesson .use-worker {
+  .lesson p {
     animation: guide-in 0.28s both;
   }
   #app[data-lesson] .handle:enabled .socket::before {
@@ -690,51 +649,6 @@ main.waking .wake-next {
 
 /* The WebGL pass shades the scenery and inactive meshes. Match their
    labels and controls here, leaving the instruction and action in focus. */
-body:is([data-mode='wake'], [data-mode='parts'], :has(#app[data-lesson])) #console:not(:hover, :focus-within),
-#app[data-lesson] :is(.status, .gauge),
-#app[data-lesson] .instrument:not(.spotlit) .handle,
-[data-mode='parts'] .instrument:not(.spotlit) .handle,
-#app[data-lesson] .instrument > :is(.checktoken, .rolltoken) {
-  opacity: 0.23;
-}
-#app[data-lesson] > .gauge:has(.g-next:not(:empty)),
-#app[data-lesson='goal'] > .gauge,
-#app[data-lesson='gain'] > .gauge,
-#app[data-lesson='check'] .instrument > .checktoken,
-#app[data-lesson='done'] .instrument.spotlit {
-  opacity: 1;
-}
-#app[data-lesson='goal'] > .gauge :is(.q, .symbol),
-#app[data-lesson='gain'] > .gauge :is(.goal, .symbol) {
-  opacity: 0.32;
-}
-#app:is([data-lesson='goal'], [data-lesson='gain']) > .gauge .g-track {
-  opacity: 0.65;
-}
-/* Keep the forecast legible just above the highlighted End turn control. */
-#app[data-lesson='end'] > .gauge {
-  opacity: 0.58;
-}
-#app[data-lesson='end'] > .gauge :is(.goal, .symbol) {
-  opacity: 0.42;
-}
-#app[data-lesson] .spotlit .socket {
-  filter: drop-shadow(0 0 14px #ffbc605e);
-}
-#app[data-lesson='gain'] .spotlit .name {
-  color: var(--gold);
-}
-#app[data-lesson='done'] .spotlit .socket::after {
-  border-color: #ff9681;
-  box-shadow: 0 0 14px #fc634566;
-}
-#app[data-lesson='done'] .spotlit .socket {
-  opacity: 1;
-}
-#app[data-lesson] .leave-lesson:not(:hover, :focus-visible),
-main.waking .wake-top button:not(:hover, :focus-visible) {
-  opacity: 0.62;
-}
 .offline:is([data-mode='parts'], :has(#app[data-lesson])) #glass {
   filter: brightness(0.36);
 }
@@ -750,298 +664,7 @@ main.waking .wake-top button:not(:hover, :focus-visible) {
   }
 }
 
-/* Real stops are optional. A player can use any control to keep playing. */
-.sailing .run-cue {
-  display: none;
-}
-.run-cue {
-  position: fixed;
-  z-index: 6;
-  top: 25svh;
-  left: var(--margin);
-  width: clamp(225px, 23vw, 355px);
-  color: var(--snow);
-  font: 500 clamp(19px, 1.75vw, 28px)/1.22 var(--title);
-  letter-spacing: -0.025em;
-  text-shadow: var(--shade);
-  text-wrap: balance;
-  pointer-events: none;
-}
-.run-cue p {
-  margin: 10px 0 16px;
-}
-.run-cue button {
-  border: 0;
-  border-radius: 30px;
-  font: 600 14px/1.3 var(--title);
-  padding: 11px 18px;
-  cursor: pointer;
-  background: var(--ice);
-  color: #211120;
-}
-.run-cue button + button {
-  background: transparent;
-  color: var(--snow);
-  text-shadow: var(--shade);
-  font-size: 13px;
-  padding-inline: 9px;
-}
-.run-cue button:hover {
-  background: white;
-  color: #211120;
-  text-shadow: none;
-}
-body:not(.sailing):has(.run-cue) #console:not(:hover, :focus-within),
-body:not(.sailing) #app:has(> .run-cue) :is(.gauge, .beacon, .rack:not(.offer), .bill, .credit, .reset-score),
-body:not(.sailing) #app:has(> .run-cue:not([data-focus='stop'])) :is(.service, .offer),
-body:not(.sailing) #app:has(> .run-cue) > .top:not(:has([open]), :hover, :focus-within) {
-  opacity: 0.25;
-}
-body:not(.sailing) #app:has(> .run-cue[data-focus='carry']) .rack.reserve {
-  opacity: 1;
-}
-body:not(.sailing) #app:has(> .run-cue[data-focus='carry']) .reserve .spotlit .socket::after,
-body:not(.sailing) #app:has(> .run-cue[data-focus='stop']) .offer .socket::after {
-  border: 2px solid var(--gold);
-  box-shadow: 0 0 15px #ffb9639c;
-}
-body:not(.sailing) #app:has(> .run-cue) .status .spotlit {
-  opacity: 1;
-  outline: 2px solid var(--gold);
-  outline-offset: 5px;
-  border-radius: 16px;
-}
-body:not(.sailing) #app:has(> .run-cue) .road {
-  visibility: hidden;
-}
-.offline:has(.run-cue) #glass {
-  filter: brightness(0.38);
-}
-@media (max-width: 939px) and (min-height: 511px) {
-  .run-cue {
-    left: 50%;
-    transform: translateX(-50%);
-    top: max(141px, 16svh);
-    width: min(92vw, 440px);
-    text-align: center;
-    font-size: clamp(16px, 2.2svh, 20px);
-  }
-  .run-cue[data-focus='stop'] {
-    top: max(122px, 15svh);
-  }
-  .run-cue p {
-    margin: 5px 0 7px;
-  }
-  .run-cue button {
-    padding: 8px 16px;
-  }
-}
-@media (max-height: 510px) {
-  .run-cue {
-    top: 25svh;
-    font-size: 16px;
-    width: 26vw;
-  }
-  .run-cue p {
-    margin: 6px 0 10px;
-  }
-  .run-cue button {
-    font-size: 12px;
-    padding: 8px 12px;
-  }
-}
-
-#app[data-lesson] .status:has(.spotlit),
-#app[data-lesson] .spotlit > :is(.checktoken, .rolltoken),
-#app[data-lesson='done'] > .gauge,
-#app[data-lesson='swap'] > .gauge {
-  opacity: 1;
-}
-#app[data-lesson] .status .spotlit {
-  outline: 2px solid var(--gold);
-  outline-offset: 4px;
-  border-radius: 14px;
-}
-.lesson-price {
-  display: inline-block;
-  margin-top: 0.7em;
-  border: 1px solid #ffdb9970;
-  padding: 0.25em 0.65em;
-  border-radius: 24px;
-  background: #49273b;
-  color: var(--ice);
-  font-size: 0.8em;
-  letter-spacing: 0;
-}
-/* Reserve the real HUD positions even while neighboring bills are hidden. */
-.spatial #app[data-lesson] .status .bill[hidden] {
-  display: flex;
-  visibility: hidden;
-}
-.spatial #app[data-lesson] .status .credit[hidden] {
-  display: none;
-}
-.spatial #app[data-lesson] .status .pip.predicted {
-  border: 1px dashed var(--ice);
-  background: repeating-linear-gradient(125deg, #ffdd90c7 0 2px, #50353f 2px 4px);
-  box-shadow: 0 0 7px var(--gold);
-}
-#app[data-lesson='bill'] .pip:is(.mark, .cap) {
-  outline: 1px solid #ffc369;
-  outline-offset: 1px;
-}
-#app[data-lesson='bill'] .pip.cap {
-  outline-color: #fa786a;
-}
-.lesson .warning {
-  color: #ffc369;
-}
-.lesson button .cost {
-  background: none;
-  color: inherit;
-  border: 0;
-  font-size: 0.9em;
-  font-weight: 500;
-  padding: 0;
-}
-#app[data-lesson] .rack:not(:has(.spotlit)) .rack-title,
-#app[data-lesson] .offer .instrument:not(.spotlit) .name {
-  opacity: 0.15;
-}
-#app[data-lesson] .rack:has(.spotlit) .rack-title {
-  translate: 0 -12px;
-}
-
-.lesson .turn-key {
-  display: grid;
-  grid-template-columns: 2.4em 1fr;
-  align-items: center;
-  gap: 0.6em;
-  margin: 0.65em auto;
-  max-width: 17em;
-  font-size: 0.84em;
-  text-align: left;
-}
-.lesson .turn-key > :first-child {
-  justify-self: center;
-}
-.lesson .cue {
-  margin: 12px auto;
-  padding: 12px;
-  border: 1px solid var(--gold);
-  border-radius: 18px;
-  background: #1b1025d9;
-  color: var(--snow);
-  box-shadow: 0 0 24px #ffbf683d;
-  max-width: 320px;
-  text-align: center;
-  letter-spacing: 0;
-}
-.lesson .test-guide {
-  margin: auto;
-  font: 500 clamp(14px, 1.3vw, 18px)/1.3 var(--title);
-}
-.lesson .guide-stress :is(.check-stone, .guide-coin) {
-  font-size: 1.4em;
-}
-@media (max-height: 620px) {
-  .lesson .cue {
-    padding: 5px;
-    margin-block: 4px;
-  }
-  .lesson .guide-stress :is(.check-stone, .guide-coin) {
-    font-size: 1.1em;
-  }
-}
-
-/* Keep the example in sight as the guided test moves on to its actions. */
-.lesson .cue.in-test {
-  margin: 6px 0;
-  padding: 0;
-  border: none;
-  background: none;
-  box-shadow: none;
-}
-.lesson .cue.in-test .test-guide {
-  font-size: clamp(11px, 1.55svh, 14px);
-}
-.lesson .cue.in-test :is(.check-stone, .guide-coin) {
-  font-size: 1em;
-}
-@media (max-width: 939px) and (min-height: 511px) {
-  .lesson .cue.in-test {
-    margin-inline: auto;
-  }
-}
-
-/* The last check lands on the body before the assistant approaches. */
-dialog.test-outcome {
-  --size: min(86vw, 66dvh, 480px);
-  color: #84f3ce;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  overflow: visible;
-  outline: none;
-  text-align: center;
-  cursor: pointer;
-}
-.test-outcome.failure { color: #ffa38d; }
-.test-outcome::backdrop {
-  background: radial-gradient(ellipse at center, #0e0718f7, #10091bd9 45%, #10091b87);
-}
-.test-outcome > div {
-  width: var(--size);
-  height: var(--size);
-  display: grid;
-  place-items: center;
-  text-shadow: 0 2px 15px #0d0716;
-}
-.test-outcome > div > * { grid-area: 1 / 1; }
-.test-outcome svg {
-  width: 100%;
-  height: 100%;
-  stroke-width: .7;
-  filter: drop-shadow(0 0 10px currentColor);
-}
-.test-outcome .ticks { opacity: .64; }
-.test-outcome .wave { opacity: 0; }
-.test-outcome small {
-  align-self: start;
-  margin-top: 20%;
-  font: 700 calc(var(--size) * .037)/1 var(--title);
-  text-transform: uppercase;
-  letter-spacing: .17em;
-  color: var(--snow);
-}
-.test-outcome strong {
-  font: 500 calc(var(--size) * .135)/1 var(--serif);
-  letter-spacing: -.045em;
-}
-.test-outcome span {
-  align-self: end;
-  margin-bottom: 28%;
-  color: var(--snow);
-  white-space: pre;
-  font: 600 calc(var(--size) * .045)/1.3 var(--title);
-  font-variant-numeric: tabular-nums;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .test-outcome[open] > div { animation: outcome-arrive .32s ease-out both; }
-  .test-outcome[open] .mark { stroke-dasharray: 1; animation: outcome-draw .38s ease-out both; }
-  .test-outcome[open] .wave { animation: outcome-wave 1.1s .1s ease-out; }
-  .test-outcome.success .ticks { animation: outcome-turn 1.65s ease-out; }
-  .test-outcome.failure .ticks { animation: outcome-sink 1.35s .42s ease-in both; }
-  .test-outcome.failure .arc { animation: outcome-break 1.2s .4s ease-in-out both; }
-  .test-outcome.failure .bottom { --drift: 22px; }
-}
-@keyframes outcome-arrive { from { opacity: .75; transform: scale(.94); } }
-@keyframes outcome-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes outcome-wave { from { opacity: .85; } to { opacity: 0; transform: scale(1.48); } }
-@keyframes outcome-turn { from { transform: rotate(-45deg); } }
-@keyframes outcome-sink { to { transform: translateY(18px); opacity: 0; } }
-@keyframes outcome-break { to { transform: translateY(var(--drift,-5px)); opacity: .25; } }
-
+/* Only committed changes appear beside the meters. */
 .balance-change {
   position:fixed; z-index:20; top:100px; left:50%; transform:translateX(-50%);
   pointer-events:none; width:max-content; max-width:94vw;
@@ -1052,3 +675,67 @@ dialog.test-outcome {
 .balance-change .relief { color:#96ffdf; }
 .balance-change .charge { color:#ffab88; }
 .lesson .balance-change { position:static; transform:none; margin:0 auto 6px; max-width:100%; letter-spacing:normal; }
+
+main.waking:has(.opening-options) {
+  padding: 39svh 12px 5svh;
+  text-shadow: var(--shade);
+}
+main.waking:has(.opening-options) .wake-center h1 {
+  font-size: clamp(30px, 6svh, 65px);
+}
+.opening-options { display:flex; justify-content:center; gap:10px; margin:6px 0 12px; }
+.opening-options button, .run-cue button {
+  background:#24172dd9; color:var(--ice); cursor:pointer; border:1px solid #ffd59455;
+  border-radius:24px; padding:9px 13px; min-height:40px; font:600 14px/1.2 var(--title);
+}
+.opening-options button:hover, .run-cue button:hover { color:white; border-color:var(--ice); }
+.spatial #app .status .dormant:not(:hover,:focus-visible) { opacity:.52; }
+.swap-total { color:var(--ice); font:600 14px var(--title); white-space:nowrap; }
+.run-cue {
+  z-index:4; text-align:center; padding:8px 10px; border-radius:18px;
+  background:#1c1026d9; color:var(--snow); text-shadow:var(--shade);
+  font:500 16px/1.28 var(--title); text-wrap:balance;
+  position:fixed; top:max(216px,31svh); left:var(--margin); width:min(22vw,310px);
+}
+.run-cue p { margin:0 0 6px; }
+.run-cue button { font-size:13px; min-height:34px; padding:6px 10px; }
+.run-cue button + button { background:transparent; border-color:transparent; color:var(--snow); }
+.sailing .run-cue, #app:has(.insight:not([hidden]), .service.aiming, .run-menu[open],
+  .reading, dialog[open], .family-discovery, .turnbox[aria-busy]) .run-cue,
+#app[data-lesson='choose']:has(.insight:not([hidden])) .lesson { display:none; }
+.spatial #app[data-lesson] .lesson { top:max(213px,30svh); font-size:clamp(17px,1.55vw,23px); }
+@media (max-width:939px) and (min-height:511px) {
+  .spatial #app .run-cue, .spatial #app[data-lesson] .lesson {
+    flex:none; position:relative; width:min(95%,430px); top:auto; left:auto;
+    margin:5px auto; font-size:15px;
+  }
+  .spatial #app .run-cue p { margin-bottom:3px; }
+}
+@media (max-height:510px) {
+  main.waking:has(.opening-options) { padding:10px; align-items:center; }
+  main.waking:has(.opening-options) .wake-center { width:48%; margin-left:50%; }
+  .run-cue, .spatial #app[data-lesson] .lesson { top:100px; left:auto; right:6px; width:31vw; font-size:14px; }
+}
+.spatial #app .rack.reserve .rack-title {
+  white-space:normal; line-height:1.25; width:max-content; max-width:185px; right:0; top:auto; bottom:calc(100% + 4px);
+  text-align:right; text-transform:none; letter-spacing:0;
+}
+@media (max-width:939px) {
+  .spatial #app .rack.reserve .rack-title { max-width:92px; }
+  .swap-total { display:block; font-size:12px; }
+  .offline.spatial #app:has(.rig[data-stop]) .run-cue { padding-right:64px; }
+}
+
+/* Leave a full row for replacement on short portrait screens. */
+@media (max-width:939px) and (min-height:511px) and (max-height:745px) {
+  .spatial #app:has(.rig[data-stop]:not([data-stop="heap"])) .run-cue {
+    margin-block:0;
+    padding-block:4px;
+    font-size:13px;
+  }
+  .spatial #app:has(.rig[data-stop]) .run-cue button {
+    min-height:30px;
+    padding-block:4px;
+  }
+  .spatial #app:has(.rig[data-stop]) .stage > .flow:has([data-key="look"]) { margin-block:3px; }
+}

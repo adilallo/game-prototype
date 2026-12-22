@@ -145,6 +145,20 @@
     if (nodes.has('boons'))
       nodes.get('boons')[0].text =
         'Choose a part or a known family when you receive a boon or later under Assign a boon. The boon stays with that family. Only one matching part can be in view at a time.';
+    for (const item of nodes.get('boons') || []) {
+      if (!item.key.startsWith('gift')) continue;
+      const track = E.TRACK_IDS[Number(item.key.slice(4))];
+      const pending = Object.keys(s.way.channel.assignments).find(f=>s.way.channel.assignments[f]===track);
+      const family = pending || Object.keys(s.way.boons).find(f=>s.way.boons[f]===track);
+      const match = s.parts.find(p=>p.shown && E.def(p).family===family);
+      const part = match?.id || Object.keys(s.way.count).find(id=>window.PLEB_DATA.PARTS[id]?.family===family &&
+        (s.way.count[id].taken || s.way.count[id].offered));
+      const name = window.PLEB_FAMILIES.known(k,family) ? family : window.PLEB_DATA.PARTS[part]?.name;
+      const timing = s.over || s.step===E.STEPS-1 ? 'Next body' : 'Next step';
+      const state = pending ? timing : !family ? 'Learned · Unassigned' :
+        match ? 'Assigned · In view' : 'Assigned · No matching part in view';
+      item.text = [state,name].filter(Boolean).join(' · ')+'. '+item.text;
+    }
     return window.PLEB_REFLECTIONS.render(nodes, s, k, {topic, answer, opening, progress, glyph}, esc, ink);
   }
   function roadOptions(s,known,speaker,esc) {
@@ -170,12 +184,17 @@
       (sample.gain ? '+' + sample.gain * sample.effects + ' value' : sample.effects + (enabled ? ' effects' : ' effect'));
     if (track === 'occult') reading = sample.condition + ' condition · ' + sample.counted +
       (sample.counted===1 ? ' part counts' : ' parts count') + ' · ' + sample.value + ' value';
+    if (sample.copy) {
+      if (track==='ghost') reading = 'Check skipped · '+sample.value+' value still counts';
+      if (track==='glitch') reading = 'Twice · +'+sample.gain*sample.effects+' production · '+sample.payment;
+      if (track==='occult') reading = esc(D.PARTS[part].name)+' at 0 Condition · Both count · '+sample.value+' value';
+    }
     const pair = second ? ' &amp; ' + esc(D.PARTS[second].name) : '';
     return `<div class="specimen" data-specimen="${esc(part)}" data-second="${esc(second||'')}"
       data-effect="${enabled ? track : ''}" data-broken="${sample.condition===0}">
-      <small>Demonstration · Body ${sample.body}${sample.source!==sample.body ? ' · Earlier sign' : ''}</small>
-      <strong>${glyph(sign,22)}${esc(D.PARTS[part].name)}${pair}</strong>
-      <span>${reading}</span></div>`;
+      <small>Demonstration · ${sample.copy ? 'Your result stays the same' : 'Body '+sample.body+(sample.source!==sample.body ? ' · Earlier sign' : '')}</small>
+      <strong>${sample.copy ? sample.example ? 'Example · ' : 'Copy · ' : glyph(sign,22)}${esc(D.PARTS[part].name)}${pair}</strong>
+      <span>${reading}</span>${sample.copy ? '<p>'+esc(window.PLEB_ATLAS['boon.'+track+'.v1'].text)+'</p>' : ''}</div>`;
   }
 
   function atlasFrame(story,esc,glyph) {
@@ -188,16 +207,20 @@
     const content = turn.map(m=>{
       const text = '<span data-utterance>' + esc(window.PLEB_CONNECTED.display(m)) + '</span>';
       const attr = 'data-atlas-line="'+esc(m.id)+'"';
-      if (m.role==='boon') return `<div ${attr} class="discovery" role="status"><b>Boon · ${esc(lines[m.id].boon)}</b><p>${text}</p></div>`;
+      if (m.role==='boon') return `<div ${attr} class="discovery" role="status"><b>${esc(lines[m.id].boon)} · ${m.recognised ? 'Already learned' : 'Learned'}</b><p>${text}</p></div>`;
+      if (m.id==='v.promise') return `<p ${attr} class="promise">${text}</p>`;
+      if (m.sample?.copy) return `<h2 ${attr}>${text}</h2>` + demonstration(m.sample,esc,glyph);
       if (m.role==='body' || m===last)
         return `<h2 ${attr}>${text}</h2>`;
       return `<p ${attr} class="exchange ${m.role}"><b>${label[m.role]}</b>${text}</p>`;
     }).join('');
-    return content + (last.sample ? demonstration(last.sample,esc,glyph) : '');
+    const trial = last.sample && !last.sample.copy ? demonstration(last.sample,esc,glyph) : '';
+    const rule = story.accept ? '<p>'+esc(lines[story.accept].text)+'</p>' : '';
+    return content + trial + rule;
   }
   // Assignment and replay alone never summon the visitor on the road.
   const dialogue = a => a.at === 'channel' &&
-    (a.type === 'read' || (a.type === 'reply' && a.id !== 'restart'));
+    (a.type === 'read' || (a.type === 'reply' && !['restart','discover'].includes(a.id)));
   function render(s, speaker, conversation, {esc, actions, awards, renderTag, known, glyph, roadTurn}) {
     const c = s.way.channel,
       p = c.pending;
@@ -240,21 +263,25 @@
       const tag = E.nameTag(s);
       const name = tag.title ? `I call you <strong>${esc(tag.title)}</strong>.<br>` : '';
       const designation = `<p class="designation">${name}${recap ? '' : renderTag({...tag, title: ''})}</p>`;
-      const recapBody = recap ? '<div class="assistant-review"></div>' : '';
       body = `${player ? '<p class="spoken">“' + esc(player) + '”</p>' : ''}
         <h2>${esc(speech)}</h2>${appraisal ? '<p class="designation">' + esc(appraisal) + '</p>' : ''}
-        ${recapBody}${player || s.over?.win || collected || renamed || rearranged(s) ? '' : designation}
+        ${player || s.over?.win || collected || renamed || rearranged(s) ? '' : designation}
         ${question ? `<button data-key="${esc(question.key)}">${esc(question.label)}</button>` : ''}
         ${options.map(({id, text}) => `<button data-ui="ask" data-topic="${id}">${esc(text)}</button>`).join('')}`;
       if (!roadTurn) body += roadOptions(s,known,speaker,esc);
-      if (recap) leave = `<button data-ui="chat">${s.over?.win ? 'Say goodbye' : 'Back to the road'} →</button>`;
+      if (recap) leave = `<button data-ui="chat">Return →</button>`;
       else if (options.length) leave = '<button data-ui="chat">Talk later</button>';
     } else if (story) {
-      const replies = actions.filter(a => a.type === 'reply')
-        .map(a => `<button data-key="${esc(a.key)}" data-atlas-choice="${esc(a.id)}">${esc(a.label)}</button>`).join('');
-      body = atlasFrame(story,esc,glyph) + replies;
-      body += awards();
-      if (replies) leave = '<button data-ui="chat">Talk later</button>';
+      const discovery = window.PLEB_CONNECTED.discovering(story) && story.intro;
+      const reply = a => `<button data-key="${esc(a.key)}" data-atlas-choice="${esc(a.id)}">${esc(a.label)}</button>`;
+      const silence = actions.find(a=>a.id==='v.silence');
+      const replies = actions.filter(a=>a.type==='reply' && a!==silence && !['restart','discover'].includes(a.id)).map(reply).join('');
+      body = atlasFrame(story,esc,glyph) + replies + awards();
+      if (silence) body += reply(silence);
+      if (unassigned && (discovery?.learned || story.log.at(-1)?.earned)) leave = '<button data-ui="chat">Decide later</button>';
+      else if (discovery?.offer || story.accept) leave = '<button data-ui="chat">Later</button>';
+      else if (discovery && story.path.at(-1)==='v.promise') leave = '<button data-ui="chat">Leave</button>';
+      else if (replies) leave = '<button data-ui="chat">Talk later</button>';
     } else {
       const h = c.talk.history.at(-1);
       const current = p || h;
@@ -276,7 +303,7 @@
     // Its answer is part of the transcript, never spoken by the visitor.
     const active = !system && !roadTurn?.reply && story?.log.at(-1);
     const portrait = active?.role === 'system' ? 'assistant' : speaker;
-    const heading = active?.sample ? 'In the body' : portrait === 'assistant' ? 'System assistant' : 'Unrecognized voice';
+    const heading = active?.sample && !active.sample.copy ? 'In the body' : portrait === 'assistant' ? 'System assistant' : 'Unrecognized voice';
     return (
       html +
       `<dialog class="encounter ${portrait}" id="channel" aria-labelledby="speaker">

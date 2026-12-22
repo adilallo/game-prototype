@@ -23,14 +23,14 @@ function menuFor(top) {
         <p>Select a part or press 1–5. E confirms a single action. Escape closes details.</p>
       </details>
       <div class="options">
-        <button class="btn quiet" data-ui="replay-guide">Replay guided run</button>
+        <button class="btn quiet" data-ui="replay-guide">Replay practice</button>
         ${top.querySelector('[data-ui="panel"]') ? '<details class="bindings"><summary>Saved progress</summary><button class="btn quiet" data-ui="forget">Forget everything</button></details>' : ''}
       </div></div>`;
   const info = menu.querySelector('.run-info');
   const options = menu.querySelector('.options');
   const move = (parent, selector) => parent.append(...top.querySelectorAll(selector));
   move(menu.querySelector('.identity'), '#route,.sub');
-  move(options, ':scope > a,[data-ui="new"],[data-ui="dev"],[data-ui="skip-guidance"]');
+  move(options, ':scope > a,[data-ui="new"],[data-ui="dev"],[data-ui="toggle-hints"],[data-ui="full-opening"]');
   for (const button of top.querySelectorAll('[data-ui="panel"]')) {
     if (!button.title) button.title = button.textContent.trim();
     if (!button.hasAttribute('aria-label')) button.setAttribute('aria-label', button.title);
@@ -102,7 +102,11 @@ export function readout(app, view) {
     goal.innerHTML = '<span class="meter-label">Target</span>';
     goal.append(target);
     values.prepend(label);
-    values.append(goal);
+    const gap = Number(meter.dataset.q) - Number(meter.dataset.target);
+    const distance = document.createElement('span');
+    distance.className = 'distance';
+    distance.textContent = gap === 0 ? 'At target' : Math.abs(gap) + (gap < 0 ? ' short' : ' above');
+    values.append(distance,goal);
     values.setAttribute('aria-live', 'polite');
     values.setAttribute('aria-atomic', 'true');
     meter.insertAdjacentHTML('afterbegin', '<span class="symbol" aria-hidden="true"></span>');
@@ -137,13 +141,18 @@ export function readout(app, view) {
         credit.append(amount);
       }
     }
-    if (turn) heading.querySelector('.eyebrow').replaceWith(turn.querySelector('.eyebrow'));
+    if (turn) {
+      meter.after(turn);
+      // Keep one set of dice, including the busy state used by the rig.
+      const control = app.querySelector('.pickbar') || app.querySelector('.beacon');
+      if (control) turn.append(control);
+    }
     info.querySelector('.bindings').before(heading);
-    if (turn || result) heading.after(turn || result, stage.querySelector('.turns'));
+    if (result || turn) heading.after(stage.querySelector('.turns'));
+    if (result) heading.after(result);
     if (view.test && !result) explainTest(stage, info, view);
-    // The lesson replaces the stage, so keep its diagram beside the instruction.
     const cue = stage.querySelector(':scope > .cue');
-    if (app.dataset.lesson && cue) app.querySelector('.lesson').append(cue);
+    if (turn && cue) info.querySelector('.bindings').before(cue);
   }
   if (view.phase === 'stop') {
     stage.querySelector(':scope > .eyebrow')?.remove();

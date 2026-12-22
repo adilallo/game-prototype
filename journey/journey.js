@@ -6,7 +6,7 @@ import {apparatus} from './apparatus.js';
 import {vessel} from './vessel.js';
 import {spatialHUD} from './spatial.js';
 import {rig} from './rig.js';
-import {position, practicePassage} from './route.js';
+import {position, openingPassage} from './route.js';
 import {landmarks} from './landmarks.js';
 import {voyage} from './voyage.js';
 import {carcasses} from './carcasses.js';
@@ -80,16 +80,16 @@ function start() {
     schedule();
   }
   addEventListener('resize', resize);
-  let guidedTrip, departed;
+  let approach, departed;
   function setPassage(next) {
-    guidedTrip = next;
+    approach = next;
     departed = performance.now();
-    document.body.classList.toggle('practice-travel', Boolean(guidedTrip));
+    document.body.classList.toggle('opening-travel', Boolean(approach));
   }
   canvas.addEventListener('webglcontextlost', () => setPassage(null));
   addEventListener('journey', () => {
     const next = hud.current;
-    setPassage(reduce.matches || context.isContextLost() ? null : practicePassage(view, next, distance));
+    setPassage(reduce.matches || context.isContextLost() ? null : openingPassage(view, next, distance));
     if (next.replaying !== view.replaying || next.step < view.step || next.run !== view.run) distance = position(next);
     if (view.turn !== next.turn || view.score !== next.score || next.ending !== view.ending) hit = 1;
     view = next;
@@ -125,14 +125,14 @@ function start() {
       exit = view.ending === 'escape';
     const fallen = view.ending && !exit;
     open = ease(open, Number(inspect));
-    if (guidedTrip && (reduce.matches || guidedTrip.advance(stamp - departed))) {
+    if (approach && (reduce.matches || approach.advance(stamp - departed))) {
       distance = position(view);
       setPassage(null);
       if (document.activeElement === document.body)
-        document.querySelector('.lesson button, .service button:enabled, .beacon button, .rig .handle:enabled')?.focus({preventScroll:true});
+        document.querySelector('.beacon button')?.focus({preventScroll:true});
     }
     const drive = pilot.tick(dt, motionDt);
-    const course = guidedTrip || travel.course;
+    const course = approach || travel.course;
     distance = course ? course.origin + course.distance : ease(distance, position(view), 2.25);
     level = ease(level, Math.floor(view.step / 2));
     free = ease(free, Number(exit), 1.45);
@@ -166,7 +166,7 @@ function start() {
     mounts.fractures.update(performance.now(), still);
     const axis = body(elapsed, view, open, hit, free, ui.selection?.element.dataset.part, mounts.fractures);
     // Keep the test ring at the destination as the camera approaches it.
-    const remaining = guidedTrip && !guidedTrip.inbound ? guidedTrip.span - guidedTrip.distance : 0;
+    const remaining = approach && !approach.inbound ? approach.span - approach.distance : 0;
     const gate = test(view, z - remaining, elapsed, hit, mobileY);
     camera.updateMatrixWorld();
     const building = quay(view, camera, course, ui.controls, elapsed, mounts.repair(dt));
@@ -200,8 +200,8 @@ function start() {
     if (speaker) {
       speaker.visible = true;
       mounts.portrait(renderer, speaker, speaker === axis);
-    } else if (!guidedTrip) mounts.draw(renderer, wake ? axis : null, camera, building);
-    if (!still || guidedTrip) schedule();
+    } else if (!approach) mounts.draw(renderer, wake ? axis : null, camera, building);
+    if (!still || approach) schedule();
   }
   ui.attach(mounts);
   travel.bind();

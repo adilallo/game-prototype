@@ -47,7 +47,7 @@
       route.querySelector('span').textContent = 'Depth 0' + document.body.dataset.depth;
       route.querySelectorAll('i').forEach((el, i) => el.classList.toggle('lit', i <= Math.floor(state.step / 2)));
       if (intro) {
-        window.PLEB_GUIDE.orient(intro, state.intro, state.replaying);
+        window.PLEB_GUIDE.orient(intro, state.intro, state);
         if (state.intro === 'parts')
           intro.querySelector('#wake-next span:last-child').innerHTML =
             '<svg viewBox="0 0 32 14" aria-hidden="true"><path d="M0 7h30m-7-6 7 6-7 6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';

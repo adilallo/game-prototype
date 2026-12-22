@@ -106,7 +106,7 @@ body:not(.offline) .presence.voice > .strands {
 .presence:focus-visible {
   outline: 2px solid var(--glow);
 }
-#app:has(.pickbar, .insight:not([hidden]), .road.reading, .run-menu[open], .run-cue) .presence {
+#app:has(.pickbar, .insight:not([hidden]), .road.reading, .run-menu[open]) .presence {
   display: none;
 }
 #app:has(.encounter[open]) > :not(.encounter),
@@ -385,67 +385,6 @@ html:has(.encounter[open]) {
   color: var(--glow, var(--ice));
   font: 600 15px/1.4 var(--title);
 }
-#app dialog.encounter.revealing {
-  background: linear-gradient(transparent 53%, #100819c9 82%);
-  justify-content: center;
-  align-items: end;
-}
-.revealing > section { display: none; }
-.place-reveal {
-  text-align: center;
-  padding-bottom: max(3svh, env(safe-area-inset-bottom));
-}
-.place-reveal h2 {
-  font-size: clamp(23px, 4svh, 39px);
-  margin: 1.6svh 0 0;
-}
-.place-reveal.part-earned {
-  padding: 10px 18px max(2svh,env(safe-area-inset-bottom));
-  width: min(100%,550px);
-  max-height: 100%;
-  overflow: auto;
-  text-wrap: balance;
-  background: linear-gradient(transparent, #100819e6 28%);
-}
-.part-earned small {
-  display: block;
-  margin-top: 12px;
-  color: var(--glow);
-  font: 650 12px var(--title);
-  text-transform: uppercase;
-  letter-spacing: .12em;
-}
-.part-earned p { margin: 8px 0; font-size: clamp(14px,2vh,17px); }
-.part-earned p + p { color: var(--ice); font-size: 14px; }
-.part-earned .place-row i { color: var(--glow); }
-@media (max-height:590px) {
-  .part-earned .place-row { display:none; }
-}
-.place-row {
-  display: flex;
-  justify-content: center;
-  gap: clamp(6px, 1.8vw, 18px);
-}
-.place-row i {
-  display: grid;
-  place-items: center;
-  width: clamp(32px, min(13vw, 7svh), 65px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid #c99e70;
-  background: #180e20ad;
-}
-.place-row svg { width: 84%; }
-.place-row .outline { border: 2px dashed #ffda88; color: #ffbc60; }
-.place-row .vacant { border: 2px solid #99ffed; color: #78ffe9; }
-.place-row i:last-child { box-shadow: 0 0 22px currentColor, inset 0 0 10px currentColor; }
-@media (prefers-reduced-motion: no-preference) {
-  .place-row i:last-child { animation: place-open 1.2s .36s both; }
-  @keyframes place-open {
-    from { opacity: 0; transform: rotate(-90deg) scale(.1); }
-    72% { opacity: 1; transform: rotate(10deg) scale(1.16); }
-  }
-}
 .family-key { color: #4f3454; }
 .family-key span {
   display: inline-flex;
@@ -580,3 +519,27 @@ html:has(.encounter[open]) {
 .encounter .discovery p { margin:0; }
 .encounter .specimen ~ .award { border-top:1px solid #fff3; padding-top:12px; }
 .encounter section:has(.specimen) h2 { font-size:clamp(21px,2.1vw,32px); }
+
+/* Keep the fallback shell clear of the two offers and the center controls. */
+.offline #app:has(.rig[data-stop]) > .presence.assistant {
+  top: 27svh;
+  left: calc(100% - 34px);
+}
+
+.encounter .specimen p { margin: 7px 0 0; font-size: 15px; }
+.encounter .promise { margin: 14px 0; color: var(--glow); }
+.encounter section button:is([data-atlas-choice="v.keep"],[data-atlas-choice="v.remember"]) {
+  border-color: #c4b0ffaa;
+  background: #a082ed33;
+}
+.encounter section button:is([data-atlas-choice="v.silence"],[data-atlas-choice="v.again"],
+  [data-atlas-choice="v.switch"],[data-atlas-choice="v.another"]) {
+  width: auto;
+  display: inline-flex;
+  padding: 8px 10px;
+  margin: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--glow);
+  font-size: 15px;
+}

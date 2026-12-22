@@ -964,7 +964,7 @@ main .wake-top > span {
   .spatial #app:has(> .gauge) > .status {
     padding-block: 6px;
   }
-  .spatial #app:has(> .gauge) .beacon:not(:has([data-key='leave'])) {
+  .spatial #app:has(> .gauge) .beacon:not(:has(:is([data-key='leave'],[data-key='service']))) {
     top: clamp(110px, 15svh, 210px);
   }
   .spatial #app:has(> .gauge) .insight {
@@ -1197,7 +1197,7 @@ main .wake-top > span {
     max-height: 43svh;
     padding: 0 10px;
   }
-  .spatial #app:has(> .gauge) .beacon:not(:has([data-key='leave'])) {
+  .spatial #app:has(> .gauge) .beacon:not(:has(:is([data-key='leave'],[data-key='service']))) {
     top: max(84px, 23svh);
   }
   .spatial #app .stage h2,

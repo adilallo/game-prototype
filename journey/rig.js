@@ -73,7 +73,7 @@ export function rig(scene, hud, ui, redraw, software) {
       for (const reward of rewards) reward.visible = false;
       return;
     }
-    if (document.querySelector('dialog[open]')) return;
+    if (document.querySelector('dialog[open]:not(.settled)')) return;
     payment.time += dt;
     at.copy(axis.position).project(camera);
     at.z = payment.destination.copy(coin.position).project(lens).z;

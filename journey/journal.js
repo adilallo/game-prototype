@@ -150,6 +150,7 @@
         blocker: e.stopped ? stopped : part(before.find((p) => p.uid === e.blocker)?.id),
         lost: e.lost || 0,
         broke: e.broke,
+        ...(e.broke && E.counts(s,E.byUid(s,e.uid)) ? {counted:true} : {}),
         removed: !!e.removed
       }));
     const lost = before
@@ -288,5 +289,18 @@
       };
     });
   }
-  window.PLEB_JOURNAL = {record, annotate, leaveTag, remains, approach, byTest, byStop};
+  // Shared public receipt for the result and later conversation. Fatal
+  // payments can precede settlement. Never manufacture a final quote.
+  function receipt(s) {
+    const t = s.test, res = t?.result;
+    const limit = E.billLimit(s);
+    const key = Object.keys(E.BILL_NAMES).find(k => s.bills[k] >= limit);
+    const bill = key && {key,name:E.BILL_NAMES[key],value:s.bills[key],limit};
+    if (!res && !bill) return;
+    const payout = res?.payout ?? res?.lines?.find(l => l.text?.startsWith('Payout:'))?.text.match(/\d+/)?.[0];
+    return {run:s.run, step:s.step, variant:t?.variant, target:t?.target, quotes:t?.quotes || [],
+      review:t?.review, result:res, escaped:!!s.over?.win, onRoad:!t, bill,
+      ...(payout != null ? {payout:Number(payout)} : {})};
+  }
+  window.PLEB_JOURNAL = {receipt, record, annotate, leaveTag, remains, approach, byTest, byStop};
 })();

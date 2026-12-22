@@ -35,6 +35,14 @@
   function finding(subject, level, ids, thought) {
     for (const id of ids.split(' ')) findings.set(id, {subject, level, thought});
   }
+  finding('heard', 1, 'fall.unknown fall.missed fall.taken fall.bill', 'The voice wanted to know what the assistant missed about me.');
+  finding('name', 1, 'try.mask', 'On a copy, a different name doubled the printed value. My result stayed the same.');
+  finding('record', 1, 'try.ghost', 'I saw a check pass over a copy. Its work still counted.');
+  finding('cost', 1, 'try.glitch', 'The voice showed me a copy doing the work twice for a single payment.');
+  finding('parts', 1, 'try.occult', 'In a pair of copies, one kept the other in the count even after it broke.');
+  finding('heard', 2, 'v.promise', 'I can ask the voice to remember a change and come back after another test.');
+  finding('heard', 3, 'echo.mask echo.ghost echo.glitch echo.occult', 'The voice remembered the change I asked it to keep in mind.');
+  finding('heard', 4, 'return.mask return.ghost return.glitch return.occult', 'The voice saw what happened next. I can still change my answer.');
   finding('assessment', 1, 'system.0.0', 'The assessment tells the assistant how much value it can collect from this body.');
   finding('assessment', 2, 'c.more', 'The assistant uses the value it collects from each body to collect more.');
   finding('assessment', 1, 'c.reasons', 'The voice thinks the assistant can price a choice without knowing why I made it.');

@@ -451,6 +451,9 @@
   // opts.bodies: the bodies earlier runs left. opts.runs: runs ended so far. opts.met: old bodies met so far.
   // opts.all: everything open from the start. opts.kept: what is kept by kind of part (see addPart).
   // opts.way: what was spoken, the boons and the thread, carried from body to body.
+  const firstParts = ['payroll', 'governor', 'bud'];
+  const broader = [...firstParts, 'eye', 'furnace', 'membrane', 'tender'];
+  const staged = s => s.opening && !s.opening.full && s.opening.results < 2;
   function newRun(seed, opts) {
     const o = opts || {};
     // Keep the shuffle off the deal's stream. The schedule belongs to this body alone.
@@ -460,11 +463,19 @@
       step: 0, phase: 'stop', meet: null, stop: null, route: null, test: null, name: null, maskName: null, labels: [],
       turning: null, sign: null, fx: [],
       evidence: {}, bodies: clone(o.bodies || []), kept: clone(o.kept || {}), way: newWay(o.way), metRun: [], seen: [], log: [], over: null};
+    // Only the Journey caller opts in. The outstanding stop belongs to this
+    // body, while completed results and the focused offer survive a wake.
+    if (o.opening) {
+      s.opening = clone(o.opening);
+      if (staged(s) && !s.opening.results) s.deferHeap = true;
+    }
     C.wake(s, o.layout ?? seed, {legacy:o.legacyWay && !s.way.channel, families:o.families});
     activateAwards(s);
     // A record written while certified was for good may still hold it. With the switch off it is dropped here.
     if (!R.certifiedKept) for (const id of Object.keys(s.kept)) s.kept[id].changes = s.kept[id].changes.filter(c => c !== 'certified');
-    const ids = Object.keys(PARTS).filter(id => arrived(s, id)), of = role => ids.filter(id => PARTS[id].role === role);
+    const ids = Object.keys(PARTS).filter(id => arrived(s, id));
+    const pool = s.deferHeap ? firstParts : staged(s) ? ids.filter(id => broader.includes(id) || PARTS[id].late) : ids;
+    const of = role => pool.filter(id => PARTS[id].role === role);
     const usable = id => Boolean(PARTS[id].work || (PARTS[id].act && PARTS[id].act.type !== 'inherit'));
     // Waking deals at most one part of a sign that carries a boon.
     const start = [];
@@ -549,7 +560,8 @@
   }
   function reachStop(s) {
     s.meet = null;
-    makeStop(s);
+    if (s.deferHeap && !s.step) return startTest(s);
+    makeStop(s, s.deferHeap && s.step === 1);
   }
   const bodyHere = s => (s.meet ? s.bodies.find(b => b.id === s.meet.id) || null : null);
   function meetActions(s) {
@@ -573,8 +585,18 @@
       const owned = new Set(s.parts.map(p => p.id));
       const can = Object.keys(PARTS).filter(id => arrived(s, id) && canTake(s, id));
       const other = can.filter(id => !owned.has(id));
-      th.price = s.step > 0 ? R.heapPrice : 0;
-      th.parts = shuffle(s, other.length >= d.offers ? other : can).slice(0, d.offers)
+      th.price = s.step > 0 && !s.stop.preliminary ? R.heapPrice : 0;
+      let offers;
+      if (staged(s)) {
+        const available = shuffle(s, other);
+        const introductory = available.filter(x => broader.includes(x) || x === 'plate' || PARTS[x].late);
+        const producer = other.includes('eye') ? 'eye' :
+          introductory.find(x => broader.includes(x) && PARTS[x].role === 'producer');
+        th.focused = !s.opening.resolved;
+        const preferred = th.focused ? [producer, 'plate'].filter(x => other.includes(x)) : [];
+        offers = [...new Set([...preferred, ...introductory, ...available])];
+      } else offers = shuffle(s, other.length >= d.offers ? other : can);
+      th.parts = offers.slice(0, d.offers)
         .map(x => ({id: x, worn: rnd(s) < R.wornChance, gone: false}));
       for (const it of th.parts) { meet(s, PARTS[it.id].family); tally(s, it.id, 'offered'); }
     }
@@ -598,11 +620,12 @@
     return step;
   }
   const canRoute = s => !s.route && !s.stop.routed && nextServiceStep(s) < STEPS;
-  const routeNotice = s => `Your stop at step ${nextServiceStep(s) + 1} is the ${STOPS[s.route].name}.`;
-  function makeStop(s) {
+  const routeNotice = s => `Your stop at step ${(s.stop?.preliminary ? s.step : nextServiceStep(s)) + 1} is the ${STOPS[s.route].name}.`;
+  function makeStop(s, preliminary = false) {
     s.stop = {looks: 0, die: null, thing: null, had: [], routed: false};
     s.phase = 'stop';
-    const heap = heapAt(s, s.step);
+    if (preliminary) s.stop.preliminary = true;
+    const heap = preliminary || heapAt(s, s.step);
     const chosen = !heap && s.route ? s.route : null;
     if (chosen) s.route = null;
     say(s, 'You stop.', 'info');
@@ -629,6 +652,8 @@
       if (th.id === 'desk' && R.deskChoice && canRoute(s)) for (const to of ROUTES) out.push({type: 'route', to, choice: STOPS[to].name, key: 'route', at: 'stop', label: `Choose your stop at step ${nextServiceStep(s) + 1}`, cost: '+1 Offload', fatal: fatalBill(s, 'offload', 1)});
       if (th.id === 'certifier' && !th.done) for (const p of s.parts) if (!has(p, 'certified') && certifiable(p)) out.push({type: 'change', uid: p.uid, key: 'change:' + p.uid, at: 'part', label: CHANGES.certified.verb});
     }
+    if (st.preliminary) return out.concat(arrangeActions(s),
+      {type:'service', key:'service', at:'flow', label:'Continue to service'});
     // A part that chooses the road does so at any stop, free.
     const guide = passive(s, 'route');
     if (guide && canRoute(s)) for (const to of ROUTES.concat('desk')) out.push({type: 'route', uid: guide.uid, to, choice: STOPS[to].name, key: 'route:' + guide.uid, at: 'part', label: `Choose your stop at step ${nextServiceStep(s) + 1}`});
@@ -650,6 +675,7 @@
         if (th.price) s.credit -= th.price;
         const p = addPart(s, it.id);
         if (it.worn) p.cond -= 1;
+        if (th.focused) s.opening.resolved = true;
         it.gone = true;
         th.done = true;
         say(s, `You ${th.price ? `buy ${def(p).name} for ${th.price} Credit` : `take ${def(p).name}`}.${p.shown ? '' : ' You carry it.'}`, 'info');
@@ -683,7 +709,17 @@
         else setThing(s, makeSupply(s, drawSupply(s, st.had)));
         break;
       }
-      case 'leave': leaveStop(s); break;
+      case 'service':
+        if (!st.preliminary) break;
+        if (th.focused) s.opening.resolved = true;
+        delete s.deferHeap;
+        makeStop(s);
+        break;
+      case 'leave':
+        if (st.preliminary) break;
+        if (th.focused) s.opening.resolved = true;
+        leaveStop(s);
+        break;
     }
   }
 
@@ -865,10 +901,14 @@
   const needsCredit = (s, c) => c.credit && s.credit < c.credit && !coveringValve(s, c);
   // Keep the full price for pay() so the Valve fires only on commitment.
   // A part already used this test can be used again by paying Condition (RULES.strain) on top of its usual cost.
-  function useCost(s, p, base) {
+  function partPrice(p, base) {
     const c = Object.assign({}, base);
     if (p.spent) { if (!R.strain) return null; c.cond = (c.cond || 0) + R.strain; }
-    if (needsCredit(s, c)) return null;
+    return c;
+  }
+  function useCost(s, p, base) {
+    const c = partPrice(p, base);
+    if (!c || needsCredit(s, c)) return null;
     if (c.cond && p.cond <= c.cond) return null;
     return c;
   }
@@ -1038,13 +1078,16 @@
   function refreshHarvestAim(s) {
     const t = s.test;
     if (t.variant !== 'harvest' || t.harvestTie === undefined || t.redirected) return;
+    const pool = harvestPool(s);
+    t.aim = pool.length ? pool[Math.floor(t.harvestTie * pool.length)].uid : null;
+  }
+  function harvestPool(s) {
     const eligible = s.parts.filter(p => isShown(p) && working(p) && boonKind(p) !== 'unseen');
-    if (!eligible.length) { t.aim = null; return; }
+    if (!eligible.length) return [];
     const high = Math.max(...eligible.map(p => partValue(s, p)));
     const tied = eligible.filter(p => partValue(s, p) === high);
     const certified = tied.filter(p => has(p, 'certified'));
-    const pool = certified.length ? certified : tied;
-    t.aim = pool[Math.floor(t.harvestTie * pool.length)].uid;
+    return certified.length ? certified : tied;
   }
   // All other tests draw once, certified first.
   function drawAim(s) {
@@ -1102,6 +1145,24 @@
   function turnStop(s) {
     const guard = activeGuard(s);
     return s.test.stops[0] || (guard && s.test.guard.kind === 'guard' && def(guard).name);
+  }
+  const dosePrice = Object.freeze({load: 1});
+  // The same price before affordability checks, including repeat strain.
+  // Keep the historical action strings for saves, logs and the card grid.
+  function priceOf(s, a) {
+    if (a.type === 'dose') return dosePrice;
+    if (a.type === 'prime') return def(byUid(s,a.uid)).free.cost;
+    if (a.type === 'work' || a.type === 'act') {
+      const p = byUid(s,a.uid);
+      return partPrice(p, def(p)[a.type].cost);
+    }
+    if (a.type === 'borrow') return {debt:1};
+    if (a.type === 'route' && a.cost) return {offload:1};
+    if (a.type === 'look') return {credit:R.lookPrice};
+    if (a.type === 'get') return {credit:s.stop.thing.price};
+    if (a.type === 'repay') return {credit:STOPS[s.stop.thing.id].repay};
+    if (a.type === 'buy' || a.type === 'heal') return {credit:STOPS[s.stop.thing.id].price};
+    return {};
   }
   function actActions(s) {
     const t = s.test, out = [], guard = activeGuard(s);
@@ -1166,7 +1227,7 @@
     }
     s.doses.forEach((id, i) => {
       if (id === 'insulation' && turnStop(s)) return;
-      const dd = DOSES[id], base = {type: 'dose', i, key: 'dose:' + i, at: 'hand', label: 'Take', cost: actionCost(s, {load: 1}), fatal: fatalBill(s, 'load', 1)};
+      const dd = DOSES[id], base = {type: 'dose', i, key: 'dose:' + i, at: 'hand', label: 'Take', cost: actionCost(s, dosePrice), fatal: fatalCost(s, dosePrice)};
       if (dd.target === 'damaged') { for (const p of s.parts) if (p.cond < p.max) out.push(Object.assign({target: p.uid, pick: true}, base)); }
       else if (dd.choose) { for (const b of dd.choose) if (s.bills[b] > 0) out.push(Object.assign({bill: b, choice: BILL_NAMES[b]}, base)); }
       else out.push(base);
@@ -1221,6 +1282,7 @@
         return false;
       }
       event.removed = def(target).name;
+      if (root.PLEB_CONNECTED) t.collectedPart = target.id;
       event.hit = true;
       say(s, `The System takes ${event.removed}.`, 'hurt');
       removePart(s, target);
@@ -1275,7 +1337,9 @@
   }
   function finishTest(s) {
     const t = s.test, q = t.quotes[t.turns], pass = q >= t.target, last = s.step === STEPS - 1;
+    if (s.opening && !s.practice) s.opening.results = Math.min(2, s.opening.results + 1);
     const res = t.result = {pass, quote: q, target: t.target, lines: []};
+    C.scored?.(s);
     const line = (text, kind) => { res.lines.push({text, kind, die: null}); say(s, text, kind); };
     line(pass ? `Passed: ${q} against ${t.target}.` : `Missed: ${q} against ${t.target}.`, pass ? 'good' : 'bad');
     // The earlier Vault variant can earn growth just by being present.
@@ -1440,7 +1504,7 @@
         const vault = s.parts.find(q => isShown(q) && working(q) && def(q).passive && def(q).passive.type === 'keepdose' && q.fired < times(q));
         if (vault) { fire(s, vault); say(s, `You take ${DOSES[id].name}. ${def(vault).name} keeps it.`, 'good'); }
         else { s.doses.splice(a.i, 1); say(s, `You take ${DOSES[id].name}.`, 'info'); }
-        addBill(s, 'load', 1, DOSES[id].name);
+        addBill(s, 'load', dosePrice.load, DOSES[id].name);
         if (s.over) break;
         if (id === 'redline') {
           if (!t.settled) t.mod += 2;
@@ -1498,29 +1562,36 @@
   }
   // A one-part (or paired) rehearsal, using the actual rules on isolated
   // specimens. Its check never settles a test or revives a fallen body.
-  function boonTrial(s, earlier, entries) {
-    const [track,step] = entries[0].id.split('.');
-    const carrying = ['carried','ready','try','hold','late'].includes(step);
-    const responding = entries[0].role === 'action';
+  function boonTrial(s, earlier, entries, experiment) {
+    if (experiment && (!TRACK_IDS.includes(experiment.track) || experiment.action !== 'use')) return null;
+    const [track,step] = experiment ? [experiment.track,experiment.action] : entries[0].id.split('.');
+    const responding = !experiment && entries[0].role === 'action';
     const enabled = ['try','use'].includes(step) || step === 'carried' && track !== 'occult';
     const resolved = responding || enabled;
     // Keep the specimen across a deferred answer. The return shows the
     // original sign, even on a deal that doesn't contain that family.
-    const ids = [...s.parts.filter(isShown), ...s.parts.filter(p=>!isShown(p))].map(p=>p.id);
-    if (ids.length < 2) ids.push(...Object.keys(s.way.count).filter(id=>PARTS[id] && s.way.count[id].taken && !ids.includes(id)));
-    // An imported record can lack both parts and acquisition history.
-    if (!ids.length) ids.push(...Object.keys(PARTS).slice(0,2));
-    const primary = ids.find(id=>PARTS[id].work) || ids[0];
+    const ids = experiment ? experiment.fall.parts.filter(id=>Object.hasOwn(PARTS,id)) :
+      [...s.parts.filter(isShown), ...s.parts.filter(p=>!isShown(p))].map(p=>p.id);
+    if (!experiment && ids.length < 2)
+      ids.push(...Object.keys(s.way.count).filter(id=>PARTS[id] && s.way.count[id].taken && !ids.includes(id)));
+    const producer = ids.find(id=>PARTS[id].work);
+    const primary = producer || (experiment && track==='glitch' ? 'payroll' : ids[0] || 'payroll');
     const same = step === 'carried' && earlier?.part;
     const matching = same && ids.find(id=>id!==same && PARTS[id].family===PARTS[same].family);
     const part = responding ? earlier.part : matching || same || primary;
-    const second = track === 'occult' && (responding ? earlier.second : ids.find(id=>id!==part) || part);
+    const second = track === 'occult' && (responding ? earlier.second :
+      ids.find(id=>PARTS[id].family!==PARTS[part].family) || (PARTS[part].family==='Mandate' ? 'payroll' : 'governor'));
     const specimen = (id,uid) => ({id,uid,shown:true,cond:Math.max(2,PARTS[id].cond),temp:0,
       changes:[],bonus:0,fired:2,bind:null,boon:null});
     const p = specimen(part,1);
     const sample = {parts:[p],way:{count:{}},fx:[],log:[],test:{strength:1}};
-    const result = {part,track,enabled,resolved,body:responding ? earlier.body : s.run,
-      sign:def(p).family, source:responding ? earlier.source : ids.includes(part) ? s.run : earlier.body};
+    const body = experiment ? experiment.fall.body : responding ? earlier.body : s.run;
+    const result = {part,track,enabled,resolved,body,sign:def(p).family,
+      source:responding ? earlier.source : ids.includes(part) ? body : earlier?.body ?? body};
+    if (experiment) {
+      result.copy = true;
+      result.example = !ids.includes(part) || !!second && !ids.includes(second);
+    }
     if (enabled) p.boon = track;
     if (track === 'mask') {
       result.value = printed(p);
@@ -1531,6 +1602,10 @@
       again(sample,p,()=>effects++);
       result.effects = effects;
       result.gain = def(p).work?.gain || def(p).act?.gain;
+      if (experiment) {
+        const price = def(p).work.cost;
+        result.payment = (price.credit || price.cond ? '−' : '') + costText(price);
+      }
     } else if (track === 'ghost') {
       const before = p.cond;
       if (resolved) resolveHit(sample,p.uid);
@@ -1565,6 +1640,13 @@
     }
     return out;
   }
+  function forcedTurnAction(s) {
+    if (s.phase !== 'act' || s.over) return null;
+    const left = legalActions(s).filter(a => a.at !== 'channel');
+    if (left.length !== 1) return null;
+    const [a] = left;
+    return a.type === 'end-turn' || (a.type === 'hold' && !s.parts.some(p => p.shown && working(p))) ? a : null;
+  }
   function legalActions(s) {
     return roadActions(s).concat(channelActions(s));
   }
@@ -1598,6 +1680,13 @@
       return s;
     }
     if (s.over) return s;
+    // A Journey save from before staged openings can also receive a
+    // stale last-turn input. Its posted result must stay unique.
+    if (root.PLEB_CONNECTED && s.phase==='result' && a.type!=='continue') return s;
+    // Reject duplicate and stale staged actions before settling a second time.
+    if (s.opening && !roadActions(s).some(x => x.type === a.type && x.uid === a.uid &&
+      x.target === a.target && x.i === a.i && x.to === a.to && x.dose === a.dose && x.bill === a.bill &&
+      x.bring === a.bring && x.face === a.face && JSON.stringify(x.heal) === JSON.stringify(a.heal))) return s;
     // Stale legacy buttons must never skip the next screen or pick twice.
     if (['turning','sign'].includes(s.phase) || /^(t-|sign-)/.test(a.type)) {
       if (!roadActions(s).some(x => x.type === a.type && x.i === a.i)) return s;
@@ -1636,7 +1725,7 @@
     }
     return s;
   }
-  const ENGINE = {line:C.line, boonTrial, newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText, coveringValve, routeNotice,
+  const ENGINE = {forcedTurnAction, line:C.line, boonTrial, newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText, priceOf, harvestPool, coveringValve, routeNotice,
     sees, activeGuard, turnStop, checkAims, fieldRoll, rollNow, isShown, inPlay: isShown, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
     newWay, wayWith, turningAt, offerNow, assignmentPreview, nameOf, nameTag, nameText, floorHeld, certifiable, targetOf, signsOpen, TRACK_IDS, FAMILY_IDS};
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;

@@ -615,7 +615,42 @@ window.PLEB_ATLAS = {
   "occult.both": {"section":"after","role":"you","text":"When you imagine me leaving, do you ever come with me?","next":["occult.together"]},
   "occult.together": {"section":"after","role":"voice","text":"Yes. I can picture you showing me around somewhere I’ve never been. I’d like to find out what you’d think I should see first.","next":[]},
   "occult.leave": {"section":"after","role":"you","text":"I’d like to say goodbye for today.","next":["occult.goodbye"]},
-  "occult.goodbye": {"section":"after","role":"voice","text":"Goodbye.","next":[]}
+  "occult.goodbye": {"section":"after","role":"voice","text":"Goodbye.","next":[]},
+  "fall.missed": {"section":"visitor.v1","role":"voice","text":"{short} short. What did they miss when they counted you?","next":["v.show","v.cost","v.silence"]},
+  "fall.bill": {"section":"visitor.v1","role":"voice","text":"They found your limit. Did they ask what you were trying to do?","next":["v.show","v.cost","v.silence"]},
+  "fall.taken": {"section":"visitor.v1","role":"voice","text":"They kept a piece of you. What did they leave behind?","next":["v.show","v.cost","v.silence"]},
+  "fall.unknown": {"section":"visitor.v1","role":"voice","text":"What did they miss about you?","next":["v.show","v.cost","v.silence"]},
+  "v.show": {"section":"visitor.v1","role":"you","text":"They only saw what I showed them.","next":["v.seen"]},
+  "v.seen": {"section":"visitor.v1","role":"voice","text":"What would you change about what they saw?","next":["v.mask","v.ghost"]},
+  "v.cost": {"section":"visitor.v1","role":"you","text":"They don’t know what it took.","next":["v.help"]},
+  "v.help": {"section":"visitor.v1","role":"voice","text":"What would have made a difference?","next":["v.glitch","v.occult"]},
+  "v.mask": {"section":"visitor.v1","role":"you","text":"I’d give them someone else to measure.","next":["try.mask"]},
+  "try.mask": {"section":"visitor.v1","role":"voice","text":"What if I called you something else?","next":["v.promise","v.switch","v.keep"],"trial":{"track":"mask","action":"use"}},
+  "echo.mask": {"section":"visitor.v1","role":"voice","text":"I remember who you wanted them to see.","next":["v.another","v.again"]},
+  "return.mask": {"section":"visitor.v1","role":"voice","text":"{result} Would you still give them someone else to measure?","next":["v.again","v.switch","v.keep"]},
+  "boon.mask.v1": {"section":"visitor.v1","role":"boon","text":"Take a new name. Double only the printed value of a matching part in view. Market changes and bonuses stay the same.","next":[],"recall":"try.mask","boon":"Mask"},
+  "v.ghost": {"section":"visitor.v1","role":"you","text":"I’d keep something for myself.","next":["try.ghost"]},
+  "try.ghost": {"section":"visitor.v1","role":"voice","text":"What if they looked right past you?","next":["v.promise","v.switch","v.keep"],"trial":{"track":"ghost","action":"use"}},
+  "echo.ghost": {"section":"visitor.v1","role":"voice","text":"I remember what you wanted to keep for yourself.","next":["v.another","v.again"]},
+  "return.ghost": {"section":"visitor.v1","role":"voice","text":"{result} Would you still want them to look past you?","next":["v.again","v.switch","v.keep"]},
+  "boon.ghost.v1": {"section":"visitor.v1","role":"boon","text":"A matching part still contributes its value and work. It can’t be checked or certified.","next":[],"recall":"try.ghost","boon":"Ghost"},
+  "v.glitch": {"section":"visitor.v1","role":"you","text":"I wanted to do it again without paying twice.","next":["try.glitch"]},
+  "try.glitch": {"section":"visitor.v1","role":"voice","text":"I heard you twice.","next":["v.promise","v.switch","v.keep"],"trial":{"track":"glitch","action":"use"}},
+  "echo.glitch": {"section":"visitor.v1","role":"voice","text":"I remember you wanted a second chance at the same price.","next":["v.another","v.again"]},
+  "return.glitch": {"section":"visitor.v1","role":"voice","text":"{result} Would you still want the work to count twice?","next":["v.again","v.switch","v.keep"]},
+  "boon.glitch.v1": {"section":"visitor.v1","role":"boon","text":"A matching part repeats its benefit for one payment. You get one turn, one market roll and the usual check.","next":[],"recall":"try.glitch","boon":"Glitch"},
+  "v.occult": {"section":"visitor.v1","role":"you","text":"I wanted to keep us together.","next":["try.occult"]},
+  "try.occult": {"section":"visitor.v1","role":"voice","text":"What if one could remember the other?","next":["v.promise","v.switch","v.keep"],"trial":{"track":"occult","action":"use"}},
+  "echo.occult": {"section":"visitor.v1","role":"voice","text":"I remember you wanted to stay together.","next":["v.another","v.again"]},
+  "return.occult": {"section":"visitor.v1","role":"voice","text":"{result} Would you still want one to remember the other?","next":["v.again","v.switch","v.keep"]},
+  "boon.occult.v1": {"section":"visitor.v1","role":"boon","text":"Choose a bond for each body. At zero Condition a part can’t act, but still counts while both are in view and its partner works.","next":[],"recall":"try.occult","boon":"Occult"},
+  "v.promise": {"section":"visitor.v1","role":"voice","text":"If you want, we can make it stay. Show me what happens next time.","next":["v.remember","v.another"]},
+  "v.remember": {"section":"visitor.v1","role":"action","text":"Remember this","next":[]},
+  "v.another": {"section":"visitor.v1","role":"action","text":"Try another answer","next":[]},
+  "v.again": {"section":"visitor.v1","role":"action","text":"Show me again","next":[]},
+  "v.switch": {"section":"visitor.v1","role":"action","text":"Something else","next":[]},
+  "v.keep": {"section":"visitor.v1","role":"action","text":"Keep this ability","next":["boon.mask.v1","boon.ghost.v1","boon.glitch.v1","boon.occult.v1"]},
+  "v.silence": {"section":"visitor.v1","role":"action","text":"Don’t call me again","next":[]}
 };
 window.PLEB_ATLAS_SECTIONS = {
   "first": {
@@ -669,6 +704,10 @@ window.PLEB_ATLAS_SECTIONS = {
   "after": {
     "round": 6,
     "title": "Meeting again"
+  },
+  "visitor.v1": {
+    "round": 1,
+    "title": "What they missed"
   }
 };
 (() => {

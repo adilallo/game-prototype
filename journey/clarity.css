@@ -1,0 +1,240 @@
+/* Small equivalents of the rig's resource sockets. */
+.resource {
+  display:inline-block;
+  width:1.08em; height:1.08em;
+  vertical-align:-.18em;
+  margin-right:.25em;
+  fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round;
+}
+.quantity { display:inline-block; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.quantity.charge { color:#ffad8f; }
+.quantity.relief { color:#91f4d8; }
+.btn:is(:hover,:focus-visible) .quantity, .btn.fatal .quantity { color:inherit; }
+.spatial #app .status .bill .n, #app > .gauge .meter-label {
+  position:static; clip-path:none; width:auto; height:auto; overflow:visible;
+  font:550 13px/1 var(--title);
+}
+.spatial #app .status .bill { min-height:44px; }
+.spatial #app .status .pip.mark { outline:1px solid currentColor; outline-offset:1px; }
+.spatial #app .status .pip.cap { border:2px solid currentColor; border-radius:2px; }
+#app dialog.bill-rule {
+  width:min(350px,92vw); color:var(--snow); background:#201428;
+  border:1px solid var(--gold); border-radius:18px; padding:18px;
+}
+.bill-rule h2 { margin:0; font:500 23px var(--title); }
+.bill-rule p { line-height:1.45; }
+.bill-rule .btn { min-height:44px; }
+#app > .gauge .goal { position:static; margin-left:auto; transform:none; }
+#app > .gauge .distance { color:var(--liquid); font:600 13px var(--title); }
+#app > .gauge .g-next { font-size:17px; color:var(--ice); }
+#app[data-lesson] .distance { display:none; }
+
+/* The single active turn owns the real flow buttons and dice. */
+.spatial #app > .turnbox {
+  position:relative; z-index:5;
+  flex:none; display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+  width:min(610px,97vw); gap:4px 16px; margin:0 auto;
+  padding:6px 10px; border:none; border-radius:18px;
+  text-align:center; font:500 14px/1.25 var(--title);
+  background:linear-gradient(90deg,transparent,#160d20cc 18% 82%,transparent);
+  color:var(--snow); text-shadow:var(--shade);
+}
+#app > .turnbox .eyebrow {
+  width:100%; margin:0; letter-spacing:normal; text-transform:none; font:inherit; color:var(--gold);
+}
+.turnbox .decision { margin-left:10px; color:var(--snow); font-weight:650; }
+.turnbox small { margin-left:6px; color:inherit; font:inherit; }
+#app > .turnbox :is(.prices,.checks,.aim) { margin:0; display:inline-flex; align-items:center; gap:5px; }
+#app > .turnbox :is(.rolltoken,.checktoken,.concealed) {
+  margin:0; min-width:24px; padding:3px 5px; font-size:13px; text-shadow:none;
+}
+#app > .turnbox .rolltoken.gone { opacity:.85; }
+#app > .turnbox .outlook-value { width:100%; min-height:1.25em; margin:0; font-weight:650; color:var(--ice); }
+#app > .turnbox .receipt { font-size:12px; color:var(--ice); }
+#app > .turnbox:has(.outlook-value:not(:empty)) .receipt { display:none; }
+#app > .turnbox:has(.receipt) .outlook-value:empty { display:none; }
+.spatial #app > .turnbox :is(.beacon,.pickbar) {
+  position:static; transform:none; width:100%; max-width:none; margin:0;
+  display:flex; align-items:center; justify-content:center; gap:8px;
+}
+.spatial #app > .turnbox .pickbar { padding:0; }
+.spatial #app > .turnbox .beacon::after { display:none; }
+.spatial #app > .turnbox .beacon button.btn {
+  min-height:46px; padding:6px 14px; white-space:normal; gap:7px; flex-shrink:1;
+  border-radius:18px; max-width:480px; font-size:15px;
+}
+.spatial #app > .turnbox .beacon small {
+  margin:0; font:450 13px/1.25 var(--title); color:inherit; text-align:left;
+}
+.turnbox .beacon button + button { border-style:dashed; }
+.turnbox .beacon button[data-key=end] { border-color:var(--gold); }
+.turnbox .beacon button:not(:only-child)::after { display:none; }
+.spatial #app .beacon [data-key=begin] small { color:inherit; font:450 13px/1.2 var(--title); }
+#app > .turnbox[aria-busy] .beacon { visibility:hidden; }
+.spatial #app:has(> .turnbox) .road .scene:has(.stage > .flow:empty:only-child) { visibility:hidden; }
+@media (min-width:940px) {
+  .spatial #app:has(> .turnbox) .status .meters {
+    position:fixed; left:var(--margin); top:71px; flex-direction:column; gap:0;
+  }
+  .spatial #app:has(> .turnbox) .status .bill { justify-content:space-between; width:204px; }
+  .spatial #app:has(> .turnbox) .status .bill .k { margin-right:auto; }
+  .spatial #app:has(> .turnbox) > .status { padding:0; }
+  .spatial #app > .turnbox { width:min(610px,53vw); }
+}
+.spatial #app:has(.road) > .insight {
+  position:fixed; margin:0; right:auto; z-index:6;
+  background:linear-gradient(150deg,#301e31f7,#120b1bef);
+  box-shadow:0 6px 28px #11091580; border:1px solid #eabc7b85;
+  border-bottom:2px solid var(--gold); border-radius:18px;
+  padding:14px 16px; overscroll-behavior:contain;
+}
+.spatial .rig .lit .socket { outline:2px solid var(--gold); outline-offset:2px; }
+.spatial #app .insight .dismiss { height:44px; width:44px; right:0; }
+.spatial #app .insight h2 { font-size:25px; margin:0 26px 5px 0; }
+.spatial #app .insight .card-top { margin:0; }
+.spatial #app .insight .part-stats { color:var(--ice); font:550 14px/1.35 var(--title); }
+.spatial #app .insight .card-actions { margin-top:6px; }
+.spatial #app .insight .card-actions .btn { min-height:44px; white-space:normal; background:#42283c; color:var(--snow); }
+.spatial #app .insight .card-actions .btn:hover { background:#613d50; }
+.spatial #app .insight .card-actions .btn.fatal { background:#7b243c; color:white; }
+.spatial #app .insight .card-actions .btn.fatal .cost.fatal { color:white; font-weight:bold; }
+.spatial #app .insight .card-actions .btn :is(small,.cost) {
+  display:block; margin:0; padding:0; background:none; white-space:normal;
+  color:var(--ice); font:500 14px/1.35 var(--title);
+}
+.spatial #app .insight .card-actions .btn small { font-size:12px; }
+.spatial #app .insight .threshold { display:block; margin-top:3px; }
+.spatial #app .insight .text { line-height:1.25; margin-block:5px; }
+#app .insight .object-note { margin-top:4px; min-height:32px; }
+#app .settled .quantity { margin-top:8px; font-size:20px; }
+#app .settled p { margin:6px 0; }
+#app .settled details { margin-top:10px; }
+#app .settled details summary, #app .settled .ask {
+  display:block; text-align:left; width:100%; cursor:pointer;
+  background:none; color:var(--ice); border:0; border-top:1px solid #ffdbad40;
+  padding:12px 5px; min-height:44px; font:500 16px/1.25 var(--title);
+}
+.settled summary::before { content:'▸ '; color:var(--gold); }
+.settled details[open] > summary::before { content:'▾ '; }
+.settled summary svg { width:34px; height:34px; vertical-align:middle; }
+.settled footer { padding:8px 0; }
+#app .settled footer .btn { background:var(--gold); color:var(--ink); min-height:48px; border-radius:30px; width:100%; }
+#app .settled .roll-detail { padding-left:22px; }
+@media (max-width:939px) {
+  .spatial #app .status .meters { flex-wrap:nowrap; }
+  .spatial #app .status .bill { flex-wrap:wrap; justify-content:center; width:30vw; max-width:128px; gap:3px; }
+  .spatial #app .status .bill .pips { order:3; flex-basis:58px; gap:5px; }
+  .spatial #app .status .bill .n { font-size:11px; }
+  .spatial #app .status .bill .k { letter-spacing:normal; }
+  #app > .gauge .g-nums { gap:5px; }
+  #app > .gauge .meter-label, #app > .gauge .distance { font-size:11px; }
+  #app > .gauge .g-next { font-size:13px; }
+  .spatial #app > .turnbox { font-size:12px; gap:3px 7px; padding:4px 2px; }
+  .spatial #app > .turnbox .beacon button.btn { padding:5px 9px; gap:4px; font-size:14px; }
+  .spatial #app > .turnbox .beacon small { font-size:12px; }
+  .spatial #app > .turnbox .beacon button::before { display:none; }
+  .spatial #app:has(.road) > .insight { padding:9px 12px; }
+  .spatial #app .insight h2 { font-size:20px; }
+  .spatial #app .insight :is(.part-stats,.text) { font-size:13px; }
+  .spatial #app .insight .card-actions { margin:4px 0 0; }
+
+}
+@media (max-width:939px) and (max-height:510px) {
+  .spatial #app > .turnbox { width:49vw; margin:0; }
+  .spatial #app:has(> .turnbox) > .status .meters { position:fixed; right:6px; top:48px; width:47vw; gap:0; }
+  .spatial #app:has(> .turnbox) .status .bill { width:33%; }
+  .spatial #app:has(> .turnbox) .status .bill .k { font-size:9px; }
+  .spatial #app:has(> .turnbox) .rig .rack.active { left:25%; --pitch:calc(47vw / var(--slots)); --size:min(13svh,var(--pitch)); }
+  .spatial #app:has(> .turnbox) .rig .rack:is(.hand,.reserve) { top:auto; bottom:6px; }
+  .spatial #app:has(> .turnbox) .rig .rack.hand { left:52%; }
+}
+#app > .turnbox .eyebrow { display:block; }
+#app > .turnbox .receipt .eyebrow { display:inline; }
+#app > .gauge .g-next { display:none; }
+#app:has(> .turnbox) .book-control { top:5px; left:calc(var(--margin) + 52px); }
+#app:has(> .turnbox) .book-label { display:none; }
+#app > .turnbox .checks { flex-wrap:wrap; justify-content:center; }
+#app > .turnbox .checks .aim { text-align:left; }
+.spatial #app:has(> .turnbox) .insight .card-actions .btn { padding:6px 9px; }
+.spatial #app:has(> .turnbox) .insight .card-actions .btn small { display:inline; }
+.spatial #app:has(> .turnbox) .insight .card-actions .btn small::after { content:' · '; }
+.spatial #app:has(> .turnbox) .insight .threshold { font-size:12px; }
+@media(max-width:939px) and (min-height:511px) {
+  .spatial #app:has(> .turnbox) .rig .rack:is(.hand,.reserve) { top:70svh; --pitch:max(44px,11.5vw); }
+  .spatial #app:has(> .turnbox) .rig .rack-title { top:-14px; }
+}
+@media(max-width:939px) and (max-height:660px) {
+  .spatial #app:has(> .turnbox) .insight .role { display:none; }
+  .spatial #app:has(> .turnbox) .insight .card-top:empty { display:none; }
+  .spatial #app:has(> .turnbox) .insight .card-actions .btn { font-size:14px; padding:4px; margin:0; }
+  .spatial #app:has(> .turnbox) .insight .card-actions .btn .cost { font-size:12px; }
+  .spatial #app:has(> .turnbox) .insight .flags { margin:1px 0; }
+  .spatial #app:has(> .turnbox) .insight .text { margin:0; }
+  .spatial #app:has(> .turnbox) .insight h2 { font-size:18px; margin-bottom:1px; }
+  .spatial #app:has(> .turnbox) .insight .part-stats { font-size:12px; }
+  .spatial #app:has(> .turnbox) .rig .rack-title { display:none; }
+}
+@media(max-width:939px) and (max-height:510px) {
+  .spatial #app:has(> .turnbox) .rig .rack:is(.hand,.reserve) { bottom:3px; --pitch:44px; }
+  .spatial #app:has(> .turnbox) .rig .rack.active { bottom:3px; }
+}
+
+.spatial #app > .turnbox .beacon small { text-wrap:balance; }
+#app > .turnbox .receipt { width:100%; }
+#app:has(.pickbar) > .beacon { display:none; }
+#app .settled .review-detail .quantity { margin:0; font-size:14px; }
+@media(max-width:939px) and (min-height:511px) {
+  .spatial #app:has(> .turnbox) .status .bill {
+    display:grid;
+    grid-template-columns:auto auto;
+    grid-template-rows:14px 12px;
+    column-gap:5px;
+    align-content:center;
+  }
+  .spatial #app:has(> .turnbox) .status .bill .pips {
+    grid-column:1/-1; width:58px; justify-self:center;
+  }
+  .spatial #app:has(> .turnbox) .insight .role { display:none; }
+  .spatial #app:has(> .turnbox) .insight .card-top:has(.role:only-child) { display:none; }
+}
+@media(max-width:939px) and (min-height:511px) and (max-height:660px) {
+  .spatial #app:has(> .turnbox) .status { order:-1; }
+  .spatial #app:has(> .turnbox) .top { order:-3; }
+  .spatial #app:has(> .turnbox) > .gauge { order:-2; }
+  .spatial #app:has(> .turnbox) .status .bill { min-height:33px; padding:0; }
+
+  .spatial #app:has(> .turnbox) .rig .rack.active { bottom:7px; }
+
+  .spatial #app:has(> .turnbox) .insight .card-actions .btn { line-height:1.1; }
+  .spatial #app:has(> .turnbox) .insight .card-actions .btn .cost { line-height:1.18; }
+  .spatial #app:has(> .turnbox) .insight .flag { padding:0; background:none; color:var(--gold); }
+  .spatial #app:has(> .turnbox) .insight .flags { margin:0; }
+  .spatial #app:has(> .turnbox) .insight { padding-block:5px; }
+}
+
+@media(max-width:939px) and (max-height:660px) {
+  .spatial #app:has(> .turnbox) .insight .card-actions .cost .quantity { font-size:11px; }
+  .spatial #app:has(> .turnbox) .insight .flags { display:inline; }
+  .spatial #app:has(> .turnbox) .insight .text { display:inline; }
+  .spatial #app:has(> .turnbox) .insight .part-stats { display:block; }
+  .spatial #app:has(> .turnbox) .insight .flag { margin-left:4px; font-size:11px; }
+}
+@media(max-width:939px) {
+  .spatial #app .status .meters::before { inset-inline:0; }
+  .spatial #app > .turnbox .beacon small { text-align:center; text-wrap:pretty; }
+}
+@media(max-width:665px) and (max-height:510px) {
+  #app > .gauge { width:41vw; left:46%; }
+  #app > .gauge .distance { white-space:nowrap; }
+  .spatial #app .status .credit .k { position:absolute; clip-path:inset(50%); }
+  .offline #app .status .credit .symbol { display:block; width:18px; height:18px; border:2px solid var(--gold); border-radius:50%; }
+}
+
+.spatial #app > .turnbox .beacon button:not(:only-child) {
+  display:grid; gap:2px; flex:1; padding:5px;
+}
+.spatial #app > .turnbox .beacon button:not(:only-child)::before { display:none; }
+.spatial #app > .turnbox .beacon button:not(:only-child) small { text-align:center; }
+@media(max-width:939px) and (min-height:511px) {
+  .offline #app:has(> .turnbox) .presence.assistant { top:60%; }
+}
