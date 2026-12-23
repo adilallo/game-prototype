@@ -46,7 +46,7 @@ function menuFor(top) {
 function explainTest(stage, info, view) {
   const tests = window.PLEB_DATA.TESTS;
   const cue = stage.querySelector(':scope > .cue');
-  const guide = testGuide(view.test, tests, view.parts, window.PLEB_ICON);
+  const guide = testGuide(view.test, tests, view.parts, window.PLEB_ICON, view.turns);
   const rule = document.createElement('p');
   rule.className = 'test-rule';
   rule.textContent = guide?.description || tests[view.test].cue;

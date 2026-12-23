@@ -241,29 +241,29 @@
     membrane: 'You put the Reciprocal Membrane in the way of a check. I see you’re willing to take a hit for the others.',
     relay: 'You put the Reciprocal Relay to work for the other parts. I like the way you spread the gains around.',
     lung: 'You started the Reciprocal Lung so it could earn a share of the others’ work. A very economical arrangement.',
-    valve: 'Your Refusal Valve turned down a charge. I’ll have to allow for your objections.',
-    clutch: 'Your Severance Clutch saved a turn when you held back. Even your time off can be put to work.',
-    plate: 'Your Archive Plate prevented a loss. I see how much you can save by keeping things as they are.',
-    vault: 'Your Pharmacopeia Vault kept a dose you’d already taken. I like to see a little put aside.',
-    bud: 'You used a rest to mend your parts with the Resting Bud. I see I can leave some of your care to you.',
-    tender: 'You used the Tender Engine to ask the market for another price. I see you’re prepared to bargain.',
+    valve: 'You set the Refusal Valve to turn down a charge. I’ll have to allow for your objections.',
+    clutch: 'You saved an action with the Severance Clutch. I’ll keep it for a later turn.',
+    plate: 'You covered the market and the check with the Archive Plate. I see how much you can save by keeping things as they are.',
+    vault: 'You set the Pharmacopeia Vault to keep a dose. I like to see a little put aside.',
+    bud: 'You used the Resting Bud to mend your parts. I see I can leave some of your care to you.',
+    tender: 'You used the Tender Engine to keep the better price. I see you’re prepared to bargain.',
     metabolic: 'You used the Metabolic Reserve to protect yourself. I see you’re willing to pay for a little care.',
     shunt: 'You used the Burden Shunt to decide where a check would land. I see I can trust you to choose who pays.',
-    transit: 'You chose your own stop with the Transit Joint. I see you can make arrangements without me.',
+    transit: 'You gave up some of the Joint’s Value so another part could act again.',
     testament: 'You gave up a part to make the Testament Gland worth more. You have an eye for what a loss can leave you.'
   };
 
   // A swap shows what the assistant expects, before the player has done it.
   const prospects = {
     eye: 'borrow to raise your value', payroll: 'pay for the privilege of working',
-    furnace: 'turn your own wear and tear into earnings', cortex: 'set a price yourself',
+    furnace: 'turn your own wear and tear into earnings', cortex: 'fix the price for every part action',
     governor: 'veto a check', membrane: 'take a hit for the other parts',
     relay: 'share the gains around', lung: 'collect a share of the others’ work',
-    valve: 'refuse a charge', clutch: 'put a day off to work later',
-    plate: 'prevent a loss', vault: 'keep a dose even after taking it',
-    bud: 'put a rest to good use mending your parts', tender: 'ask the market for another price',
-    metabolic: 'protect and mend yourself in the same turn', shunt: 'choose who takes the hit',
-    transit: 'choose your next stop without me', testament: 'turn one part’s destruction into another’s gain'
+    valve: 'refuse a charge', clutch: 'save an action for later',
+    plate: 'block market losses and checks', vault: 'keep a dose even after taking it',
+    bud: 'mend your parts', tender: 'ask the market for another price',
+    metabolic: 'protect and mend yourself in the same turn', shunt: 'take a part’s Value and let it take the hit',
+    transit: 'give another part a second use', testament: 'turn one part’s destruction into another’s gain'
   };
 
   function renaming(s) {
@@ -339,7 +339,7 @@
         if (dose === 'absolution')
           return turn(`After Absolution, your ${E.BILL_NAMES[bill]} is down to ${s.bills[bill]}.`, 'dose','goal');
         if (dose === 'insulation')
-          return turn('Insulation will stop this turn’s check. The market can still change what your parts are worth.', 'dose','test','goal');
+          return turn('Insulation blocks every check this turn, once per test. The market still moves.', 'dose','test','goal');
         if (dose === 'minute')
           return turn('Borrowed Minute gives you time to use one more part this turn.', 'dose','test','goal');
         if (dose === 'redline') {

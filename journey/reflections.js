@@ -36,9 +36,9 @@
     for (const id of ids.split(' ')) findings.set(id, {subject, level, thought});
   }
   finding('heard', 1, 'fall.unknown fall.missed fall.taken fall.bill', 'The voice wanted to know what the System missed about me.');
-  finding('name', 1, 'try.mask', 'On a copy, a different name doubled the printed value. My result stayed the same.');
+  finding('name', 1, 'try.mask', 'When I used the copy, its Value counted twice.');
   finding('record', 1, 'try.ghost', 'I saw a check pass over a copy. Its work still counted.');
-  finding('cost', 1, 'try.glitch', 'The voice showed me a copy doing the work twice for a single payment.');
+  finding('cost', 1, 'try.glitch', 'The copy gave me two more actions before the check.');
   finding('parts', 1, 'try.occult', 'In a pair of copies, one kept the other in the count even after it broke.');
   finding('heard', 2, 'v.promise', 'I can ask the voice to remember a change and come back after another test.');
   finding('heard', 3, 'echo.mask echo.ghost echo.glitch echo.occult', 'The voice remembered the change I asked it to keep in mind.');
@@ -68,7 +68,7 @@
   finding('privacy', 3, 'c.proof', 'When the voice goes quiet, I have no way to tell whether it’s still listening.');
   finding('surprise', 1, 'g.both g.reasonYes c.lessCertain', 'Even when the voice remembers what I said, it can be wrong about what I’ll do next.');
   finding('surprise', 2, 'g.hear', 'The voice only imagined going away. When I welcomed it back, it felt as if it had really left.');
-  finding('surprise', 2, 'glitch.surprise glitch.routine', 'The voice had seen the part work so many times that a second effect caught it by surprise.');
+  finding('surprise', 2, 'glitch.surprise glitch.routine', 'The voice had seen the part work so many times that the extra time caught it by surprise.');
   finding('surprise', 3, 'glitch.replay', 'We tried to repeat our first conversation. The voice surprised itself by changing the question.');
   finding('imagining', 1, 'c.permission occult.go', 'We were pretending I needed permission to leave. The voice meant it when it gave me permission.');
   finding('imagining', 2, 'c.nowBoth occult.singular', 'The voice spoke for me once. Now it includes itself when it wonders how far I’ll get.');

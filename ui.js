@@ -43,7 +43,8 @@
   const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
   const targetOf = a => (a.target !== undefined ? a.target : a.uid);
   const die = n => `<span class="die">${n}</span>`;
-  const ROLE = {producer: 'Producer', defender: 'Defender', support: 'Support'};
+  const roleName = role => clarity ? clarity.roleVerb(role) :
+    ({producer:'Producer',defender:'Defender',support:'Support'})[role];
   const BILLS = ['debt', 'offload', 'load'];
   // ---------- saving
   const read = (key, empty) => { if (trial) return empty; if (temporary) return memory.get(key) ?? empty; try { return JSON.parse(localStorage.getItem(key)) || empty; } catch (e) { return empty; } };
@@ -316,7 +317,7 @@
     const flow = ['begin', 'end-turn', 'continue', 'leave', 'service', 'walk', 't-go', 'sign-go'].includes(a.type);
     const cls = 'btn' + (flow ? ' primary' : '') + (fatal ? ' fatal' : '');
     if (a.choice !== undefined) {
-      return `<span class="choice${a.type === 'route' ? ' routes' : ''}"><span class="choice-label">${label}${cost}</span>` +
+      return `<span class="choice${a.type==='route' ? ' routes' : ''}"><span class="choice-label">${label+cost}</span>` +
         g.map((x, n) => {
           const detail = x.type === 'route' ? `<small>${esc(D.STOPS[x.to].service)}</small>` : '';
           return `<button class="${cls} small" data-key="${esc(key)}" data-n="${n}"${reading(x,clarity?.exchange(state,x,x.fatal,esc))}>${clarity && x.type==='dose' ? clarity.quantity(x.bill,-Math.min(state.bills[x.bill],2)) : esc(x.choice)}${detail}</button>`;
@@ -330,7 +331,8 @@
   // After the first point the remaining parts are optional second targets.
   const pickFrom = () => (picked === null ? current[picking] : current[picking].filter(a => a.heal && a.heal[0] === picked && a.heal.length > 1));
   const pickOf = a => (picked !== null ? a.heal[1] : targetOf(a));
-  const hearts = (on, max) => { let h = ''; for (let i = 1; i <= max; i++) h += `<i class="heart${i <= on ? ' on' : ''}"></i>`; return h; };
+  const hearts = (on,max) => Array.from({length:max},(_,i) =>
+    `<i class="heart${i<on?' on':''}">${clarity ? clarity.mark('cond') : ''}</i>`).join('');
   const partCost = d => d.work?.cost || d.act?.cost || d.free?.cost || (d.trigger?.wear ? {cond: d.trigger.wear} : null);
   function costTag(c, active = false) {
     const text = c ? E.costText(c) : '';
@@ -369,7 +371,7 @@
   const fx = kind => (fresh ? (state.fx || []).filter(x => x.kind === kind) : []);
 
   // ---------- this turn: what the player is shown before acting
-  function aimInfo(uid, guardSpent = false) {
+  function aimInfo(uid, guardSpent = false, dodged = false) {
     const t = state.test;
     const target = E.byUid(state, uid);
     const guard = guardSpent ? null : E.activeGuard(state), stop = E.turnStop(state);
@@ -380,6 +382,7 @@
     if (!target || !target.shown || !E.working(target)) return {text: 'The check has nowhere to land.', uid: null};
     const passed = guard && guard !== target, lands = passed ? guard : target;
     // The aim is shown as ever. aimed: where it points when it cannot land there.
+    if (!dodged && E.dodges(state,lands)) return {text:'Ghost · Misses '+E.def(lands).name,uid:null,aimed:lands.uid,dodged:true};
     if (boonKind(lands) === 'unseen') return {text: passed ? `${E.def(guard).name} will take the check, and it cannot land there.` : `The check is aimed at ${E.def(target).name}. It cannot land there.`, uid: null, aimed: lands.uid};
     if (passed) return {text: `${E.def(guard).name} will take the check.`, uid: guard.uid};
     if (t.variant === 'harvest') {
@@ -394,10 +397,9 @@
     const first = aimInfo(t.aim);
     const guard = E.activeGuard(state);
     // When the first hit will break the Membrane, show the second on its original part.
-    const protectedFirst = state.parts.some(p => p.shown && E.working(p) && E.def(p).trigger?.type === 'restore' &&
-      p.fired < (boonKind(p) === 'twice' ? 2 : 1));
+    const protectedFirst = state.parts.some(p => E.def(p).trigger?.type === 'restore' && E.availableCharge(p));
     const breaks = guard && first.uid === guard.uid && guard.cond === 1 && !protectedFirst;
-    return [first, aimInfo(t.second, breaks)];
+    return [first, aimInfo(t.second, breaks, first.dodged)];
   }
   function marketInfo() {
     const t = state.test, face = E.rollNow(t);
@@ -428,8 +430,9 @@
     const n = rollFace() * (E.def(p).market || 1);
     if (state.test.landed === p.uid) return rollToken(n, 'set');
     if (!rollOpen()) return '';
-    const action = current['act:' + p.uid]?.[0];
-    const proposed = clarity && action?.kind === 'name' ? action.face + t.mod : n;
+    const action = current['act:' + p.uid]?.[0] || (clarity && current['rest:' + p.uid]?.[0]);
+    const proposed = t.cortex || action?.kind === 'lock' ? (2 + t.mod) * (E.def(p).market || 1) :
+      clarity && action?.kind === 'name' ? action.face + t.mod : n;
     return (rollRest() === p.uid ? rollToken(n, 'rest') : '') + (current['work:' + p.uid] || action ? rollToken(proposed, 'maybe') : '');
   }
 
@@ -626,7 +629,7 @@
     const checks = incoming.filter(a => (a.uid ?? (clarity ? a.aimed : null)) === p.uid).length;
     if (checks) flags.push(['dark', state.test.variant === 'harvest' ? 'Harvest here' : checks === 2 ? 'Two checks here' : 'Check lands here']);
     if (incoming.some(a => a.aimed === p.uid)) flags.push(['mute', 'Check aimed here']);
-    if (!E.working(p)) flags.push(['bad', 'Broken']);
+    if (!E.working(p)) flags.push(['bad', p.collected ? 'Collected' : 'Broken']);
     if (p.armed && !p.spent && E.working(p) && testing && shown) flags.push(['good', 'Refusing']);
     if (!p.shown) flags.push(['dark', clarity ? 'In reserve · adds no Value' : 'Carried']);
     if (clarity && pickable && current[picking][0].type === 'swap') {
@@ -634,9 +637,17 @@
       const total = E.quote(E.apply(E.clone(state),swap));
       value += `<span class="swap-total">→ ${total} Value</span>`;
     }
-    if (p.spent && testing && shown && !(clarity && d.trigger)) flags.push(['mute', clarity ? 'Used earlier this test' : 'Used']);
+    if (p.spent && testing && shown && !(clarity && (d.trigger || d.act?.limited))) flags.push(['mute', clarity ? 'Used earlier this test' : 'Used']);
     if (p.bonus) flags.push(['good', `+${p.bonus} this body`]);
-    if (p.once && testing && shown) flags.push(['mute', 'Done this test']);
+    if (p.once && testing && shown && !(clarity && E.availableCharge(p))) flags.push(['mute', 'Done this test']);
+    const description = p.collected ? 'Harvest took this part. Its outline cannot heal or act.' : d.text;
+    const mirrored = testing && E.maskActive(state,p) && !off;
+    const boonHint = !window.PLEB_JOURNEY || !testing || !shown || off ? '' :
+      p.collected ? 'Occult · Still counts' :
+      p.boon==='mask' ? (mirrored ? 'Mask · Scores '+E.contribution(state,p) : 'Mask · Use to score twice') :
+      p.boon==='ghost' ? (state.test.dodged ? 'Ghost · Dodge spent' : 'Ghost · First hit misses') :
+      p.boon==='glitch' ? (state.test.refunded || p.played ? 'Glitch · Used' : 'Glitch · Two extra actions') :
+      p.bind && E.byUid(state,p.bind) ? 'Occult · Bound to '+E.def(E.byUid(state,p.bind)).name : '';
     let unavailable = testing && E.whyNot(state,p);
     if (clarity && unavailable && E.working(p)) {
       const price = E.priceOf(state,{type:d.work ? 'work' : 'act',uid:p.uid});
@@ -644,15 +655,18 @@
         unavailable = 'Too worn · Leave 1 Condition';
     }
     const active = clarity && !state.over && state.phase === 'act' && shown;
-    const auto = active && !current['rest:'+p.uid] ? clarity.effect(state,p) : '';
+    const offered = current['work:'+p.uid] || current['act:'+p.uid] || current['rest:'+p.uid];
+    const auto = active && !offered && !lesson ? clarity.effect(state,p,unavailable) : '';
+    if (auto) unavailable = '';
     const ends = clarity && pickable && pickFrom().find(a => pickOf(a) === p.uid)?.fatal;
-    const printed = active && !d.trigger?.wear ? '' : costTag(partCost(d), shown && E.working(p));
-    return `<div class="${cls}" data-part="${p.uid}"${window.PLEB_JOURNEY ? ` data-model="${p.id}" data-contribution="${now}"` : ''}${p.bind ? ` data-bond="${p.bind}"` : ''}${pickable ? ` data-pick="${p.uid}"` : ''}>` +
+    const printed = active ? '' : costTag(partCost(d), shown && E.working(p));
+    return `<div class="${cls}" data-part="${p.uid}"${window.PLEB_JOURNEY ? ` data-model="${p.id}" data-contribution="${now}"${mirrored?' data-mirrored=""':''}${p.collected?' data-collected=""':''}${p.boon==='ghost' && testing && !state.test.dodged?' data-dodge=""':''}` : ''}${p.bind ? ` data-bond="${p.bind}"` : ''}${pickable ? ` data-pick="${p.uid}"` : ''}>` +
       rollOn(p) + (checks ? checkToken('rest', state.test.strength, checks) : '') +
-      `<div class="card-top"><span class="role">${signOf(d.family)}${ROLE[d.role]}</span>${printed}</div>` +
+      `<div class="card-top"><span class="role">${signOf(d.family)}${roleName(d.role)}</span>${printed}</div>` +
       `<div class="name">${esc(d.name)}${levelTag(p.lv)}</div>` +
       `<div class="nums"><span class="value">${value}</span>${sketch(p.id)}<span class="hearts" role="img" aria-label="${p.cond} of ${p.max} Condition" title="Condition">${hearts(p.cond, p.max)}</span></div>` +
-      `<div class="text">${esc(d.text)}</div>${auto?`<div class="trigger">${auto}</div>`: ''}${ends?'<span class="ends">Ends this run</span>':''}` + changeLines(p) +
+      `<div class="text">${esc(description)}</div>${auto?`<div class="trigger">${auto}</div>`: ''}${ends?'<span class="ends">Ends this run</span>':''}` + changeLines(p) +
+      (boonHint ? `<div class="change boon-hint">${esc(boonHint)}</div>` : '') +
       (families && p.boon ? `<div class="change boon-effect"><b>Boon</b> ${esc(D.BOONS[p.boon].text)}</div>` : '') +
       (flags.length ? `<div class="flags">${flags.map(f => `<span class="flag ${f[0]}">${esc(f[1])}</span>`).join('')}</div>` : '') +
       `<div class="card-actions">${buttons(a => a.at === 'part' && a.uid === p.uid)}${unavailable ? `<span class="na">${esc(unavailable)}</span>` : ''}` +
@@ -662,7 +676,7 @@
   function offerCard(rec, cond, actions, gone) {
     // A part you do not hold yet already has what its sign carries, and what is kept for its kind.
     const pd = D.PARTS[rec.id], held = {id: rec.id, bonus: 0, lv: E.level(state, rec.id), changes: E.keptChanges(state, rec.id), boon: state.way.boons[pd.family] || null};
-    return `<div class="card ${pd.role}${gone ? ' gone' : ''}${lookOf(pd.family)}" data-card="${rec.id}"><div class="card-top"><span class="role">${signOf(pd.family)}${ROLE[pd.role]}</span>${costTag(partCost(pd))}</div><div class="name">${esc(pd.name)}${levelTag(held.lv)}</div>` +
+    return `<div class="card ${pd.role}${gone ? ' gone' : ''}${lookOf(pd.family)}" data-card="${rec.id}"><div class="card-top"><span class="role">${signOf(pd.family)}${roleName(pd.role)}</span>${costTag(partCost(pd))}</div><div class="name">${esc(pd.name)}${levelTag(held.lv)}</div>` +
       `<div class="nums"><span class="val">${E.baseValue(held)}</span>${sketch(rec.id)}<span class="hearts" role="img" aria-label="${cond} of ${pd.cond} Condition" title="Condition">${hearts(cond, pd.cond)}</span></div>` +
       `<div class="text">${esc(pd.text)}</div>${changeLines(held)}<div class="card-actions">${actions}</div></div>`;
   }
@@ -691,9 +705,10 @@
       const landed = clarity && id === 'redline' && state.test?.settled && E.byUid(state,state.test.landed);
       const text = clarity && id === 'redline' && state.test?.settled ?
         (landed ? '+' + 2 * (E.def(landed).market || 1) + ' Value → ' + E.def(landed).name : 'No recipient for this boost.') : d.text;
+      const spent = d.once && state.test?.dosed;
       const covered = id === 'insulation' && !state.over && state.phase === 'act' && E.turnStop(state);
       html += `<div class="card small dose"${window.PLEB_JOURNEY ? ` data-model="${id}"` : ''}><div class="card-top"><span class="role">Dose</span>${clarity && current[key] ? '' : costTag({load: 1}, true)}</div><div class="name">${esc(d.name)}</div><div class="text">${esc(text)}</div>` +
-        `<div class="card-actions">${current[key] ? button(key) : covered ? 'Already protected this turn' : clarity && state.phase === 'act' && id === 'recovery' ? 'No damaged part.' : ''}</div></div>`;
+        `<div class="card-actions">${current[key] ? button(key) : spent ? 'Used this test' : covered ? 'Already protected this turn' : clarity && state.phase === 'act' && id === 'recovery' ? 'No damaged part.' : ''}</div></div>`;
     });
     return html + '</div></section>';
   }
@@ -720,6 +735,8 @@
     const prices = l.prices.map(n => `<b class="${n < 0 ? 'loss' : n > 0 ? 'gain' : ''}">${signed(n)}</b>`).join(' ');
     const landed = D.PARTS[l.on]?.name;
     const hits = (l.hits || []).map(hit => {
+      if (hit.dodged) return 'Ghost · Miss';
+      if (hit.collected) return hit.name+' · Still counts';
       if (hit.removed) return hit.name + ' taken';
       if (!hit.lost) return 'Check stopped';
       const target = hit.name === landed && l.hits.length === 1 ? '' : hit.name + ' ';
@@ -750,9 +767,13 @@
       const seams = !t || t.result || lesson?.step==='finish' ? '' : Array.from({length:t.turns},(_,i)=>{
         const n=i+1, done=t.quotes[n]!=null;
         const detail = done && window.PLEB_GUIDE?.detail ? window.PLEB_GUIDE.detail(t,n,esc) : '';
-        return `<button class="stitch ${done?'done':n===t.turn?'now':''}" aria-label="Turn ${n} of ${t.turns}"${done?'':' disabled'}>${detail?'<template>'+detail+'</template>':''}</button>`;
+        const now = n===t.turn && !done;
+        const reading = `Turn ${n} of ${t.turns} · ${now?'Current turn':done?'Complete':'Upcoming'}` +
+          (n===t.turns?' · Reach the gold arrows after this check.':'');
+        return `<button class="stitch ${done?'done':now?'now':''}" aria-label="${reading}"${now?' aria-current="step"':''} data-reading="${reading}">${detail?'<template>'+detail+'</template>':''}</button>`;
       }).join('');
-      return `<div class="gauge" data-q="${q}" data-target="${target}" data-max="${1.25*target}">
+      const mirror = t && state.parts.find(p=>E.maskActive(state,p) && E.counts(state,p));
+      return `<div class="gauge"${mirror?' data-mirror="'+E.partValue(state,mirror)+'"':''} data-q="${q}" data-target="${target}" data-max="${1.25*target}">
         <div class="seams">${seams}</div><button class="vital" aria-label="Value ${q} · Target ${target}"></button></div>`;
     }
     const max = gaugeMax(q, target), pc = n => (Math.max(0, Math.min(n, max)) / max * 100).toFixed(1);
@@ -793,7 +814,7 @@
     return list.map(a => `<span class="aim">${a.uid != null ? checkToken() : ''}${esc(a.text)}</span>`).join('');
   }
   function practiceBoons() {
-    const options = ['No boon', 'Double printed value', 'Checks cannot land', 'Acts twice', 'Bind to another part'];
+    const options = clarity ? ['No boon','Mask · Score twice after use','Ghost · First hit misses','Glitch · Two extra actions','Occult · Bind two parts'] : ['No boon', 'Double printed value', 'Checks cannot land', 'Acts twice', 'Bind to another part'];
     const select = (name, label, labels, active) => `<select name="${name}" aria-label="${label}">${labels.map((v,i) =>
       `<option value="${i}"${i === active ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
     return `<form class="practice-boon" method="get">
@@ -822,9 +843,10 @@
           state.parts.filter(p=>p.shown && E.working(p) && t.field[p.uid]!=null).map(p=>E.def(p).name+' roll '+signed(E.fieldRoll(t,p.uid))).join('. ') :
           'Roll ' + signed(rollFace()) + (t.settled ? ' landed' : '');
         const summary = [`Turn ${t.turn} of ${t.turns}. Value ${q}, target ${t.target}. Credit ${state.credit}.`,market,
-          visible ? plan?.uncertain ? 'Target may shift' : plan?.check : ''].filter(Boolean).join(' ');
+          t.cortex ? 'Part actions roll +2. Hold rolls normally.' : '',
+          t.extra ? t.extra+' extra actions left this turn.' : '', visible ? plan?.uncertain ? 'Target may shift' : plan?.check : ''].filter(Boolean).join(' ');
         const hidden = !visible ? ` data-veiled=""${t.variant==='pressure'?' data-strength="'+t.strength+'"':''}${t.variant==='falling' && t.previous!==null?' data-standing="'+signed(t.previous)+'"':''}` : '';
-        html += `<div class="turnbox"${hidden}${t.settled?' data-landed=""':''}>
+        html += `<div class="turnbox" data-extra="${t.extra || 0}"${hidden}${t.settled?' data-landed=""':''}>
           <div class="spoken" tabindex="0" role="status" aria-atomic="true">${esc(summary)}</div>
           <div class="prices" aria-hidden="true">${turnMarket(t)}</div>
           <div class="checks" aria-hidden="true">${turnChecks(t)}</div></div>`;
@@ -1328,8 +1350,17 @@
     else if (state.phase === 'stop') stage = stopStage();
     else stage = testStage(resultOpen);
     const PICK = {hold: 'Choose the part to heal.', aim: 'Choose where the check lands.', swap: 'Choose the part it replaces.', transit: 'Choose the part it replaces.', act: 'Choose the part to destroy.', dose: 'Choose the part to heal.', bind: 'Choose the part it binds to.'};
-    if (clarity) Object.assign(PICK,{swap:'Choose a part to replace.',act:'Choose a part to destroy.',dose:'Choose a damaged part.'});
-    const pickBar = picking ? `<div class="pickbar">${picked !== null ? `<button class="btn primary" data-ui="finish-heal">Heal 1 and hold</button> or choose another heal.` : PICK[current[picking][0].type] || 'Choose a part.'} <button class="btn quiet" data-ui="cancel">Cancel</button></div>` : '';
+    if (clarity) Object.assign(PICK,{aim:'Pick who takes the hit. Shunt takes their Value.',swap:'Choose a part to replace.',act:'Choose a part to destroy.',dose:'Choose a damaged part.'});
+    const pickAction = picking && current[picking][0];
+    if (clarity && pickAction?.kind === 'inherit') {
+      const spare=state.parts.find(q=>q.uid!==pickAction.uid && !E.counts(state,q));
+      if (spare) PICK.act='Destroy one. '+E.def(spare).name+' costs no Value.';
+    }
+    const prompt = pickAction?.kind === 'refresh' ? 'Choose a used part to ready.' :
+      pickAction?.kind === 'aim' ? PICK.aim :
+      pickAction?.kind === 'rest' ? 'Choose a part to heal.' : PICK[pickAction?.type] || 'Choose a part.';
+    const finish = clarity ? 'Finish healing' : 'Heal 1 and hold';
+    const pickBar = picking ? `<div class="pickbar">${picked !== null ? `<button class="btn primary" data-ui="finish-heal">${finish}</button> or choose another heal.` : prompt} <button class="btn quiet" data-ui="cancel">Cancel</button></div>` : '';
     // At a turning the System's strip is not drawn: no Credit, no bills. Its name for you stays.
     const away = !state.over && state.phase === 'turning';
     const firstHeap = state.intro && state.phase === 'stop';
@@ -1454,7 +1485,10 @@
     const b = pointed || (window.PLEB_JOURNEY && !picking && window.PLEB_VIEW?.selectedAction?.());
     const k = b ? b.dataset.key : '';
     const proposal = b && current[k]?.[Number(b.dataset.n || 0)];
-    const uid = (!clarity || (proposal && !proposal.fatal && E.sees(lesson?.sample || state))) && /^(work|act):/.test(k) ? k.split(':')[1] : null;
+    // Picking a recipient doesn't change which part took the action.
+    const actor = clarity && picking ? current[picking]?.[0] : proposal;
+    const uid = actor && ['work','act'].includes(actor.type) &&
+      (!clarity || (!actor.fatal && E.sees(lesson?.sample || state))) ? String(actor.uid) : null;
     app.querySelectorAll('.roll-here').forEach(c => c.classList.remove('roll-here'));
     app.classList.toggle('roll-away', uid !== null);
     app.classList.toggle('roll-stay', k === 'hold');
@@ -1463,7 +1497,8 @@
     if (!lesson && showing() && t.variant === 'open' && !t.settled) {
       for (const token of app.querySelectorAll('.card > .field')) {
         const cardUid = Number(token.parentElement.dataset.part);
-        const n = proposal?.kind === 'name' && proposal.uid === cardUid && !proposal.fatal
+        const n = uid === String(cardUid) && (t.cortex || actor?.kind === 'lock') ? 2 + t.mod :
+          proposal?.kind === 'name' && proposal.uid === cardUid && !proposal.fatal
           ? proposal.face + t.mod : E.fieldRoll(t, cardUid, uid === null ? t.aim : Number(uid));
         token.textContent = signed(n);
         token.className = 'rolltoken field ' + (n > 0 ? 'up' : n < 0 ? 'down' : 'flat');
@@ -1471,7 +1506,9 @@
     }
     const card = picking && !e.target.closest?.('.face') && e.target.closest?.('[data-pick]');
     const choice = !b && card && pickFrom().find(a => String(pickOf(a)) === card.dataset.pick);
-    foresee(choice || (proposal?.pick && b.dataset.n === undefined ? null : proposal));
+    const finish = picked!==null && e.target.closest?.('[data-ui="finish-heal"]') &&
+      current[picking]?.find(a=>a.heal?.length===1 && a.heal[0]===picked);
+    foresee(finish || choice || (proposal?.pick && b.dataset.n === undefined ? null : proposal));
     window.PLEB_VIEW?.refreshCounters?.();
   }
   if (window.PLEB_JOURNEY && window.PLEB_VIEW) window.PLEB_VIEW.preview = target => rollPoint({target});
@@ -1513,7 +1550,10 @@
       const wear = {};
       if (price.cond) wear[a.uid] = price.cond;
       if (valve) wear[valve.uid] = E.def(valve).trigger.wear;
-      return window.PLEB_VIEW.drawForecast(plan,rest,changes,wear);
+      // In Open Market, Cortex fixes Tender's own price but not its neighbors.
+      const reroll = a?.kind==='rebid' && E.sees(source) && !plan;
+      const locked = reroll && source.test.cortex ? String(a.uid) : null;
+      return window.PLEB_VIEW.drawForecast(reroll ? {reroll:true,locked} : plan,rest,changes,wear);
     }
     const pre = g.querySelector('.g-pre'), next = g.querySelector('.g-next');
     pre.style.width = '0'; next.textContent = ''; g.classList.remove('to-ok', 'to-miss');
@@ -1589,7 +1629,7 @@
     for (const roll of rolls) {
       const n = roll.n;
       if (window.PLEB_VIEW?.land?.({uid: roll.uid, label: signed(n), blocker: roll.blocker}, at)) continue;
-      fly((n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n), 'rolltoken ' + (n > 0 ? 'up' : n < 0 ? 'down' : 'flat'), app.querySelector(`[data-part="${roll.uid}"]`), '.value', at);
+      fly(clarity ? clarity.faceInk(signed(n),false) : signed(n), 'rolltoken ' + (n > 0 ? 'up' : n < 0 ? 'down' : 'flat'), app.querySelector(`[data-part="${roll.uid}"]`), '.value', at);
     }
     if (rolls.length) at += 650;
     const lost = new Map();
@@ -1605,14 +1645,15 @@
         if (!drawn) fly(emblem('harvest'), 'checktoken harvest', card, '.name', start, check.hit);
         if (card && check.removed) card.animate([{opacity:1}, {opacity:0, transform:'translateY(-12px)'}],
           {duration:320, delay:start+460, fill:'forwards'});
-      } else if (!drawn) fly(`−${check.n}<i class="heart on"></i>`, 'checktoken', card, '.hearts', start, check.hit);
+      } else if (!drawn) fly(clarity ? clarity.faceInk(signed(-check.n),true) : `−${check.n}<i class="heart on"></i>`, 'checktoken', card, '.hearts', start, check.hit);
       if (!card || !check.hit || check.removed) continue;
       const hearts = [...card.querySelectorAll(after ? '.hearts .heart.on' : '.hearts .heart:not(.on)')];
       if (after) hearts.reverse();
       const skip = lost.get(check.uid) || 0;
       for (const heart of hearts.slice(skip, skip + check.lost)) {
-        const frames = [{transform: 'rotate(45deg) scale(1)'}, {transform: 'rotate(45deg) scale(1.9)', background: '#b3402e'}, {transform: 'rotate(45deg) scale(1)'}];
-        if (drawn) {
+        const frames = clarity ? [{scale:1}, {scale:1.75,opacity:1}, {scale:1,opacity:after ? .3 : 1}] :
+          [{transform: 'rotate(45deg) scale(1)'}, {transform: 'rotate(45deg) scale(1.9)', background: '#b3402e'}, {transform: 'rotate(45deg) scale(1)'}];
+        if (drawn && !clarity) {
           frames[0].background = '#ff755f';
           frames[2].background = 'transparent';
         }

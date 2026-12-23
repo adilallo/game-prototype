@@ -6,7 +6,7 @@
     Yield: 'Get more value out of the turns you have.',
     Mandate: 'Change a market roll, stop a check or redirect it.',
     Mutual: 'One part can protect another, raise its value or gain value from its work.',
-    Exit: 'Pay up front, refuse a cost or choose the next service.',
+    Exit: 'Pay up front, refuse a cost or spend Value to ready a part.',
     Inheritance: 'Keep something you would lose or turn a loss into value.',
     Habitat: 'Spend or restore Condition.'
   };
@@ -69,7 +69,7 @@
     const missing = originals[reward].filter(id => !s.way.count[id]?.used);
     if (!missing.length) return '';
     if (window.PLEB_CONNECTED && missing.length===1 && ids.includes(missing[0])) {
-      const use=missing[0]==='valve' ? 'Let the Valve refuse a cost' : 'Use the '+D.PARTS[missing[0]].name;
+      const use='Use the '+D.PARTS[missing[0]].name;
       return use+' to earn '+D.PARTS[reward].name+'.';
     }
     if (missing.length === 1 && ids.includes(missing[0]))

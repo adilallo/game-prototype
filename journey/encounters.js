@@ -177,12 +177,11 @@
     const {part,second,enabled,resolved,track,sign} = sample;
     let reading;
     if (track === 'mask') reading = enabled ?
-      esc(sample.name) + ' · ' + sample.base + ' → ' + sample.value + ' printed value' :
+      esc(sample.name) + ' · ' + sample.base + ' → ' + sample.value + ' scored after use' :
       sample.base + ' printed value · Anonymous';
     if (track === 'ghost') reading = (!resolved ? 'Check pending' : sample.checked ? 'Checked' : 'Unchecked') +
-      ' · ' + sample.value + ' value' + (!sample.certifiable ? ' · Cannot be certified' : '');
-    if (track === 'glitch') reading = '1 use · ' +
-      (sample.gain ? '+' + sample.gain * sample.effects + ' value' : sample.effects + (enabled ? ' effects' : ' effect'));
+      ' · ' + sample.value + ' value' + (enabled ? ' · First hit misses' : '');
+    if (track === 'glitch') reading = enabled ? '1 use · Two more actions this turn' : 'Use a part';
     if (track === 'occult') reading = sample.condition + ' condition · ' + sample.counted +
       (sample.counted===1 ? ' part counts' : ' parts count') + ' · ' + sample.value + ' value';
     const pair = second ? ' &amp; ' + esc(D.PARTS[second].name) : '';

@@ -13,6 +13,7 @@
       bills = {...s.bills};
     const actor = E.byUid(s, a.uid),
       victim = E.byUid(s, a.target);
+    const transfer = a.kind==='aim' && victim && actor!==victim ? E.partValue(s,victim) : 0;
     const dose = a.type === 'dose' && s.doses[a.i];
     const stopped = a.type === 'end-turn' && E.turnStop(s);
     const before =
@@ -47,9 +48,9 @@
       const intro=s.way.channel.connected?.intro;
       if (intro?.learned && !intro.witnessed) {
         const seen = {
-          glitch:a.type==='work' && s.fx.some(e=>e.kind==='twice' && e.uid===actor.uid),
-          mask:!!s.name.own,
-          ghost:s.fx.some(e=>e.kind==='check' && !e.stopped && E.byUid(s,e.uid)?.boon==='ghost' && !e.hit),
+          glitch:s.fx.some(e=>e.kind==='burst'),
+          mask:s.parts.some(p=>E.maskActive(s,p) && E.counts(s,p)),
+          ghost:s.fx.some(e=>e.dodged),
           occult:s.fx.some(e=>e.kind==='check' && e.broke && E.byUid(s,e.uid)?.bind && E.counts(s,E.byUid(s,e.uid)))
         };
         if (seen[intro.learned]) intro.witnessed=true;
@@ -147,14 +148,21 @@
       note('dose:' + dose, text);
     }
     if (actor && a.at === 'part' && !s.over) {
-      const text =
-        part(actor.id) + (victim && a.kind === 'inherit' ? ' used ' + part(victim.id) : ' · ' + a.label);
+      const verb = ['work','act'].includes(a.type) ? window.PLEB_CLARITY.roleVerb(E.def(actor).role) : a.label;
+      const text = part(actor.id) + ' · ' + verb +
+        (victim && a.kind==='inherit' ? ' · Destroyed ' + part(victim.id) :
+          victim && a.kind==='refresh' ? ' · Readied ' + part(victim.id) :
+          transfer ? ' · Took ' + transfer + ' Value from ' + part(victim.id) :
+          a.kind==='lock' ? ' · Part rolls +2 this test' : '');
       note('part:' + actor.id, text + ' · Value ' + start + ' → ' + E.quote(s));
       if (a.again) note('again', text + ' · ' + actor.cond + ' Condition left.');
       if (a.kind === 'inherit' && !victim.shown) note('carry', text + ' from reserve.');
     }
     if (['work', 'act', 'hold'].includes(a.type)) {
-      (t.moves ??= []).push({id: actor?.id, type: a.type, spent: a.kind === 'inherit' ? victim.id : null});
+      (t.moves ??= []).push({id: actor?.id, type: a.type, spent: a.kind === 'inherit' ? victim.id : null,
+        ...(a.kind==='refresh' ? {readied:victim.id} : {}),
+        ...(transfer ? {transfer,from:victim.id} : {}),
+        ...(a.kind==='lock' ? {lock:true} : {})});
     }
     if (a.type !== 'end-turn') return s;
     const last = t.last;
@@ -164,7 +172,7 @@
         id: before.find((p) => p.uid === e.uid)?.id,
         blocker: e.stopped ? stopped : part(before.find((p) => p.uid === e.blocker)?.id),
         lost: e.lost || 0,
-        broke: e.broke,
+        broke: e.broke, dodged:e.dodged, collected:e.collected,
         ...(e.broke && E.counts(s,E.byUid(s,e.uid)) ? {counted:true} : {}),
         removed: !!e.removed
       }));
@@ -195,6 +203,7 @@
       const name = part(hit.id);
       if (hit.removed && t.variant === 'harvest')
         finding('harvest','taken',`The Harvest took ${name}. My value after the check was ${end}.`,name);
+      else if (hit.collected) finding('harvest','outline',name+' stayed in the count through its partner.',name);
       else if (hit.broke)
         finding('harm','broken',`${name} broke during the check. It still took up a place.`,name);
       else if (hit.lost)
@@ -227,7 +236,7 @@
         parts.push({
           key: 'doses',
           name: 'Doses',
-          text: 'Taking a dose costs 1 Load and leaves your action available.',
+          text: 'A dose normally costs 1 Load and leaves your action available.',
           icon: 'stop:dispensary'
         });
       }
@@ -249,7 +258,7 @@
               d.cond +
               '.' +
               (price ? ' Cost on use · ' + price + '.' : '')
-            : d.text + ' Costs 1 Load.';
+            : d.text + ' Normally costs 1 Load.';
         parts.push({key, name: d.name, text, icon: type === 'part' ? id : 'stop:dispensary'});
       }
     }

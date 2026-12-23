@@ -2,7 +2,7 @@ import {forecasts} from './settlement.js';
 
 // Circular coordinates increase clockwise from the left foot. Both channels
 // have the same scale, including the last fifth above the gate.
-export function crescent(value, target, projection) {
+export function crescent(value, target, projection, mirror=0) {
   const angle = n => 216 + Math.max(0,Math.min(1.25,n / target))*230.4;
   const point = (n,r=80) => [100+Math.sin(angle(n)*Math.PI/180)*r,100-Math.cos(angle(n)*Math.PI/180)*r];
   const arc = (a,b,cls) => b>a ? `<path class="${cls}" d="M${point(a)} A80 80 0 ${angle(b)-angle(a)>180?1:0} 1 ${point(b)}"/>` : '';
@@ -10,6 +10,7 @@ export function crescent(value, target, projection) {
   const max = target*1.25;
   const next = projection?.end ?? projection?.now;
   const parts = [arc(0,max,'brass'),arc(0,target,'groove'),arc(target,max,'surplus'),arc(0,value,'enamel')];
+  if (mirror>0) parts.push(arc(Math.max(0,value-mirror),value,'mirror'));
   if (next>value) parts.push(arc(value,next,'future'));
   if (next<value) parts.push(arc(next,value,'loss'));
   if (projection?.end!=null && projection.now!==next)
@@ -29,6 +30,27 @@ export function turnDisplay(app,hud,slots,anchor) {
   const parts = slots.filter(x=>x.place==='active');
   const C = window.PLEB_CLARITY;
   let last,resting,tip,pairShown=false;
+  // All active parts share a scale, including the projected change. A full
+  // rail is not a cap: expand the whole row together for high-value parts.
+  const meters=parts.map(({element,hit})=>({
+    uid:element.dataset.part, amount:Number(element.dataset.contribution),
+    el:hit.querySelector('.part-meter'), hit, reading:hit.getAttribute('aria-description')
+  })).filter(m=>m.el);
+  function drawParts(plan) {
+    const max=Math.max(10,...meters.map(m=>m.amount),...Object.values(plan?.parts||{}));
+    for (const {uid,amount,el,hit,reading} of meters) {
+      const next=plan?.parts?.[uid] ?? amount;
+      el.style.setProperty('--scale',max);
+      el.style.setProperty('--worth',amount);
+      el.style.setProperty('--start',Math.min(amount,next));
+      el.style.setProperty('--change',Math.abs(amount-next));
+      el.style.setProperty('--next',next);
+      el.classList.toggle('changing',next!==amount);
+      el.classList.toggle('decline',next<amount);
+      hit.setAttribute('aria-description',reading+(next===amount?'':' · Projected Value '+next));
+    }
+  }
+  drawParts();
   const faceSet = [];
   const hidden = box?.hasAttribute('data-veiled');
   const landed = box?.hasAttribute('data-landed');
@@ -49,7 +71,7 @@ export function turnDisplay(app,hud,slots,anchor) {
   }
   function showTip(key,el,text) {
     if (tip || !fresh(key) || !visible(el) || document.body.classList.contains('sailing') ||
-        app.querySelector('dialog[open],.pickbar,.run-menu[open],.settled,.family-discovery,.exact-reading,.service.aiming') ||
+        app.querySelector('dialog[open],.pickbar,.insight:not([hidden]) .routes:not([hidden]),.run-menu[open],.settled,.family-discovery,.exact-reading,.service.aiming') ||
         box?.hasAttribute('aria-busy')) return;
     el.dataset.tip=text;
     tip=key;
@@ -60,7 +82,13 @@ export function turnDisplay(app,hud,slots,anchor) {
     if (hud.names || node.querySelector('.btn.fatal:not(:disabled)')) return;
     const price = [...node.querySelectorAll('.cost .quantity')].find(el=>
       ['credit','debt','offload','load'].includes(el.dataset.unit) && fresh(el.dataset.unit) && visible(el));
-    if (price) showTip(price.dataset.unit,price,C.names[price.dataset.unit]);
+    if (price && showTip(price.dataset.unit,price,C.names[price.dataset.unit])) {
+      const trade=price.closest('.trade');
+      if (trade && fresh('exchange')) {
+        trade.dataset.tip='Cost → effect · One per symbol';
+        hud.rememberTip?.('exchange');
+      }
+    }
   }
   function selected(slot) {
     if (slot || !['roll','hold','goal','book','reserve','arrange'].includes(tip)) clearTip();
@@ -68,6 +96,8 @@ export function turnDisplay(app,hud,slots,anchor) {
     if (credit) credit.dataset.reading=credit.getAttribute('aria-label');
     if (slot) {
       priceTip(slot.info);
+      if (!test && phase==='act' && slot.info.querySelector('[data-key^="work:"],[data-key^="act:"],[data-key^="rest:"]'))
+        showTip('partAction',vital,'Using a part spends an action.');
       const cost=slot.info.querySelector('.cost [data-unit=credit]');
       if (credit && cost && visible(cost)) {
         const action=cost.closest('button')?.querySelector('.verb');
@@ -101,7 +131,9 @@ export function turnDisplay(app,hud,slots,anchor) {
       if (!gauge?.isConnected || hud.selectionId?.() || tip || hud.current?.replaying ||
           app.querySelector('.status .danger') && phase!=='act') return;
       if (phase==='setup' && !test && !hud.current.ending &&
-          showTip('goal',vital,'Reach this mark by the last check.')) return;
+          showTip('goal',vital,`Fill the arc with Value. Reach the arrows by turn ${turns}.`)) return;
+      if (phase==='setup' && !hud.current.ending && turns>3 && turns===hud.current.capacity &&
+          showTip('places'+turns,vital,`${turns} open places give you ${turns} turns.`)) return;
       if (['stop','setup','body'].includes(phase) && !hud.current.ending) {
         const voice=app.querySelector('.presence.voice.calling');
         const book=app.querySelector('.book-control');
@@ -116,11 +148,16 @@ export function turnDisplay(app,hud,slots,anchor) {
         if (phase==='stop') priceTip(app.querySelector('.service') || app);
       }
       if (!box || !faceSet.length || hidden || landed || test || hud.current.ending) return;
+      if (turn===turns && showTip('finalTurn',vital,'Last turn. Finish at or past the arrows.')) return;
+      if (turn>1 && showTip('turns',vital,`Turn ${turn} of ${turns}. The white bar marks this turn.`)) return;
       const roll=faceSet.find(n=>!n.hidden && n.classList.contains('disc'));
       const check=faceSet.find(n=>!n.hidden && n.classList.contains('stone'));
-      if (roll && check && visible(check) && showTip('roll',roll,'changes Value')) {
+      const change=roll?.dataset.label;
+      const each=(node)=>node.querySelectorAll('.pieces i').length>1?' each':'';
+      const rollTip=change==='0' ? 'Value unchanged' : (change?.startsWith('+')?'Gain':'Lose')+' one Value'+(roll?each(roll):'');
+      if (roll && check && visible(check) && showTip('roll',roll,rollTip)) {
         pairShown=true;
-        check.dataset.tip='costs Condition';
+        check.dataset.tip='Lose one Condition'+each(check);
         fitLabels();
       } else if (!pairShown && !fresh('roll')) showTip('hold',box.querySelector('[data-key=hold]'),'Skip this action');
     });
@@ -134,10 +171,14 @@ export function turnDisplay(app,hud,slots,anchor) {
     if (!vital) return;
     const q=Number(gauge.dataset.q), target=Number(gauge.dataset.target);
     const reading=[`Value ${q} · Target ${target}`];
+    const mirror=Number(gauge.dataset.mirror||0);
+    if (mirror) reading.push('Includes '+mirror+' from Mask');
     if (turn && turns) reading.push(`Turn ${turn} of ${turns}`);
-    if (turns && !hud.current.ending) reading.push('Counted after turn '+turns);
+    if (turns && !hud.current.ending) reading.push('Reach the gold arrows after the last check on turn '+turns);
+    if (plan?.parts) reading.push('Stripes preview changes to Value');
     if (plan?.now!=null && plan.now!==plan.end && plan.now!==q) reading.push('After action '+plan.now);
     if (plan?.end!=null) reading.push('After check '+plan.end);
+    if (plan?.reroll) reading.push('New roll unknown');
     if (plan?.uncertain) reading.push('Target may shift');
     if (!plan && resting?.end!=null) reading.push((landed?'End turn':'Hold')+' · '+resting.check+' · End Value '+resting.end);
     if (!plan && resting?.uncertain) reading.push('Target may shift');
@@ -145,7 +186,7 @@ export function turnDisplay(app,hud,slots,anchor) {
     const signature=JSON.stringify([q,target,plan?.now,plan?.end,plan?.uncertain]);
     if (signature===last) return;
     last=signature;
-    vital.innerHTML=crescent(q,target,plan)+C.mark('value');
+    vital.innerHTML=crescent(q,target,plan,mirror)+C.mark('value');
   }
   drawHeart();
   function drawCounters(plan,wear) {
@@ -166,6 +207,10 @@ export function turnDisplay(app,hud,slots,anchor) {
       if (!rolls.length && test!=='open' && !landed) {
         const token=box.querySelector('.prices .rolltoken:last-of-type');
         if (token) rolls.push({label:token.textContent});
+      }
+      if (plan?.reroll) for (const face of rolls) { if (face.uid!==plan.locked) face.label='?'; }
+      else if (plan?.marketShield) for (const face of rolls) {
+        if (/^[−-]/.test(face.label)) face.blocked=true;
       }
       if (plan?.hits) {
         const original=checks[0]?.label.replace(/^2×/,'') || (test==='harvest'?'harvest':'−1');
@@ -206,11 +251,12 @@ export function turnDisplay(app,hud,slots,anchor) {
       const who=slot?' · '+window.PLEB_DATA.PARTS[slot.id].name:'';
       const info=veiled && !test ? 'Offload hides this turn.' : veiled?(check?'Aim hidden':'Roll hidden')+(label!=='?'?(check?' · Strength ':' · Standing ')+label:'') :
         (check?(label==='harvest'?'Harvest · Collection':'Check · '+label+' Condition')+(blocked?' · Blocked':''):
-          'Roll '+label+' · '+(landed?'Landed':Number(label)===0?'No change':'Changes Value')+(test==='falling'||test==='unfavourable'?' · '+history:''))+who;
+          blocked?'Roll '+label+' · Blocked':label==='?' ? 'New roll unknown' : 'Roll '+label+' · '+(landed?'Landed':Number(label)===0?'No change':'Changes Value')+(test==='falling'||test==='unfavourable'?' · '+history:''))+who;
       el.setAttribute('aria-label',el.dataset.reading=info);
-      if (el.dataset.label!==label) {
+      if (el.dataset.label!==label || el.dataset.kind!==(check?'check':'roll')) {
         el.dataset.label=label;
-        el.innerHTML='<span aria-hidden="true">'+(label==='harvest'?'✶':label)+'</span>';
+        el.dataset.kind=check?'check':'roll';
+        el.innerHTML=C.faceInk(label,check);
       }
       obj.element=el;
     });
@@ -222,6 +268,9 @@ export function turnDisplay(app,hud,slots,anchor) {
   hud.drawForecast=(plan,rest,changes,wear)=>{
     resting=rest;
     drawHeart(plan);
+    drawParts(plan);
+    if (plan?.parts && hud.selectionId?.() && meters.some(m=>m.el.classList.contains('changing')))
+      showTip('forecast',vital,'Stripes show how Value would change.');
     for (const bill of app.querySelectorAll('.status .bill')) {
       const amount=changes[bill.dataset.b]||0;
       const slots=[...bill.querySelectorAll('.unit')];

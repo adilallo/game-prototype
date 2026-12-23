@@ -36,14 +36,15 @@ export function spatialHUD(hud, redraw) {
   function actionsFor(slot) {
     if (!slot) return [];
     return [...slot.info.querySelectorAll('button[data-key]:enabled')].filter(
-      (button) => !voyage?.course || !button.matches('[data-key^="heal:"],[data-key^="change:"]')
+      (button) => !button.hidden && !button.closest('.choice[hidden]') &&
+        (!voyage?.course || !button.matches('[data-key^="heal:"],[data-key^="change:"]'))
     );
   }
   function previewAction(slot = selection) {
     if (!slot) return null;
     if (slot.element.hasAttribute('data-pick')) return slot.hit;
     const actions = actionsFor(slot);
-    if (actions.length === 1) return actions[0];
+    if (actions.length === 1 || actions[0]?.closest('.routes')) return actions[0];
     const uses = actions.filter((a) => a.matches('[data-key^="work:"],[data-key^="act:"]'));
     return uses.length === 1 ? uses[0] : null;
   }
@@ -121,7 +122,7 @@ export function spatialHUD(hud, redraw) {
   window.addEventListener('resize',()=>{anchor(); display?.fitLabels();});
   document.addEventListener('visibilitychange',()=>hud.idleTips?.());
   // The inspector and the 3D pass share one focus, including when the
-  // player closes Work to return to model selection.
+  // player closes Produce to return to model selection.
   function spotlight() {
     const intro = hud.current.intro;
     if (intro === 'wake' || intro === 'parts') return intro;
@@ -226,17 +227,23 @@ export function spatialHUD(hud, redraw) {
       if (total) hit.setAttribute('aria-label', 'Replace ' + title + ' ' + total.textContent);
       const amount = place==='reserve' ? value.textContent : element.dataset.contribution ?? value.textContent;
       const text = (place==='reserve' ? 'In reserve · Potential ' : 'Value ') + amount + ' · ' + condition.getAttribute('aria-label');
-      hit.setAttribute('aria-description',text);
+      hit.setAttribute('aria-description',[text,element.querySelector('.boon-hint')?.textContent].filter(Boolean).join(' · '));
       info.append(make('div','part-stats',text));
     }
     for (const e of element.querySelectorAll('.text,.change,.flags,.trigger,.card-actions')) info.append(e);
     const action = info.querySelector('.card-actions');
-    const exact = [...action.querySelectorAll('[data-key]')].map(el=>el.getAttribute('aria-label')).filter(Boolean);
+    const exact = [...action.querySelectorAll('[data-key]')].filter(el=>!el.closest('.choice[hidden]')).map(el=>el.getAttribute('aria-label')).filter(Boolean);
     if (exact.length) info.append(make('div','part-breakdown',exact.join(' · ')));
     if (action.querySelector('[data-key]')) element.classList.add('available');
     if (action.querySelector('.na') || action.textContent.trim()) info.classList.add('offers-action');
     if (element.querySelector('.ends')) hit.setAttribute('aria-label',hit.getAttribute('aria-label')+'. Ends this run');
-    if (window.PLEB_DATA.PARTS[id]) name.textContent=window.PLEB_CLARITY.short(window.PLEB_DATA.PARTS[id].name);
+    const part = window.PLEB_DATA.PARTS[id];
+    if (part) {
+      name.textContent=window.PLEB_CLARITY.short(part.name);
+      // Before taking or arranging a part, show the same verb as in a test.
+      if (!info.querySelector('.trigger,[data-key^="work:"],[data-key^="act:"],[data-key^="rest:"]'))
+        heading.append(make('span','preview-role',window.PLEB_CLARITY.roleVerb(part.role)));
+    }
     if (app.querySelector('.pickbar')) {
       for (const action of info.querySelectorAll('button[data-key]')) action.disabled = true;
     }
@@ -276,6 +283,12 @@ export function spatialHUD(hud, redraw) {
     hit.append(pedestal, name);
     const nums = element.querySelector('.nums');
     if (nums) hit.append(nums);
+    if (place==='active' && element.dataset.contribution!=null) {
+      const meter=make('span','part-meter');
+      meter.setAttribute('aria-hidden','true');
+      meter.innerHTML=window.PLEB_CLARITY.mark('value')+'<span class="rail"><i></i><b></b></span>';
+      hit.append(meter);
+    }
     element.append(hit);
     if (place === 'offer' && element.classList.contains('gone')) hit.prepend(make('span', 'origin', 'Taken'));
     if (element.querySelector('.checktoken')) element.classList.add('targeted');
@@ -372,6 +385,12 @@ export function spatialHUD(hud, redraw) {
       if (gate) {
         const beacon = make('div', 'beacon');
         gate.classList.add('ready');
+        const extra=Number(road.querySelector('.turnbox')?.dataset.extra);
+        if (extra && gate.dataset.key==='end') {
+          const label=extra+' more action'+(extra===1?'':'s')+' this turn';
+          beacon.append(make('span','burst-left',label));
+          gate.setAttribute('aria-label','End turn · Lose '+label);
+        }
         beacon.append(gate);
         const hold = road.querySelector('.stage .flow [data-key=hold]');
         if (hold) beacon.append(hold);

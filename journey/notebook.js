@@ -113,7 +113,7 @@
     const shown = new Set(visible.map(p => 'part:'+p.id));
     const detached = components.filter(item => !shown.has(item.key) && !carried.has(item.key));
     const slots = parts.filter(item => !component(item) && !['signs','parts'].includes(item.key));
-    if (part('doses')) part('doses').text = 'Taking a dose adds 1 Load. It doesn’t use up a part action.';
+    if (part('doses')) part('doses').text = 'A dose normally adds 1 Load. It leaves your part action available.';
     const value = part('parts');
     if (value) {
       value.name = 'How value works';
@@ -121,7 +121,7 @@
     }
     const partList = ids => components.filter(item => ids.has(item.key)).map(item => {
       const p = s.parts.find(p => item.key === 'part:' + p.id);
-      const stats = p && [E.def(p).role.replace(/^./,c => c.toUpperCase()), p.shown ? E.partValue(s,p) + ' value' : 'in reserve',
+      const stats = p && [window.PLEB_CLARITY.roleVerb(E.def(p).role), p.shown ? E.partValue(s,p) + ' value' : 'in reserve',
         p.cond + '/' + p.max + ' Condition'].join(' · ');
       return fact('parts', item, item.name, stats);
     }).join('');
@@ -154,7 +154,7 @@
     const pass = ordinary.find(i => i.key === 'tests');
     if (pass) {
       pass.name = 'How to pass';
-      pass.text = 'Use a part or Hold each turn. After the last check, your value must meet the target. A miss ends the run.';
+      pass.text = 'One turn per open place, even if empty. Use a part or Hold each turn. After the last check, your value must meet the target. A miss ends the run.';
       if (test && !test.result && !s.over) pass.text += ' This test lasts ' + test.turns + ' turns. Your target is ' + test.target + '.';
     }
     const payout = ordinary.find(item => item.key === 'pay');

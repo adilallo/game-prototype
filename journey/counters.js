@@ -6,8 +6,8 @@ import {metal, surface} from './materials.js';
 const brass = metal(1),
   silver = metal();
 const tones = {
-  gain: [0x69ffdb, 0x073737],
-  loss: [0xffa570, 0x4a1b12],
+  gain: [0x84f5dc, 0x073737],
+  loss: [0x84f5dc, 0x392034],
   flat: [0xffdc8e, 0x38210c],
   check: [0xff6969, 0x510c24],
   harvest: [0xf0a2ff, 0x410e4e]
@@ -87,6 +87,19 @@ function stamp(ctx, text, harvest) {
     ctx.bezierCurveTo(74, 78, -74, 78, 0, -17);
     ctx.fill();
     ctx.restore();
+  } else if (text==='♦') {
+    ctx.save();
+    ctx.translate(48,0);
+    ctx.scale(8,8);
+    ctx.fillStyle='#ffb49b';
+    ctx.fill(new Path2D(window.PLEB_CLARITY.condPath),'evenodd');
+    ctx.restore();
+  } else if (['+','−','='].includes(text)) {
+    // Thick strokes stay legible on a pair of small discs.
+    ctx.fillStyle=text==='=' ? '#ffdc8e' : '#a1ffe8';
+    ctx.fillRect(53,text==='='?37:63,150,34);
+    if (text==='+') ctx.fillRect(111,5,34,150);
+    if (text==='=') ctx.fillRect(53,89,150,34);
   } else {
     ctx.font = '700 129px "Space Grotesk",sans-serif';
     ctx.textAlign = 'center';
@@ -96,7 +109,7 @@ function stamp(ctx, text, harvest) {
 
 // A fixed number of reusable models share geometry and materials. Changing a
 // face during a spin repaints its small canvas without allocating GPU objects.
-export function counter(check) {
+function piece(check) {
   const root = new T.Group();
   mesh(root, check ? stone : coin, check ? silver : brass);
   const core = mesh(root, check ? stone : face, brass, check ? 0.09 : 0.06);
@@ -159,4 +172,40 @@ export function counter(check) {
       previous = null;
     }
   };
+}
+
+// Keep a single hit target and flight path per recipient, with one physical
+// piece per point. Pool the pieces as a roll spins through different counts.
+export function counter(check) {
+  const root = new T.Group(), pieces = [];
+  let last, color;
+  function set(label) {
+    if (label === last) return color;
+    last = label;
+    const {count, glyph, cols, rows} = window.PLEB_CLARITY.tokenFace(label,check);
+    while (pieces.length < count) {
+      const model = piece(check);
+      pieces.push(model);
+      root.add(model.root);
+    }
+    const scale = count===1 ? 1 : count===2 ? .56 : (check ? .91 : .98)/cols;
+    pieces.forEach((model,i) => {
+      model.root.visible = i<count;
+      if (!model.root.visible) return;
+      const row = Math.floor(i/cols), width = Math.min(cols,count-row*cols);
+      model.root.scale.setScalar(scale);
+      const y = count===2 ? (i ? .36 : -.36) : (rows-1-2*row)/cols;
+      model.root.position.set((2*(i%cols)-width+1)/cols,y,0);
+      color = model.set(label==='harvest' ? label : glyph);
+    });
+    return color;
+  }
+  function spin(x,y,z) {
+    for (const model of pieces) if (model.root.visible) model.wheel.rotation.set(x,y,z);
+  }
+  function refresh() {
+    last = null;
+    for (const model of pieces) model.refresh();
+  }
+  return {root,set,spin:check ? null : spin,refresh};
 }

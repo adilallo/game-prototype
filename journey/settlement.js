@@ -257,7 +257,7 @@ export function settlement(scene, lens, hud, redraw, software, fractures) {
       const item = slots.get(uid);
       const rect = preview.element?.getBoundingClientRect();
       if (rect) {
-        // At five phone pitches the minted numeral can shrink past legibility.
+        // At five phone pitches the cluster can shrink past legibility.
         // Use this face's full-size DOM ink until there is room for its mesh.
         const flat = !item || Math.min(rect.width,rect.height)<32;
         preview.element.classList.toggle('flat',flat);
@@ -310,7 +310,7 @@ export function settlement(scene, lens, hud, redraw, software, fractures) {
         preview.element?.classList.contains('parked') ? 1.43 : spinning && !still ? time * 10 : arc * 0.62,
         0
       );
-      if (m.wheel) m.wheel.rotation.set(0.38, 0.25, time * 0.9);
+      m.spin?.(0.38, 0.25, time * 0.9);
     }
     for (const event of events) {
       const age = now - event.at;
@@ -363,7 +363,7 @@ export function settlement(scene, lens, hud, redraw, software, fractures) {
           (1 + 0.21 * recoil) *
           (1 - smoothstep(age, blocked ? 545 : 510, 800))
       );
-      if (m.wheel) m.wheel.rotation.set(0.49, 0.45, age * 0.009);
+      m.spin?.(0.49, 0.45, age * 0.009);
       m.shine.opacity = 1 - impact;
       m.tail.visible = age < 620;
       previous.copy(m.root.position);

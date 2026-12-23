@@ -240,7 +240,7 @@
   padding-block: 4px;
 }
 .breakdown > div,
-.breakdown span:has(.guide-coin) {
+.breakdown span:has(.roll-example) {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -256,9 +256,11 @@
 .breakdown b {
   white-space: nowrap;
 }
-.breakdown .guide-coin {
-  font-size: 12px;
-}
+.roll-example { display:inline-flex; align-items:center; vertical-align:middle; width:32px; justify-content:center; }
+.roll-example .pieces { width:100%; font-size:calc(20px / var(--cols)); }
+.guide-pieces { display:inline-flex; align-items:center; justify-content:center; gap:2px; }
+.guide-pieces:has(:nth-child(2)) { font-size:.66em; }
+.guide-pieces .check-stone { color:var(--condition-ink); }
 .review-page .back-result {
   display: block;
   margin: 0 auto;

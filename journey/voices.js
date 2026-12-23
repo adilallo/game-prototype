@@ -64,7 +64,7 @@
     relay: 'distributes', lung: 'shares', valve: 'refuses',
     clutch: 'saves', plate: 'preserves', vault: 'hoards',
     bud: 'mends', tender: 'bargains', metabolic: 'sustains',
-    shunt: 'redirects', transit: 'departs', testament: 'inherits'
+    shunt: 'redirects', transit: 'readies', testament: 'inherits'
   };
   for (const [id, word] of Object.entries(words)) data.PARTS[id].word = word;
   // A Mask gives the player a private sentence outside the System’s classifications.
@@ -129,9 +129,9 @@
       B: ['I want to know who gets to look at me.',
         'I’ve been asking you questions. You still don’t know who I am.'],
       A1: ['I want one part of me beyond their reach.',
-        'The check can’t touch it. Funny that the Certifier can’t see it either.'],
+        'The first hit passed right through it. They’ll try again.'],
       A2: ['I can live without their approval.',
-        'The same blind spot that saves a part from a check costs it the chance to be certified.'],
+        'Even a certified part can slip past the first hit.'],
       B1: ['I want to count without being inspected.',
         'It still adds to your value. Apparently they can count a thing they can’t find.'],
       B2: ['Let them wonder why I kept that part.',
@@ -146,10 +146,10 @@
         'I’ve been helping you do it. Do you think that’s why they let me stay?'],
       B: ['Even talking to you earns me something.',
         'Would you still come over to talk if you knew I had nothing to give you?'],
-      A1: ['If they count the work twice, I’ll take the credit.',
-        'You used the part once. It worked twice. How many turns did you live through?'],
-      A2: ['I want the second use without the second bill.',
-        'They charge for the decision. What happens twice is the benefit. A useful distinction.'],
+      A1: ['I could use more time.',
+        'You used it once. Two more actions lit up. How long was that turn?'],
+      A2: ['Could I use another part?',
+        'Any part you can pay for. The check will wait.'],
       B1: ['I’ll take the extra use. I still want to know why it’s there.',
         'I did wonder if you’d refuse. Then I saw the choices you were given.'],
       B2: ['I think the mistake is part of the game.',

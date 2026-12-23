@@ -520,12 +520,12 @@ main .wake-top > span {
     0 0 0 2px #f5ca857a;
 }
 .guide-coin.gain {
-  --rim: #69ffdb;
+  --rim: var(--value-ink);
   --core: #073737;
 }
 .guide-coin.loss {
-  --rim: #ffa570;
-  --core: #4a1b12;
+  --rim: var(--value-ink);
+  --core: #392034;
 }
 .guide-stress .guide-coin {
   margin-block: 0.1em;

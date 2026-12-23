@@ -67,26 +67,25 @@
       const cost = t.cost || D.PARTS[part].work.cost;
       const key = Object.keys(cost).find(k=>cost[k]), amount = cost[key], price = amount+' '+C.names[key];
       input = `<span class="payment" data-price="${key}">${key==='debt'?'+':''}${C.mark(key).repeat(amount)}<small>${C.names[key]}</small></span>`;
-      output = units(gain,done)+units(gain,done);
+      output = units(gain,done)+(done ? '<b>+ '+(t.actions ?? 2)+' actions</b>' : '');
       const spent = key==='debt' ? 'Added '+price : 'Paid '+price;
-      detail = done ? '+'+gain+' twice = +'+gain*t.effects+' work this test. '+spent+' once.' :
-        (key==='debt'?'Add ':'Pay ')+price+' to Work.';
-      speech = spent+' once. '+gain+' Value gained twice, '+gain*t.effects+' total.';
+      detail = done ? spent+'. Two more actions this turn.' : (key==='debt'?'Add ':'Pay ')+price+' to produce.';
+      speech = spent+'. Gained '+gain+' Value. Two more actions this turn.';
     } else if (track==='mask') {
       output = (done ? '<strong>'+esc(t.name)+'</strong>' : '')+units(base,true)+units(base,done);
-      detail = done ? t.name+' · '+base+' → '+value+' printed value.' : base+' printed value.';
+      detail = done ? t.name+' · Used · '+base+' Value scores '+value+'.' : base+' Value before use.';
     } else {
-      input = '<span class="face stone flat"><span>1</span></span>';
+      input = '<span class="face stone flat">'+C.faceInk('−1',true)+'</span>';
       if (second) {
-        input += '<span class="wear">'+t.condition+C.mark('cond')+'</span>';
+        input += '<span class="wear">'+C.mark('cond').repeat(t.condition)+'</span>';
         output = units(D.PARTS[part].value,true)+'<b>'+(t.bound?'⛓':'·')+'</b>'+units(D.PARTS[second].value,true);
         detail = name+' at '+t.condition+' Condition. Both count for '+value+' Value.';
       } else {
-        output = units(value,true)+'<span class="seal">'+(t.certifiable?'✓':'⊘')+' Certify</span>';
-        detail = (done ? 'Check skipped. Cannot certify. ' : 'Check pending. ')+value+' Value.';
+        output = units(value,true)+'<span class="seal">'+(done?'Dodge spent':'Dodge ready')+'</span>';
+        detail = (done ? 'First hit missed. ' : 'Check pending. ')+value+' Value.';
       }
     }
-    if (done || track!=='glitch') output+='<small class="output-name">Value</small>';
+    if (track!=='glitch') output+='<small class="output-name">Value</small>';
     const rule = lines['boon.'+track+'.v1'].text;
     const reading = detail+(done?' '+rule:'');
     const announce = name+pair+' '+label.toLowerCase()+'. '+(speech||detail)+' Your body is unchanged.';

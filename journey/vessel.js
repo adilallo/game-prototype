@@ -327,7 +327,7 @@ export function vessel(scene) {
     heart.rotation.y = 0.23 * Math.sin(time * 0.39) + 0.14;
     heart.rotation.z = fallen ? 1.19 : 0.058 * Math.sin(time * 0.45);
     heart.position.y = 0.04 * Math.cos(time * 0.92);
-    // A part taken at Harvest leaves the body. Its place cannot be refilled.
+    // Contract around surviving parts at Harvest. The turn bars stay fixed.
     const count = view.test === 'harvest' ? parts.length : view.milestone?.count ?? view.capacity ?? parts.length;
     const opened = T.MathUtils.smoothstep(view.reveal?.progress ?? 1, 0, 1);
     const expansion = view.reveal ? Math.sin(opened*Math.PI) : 0;

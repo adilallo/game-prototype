@@ -1,10 +1,19 @@
 /* The same cut metal units in a price, a socket and a receipt. */
+:root { --value-ink:#84f5dc; --condition-ink:#ff9e86; }
 .resource { display:inline-block; width:1.18em; height:1.18em; vertical-align:-.24em;
   fill:currentColor; stroke:currentColor; stroke-width:.65; stroke-linejoin:round; }
 .quantity { display:inline-flex; align-items:center; gap:2px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.tokens, .trade, .trade .benefit { display:inline-flex; align-items:center; justify-content:center; vertical-align:middle; }
+.tokens { max-width:6em; flex-wrap:wrap; }
+.tokens .resource { flex:none; }
+.trade { gap:5px; flex-wrap:wrap; }
+.trade .benefit { gap:3px; flex-wrap:wrap; }
+.quantity:not([data-change="0"])::before { content:'+'; }
+.quantity[data-change^="-"]::before { content:'−'; }
+.trade .cost .quantity::before, .trade .benefit .quantity[data-unit=value]::before { content:none; }
 .unit-credit { color:#ffcc72; }
-.unit-value, .unit-barrier { color:#84f5dc; }
-.unit-cond { color:#ff9e86; }
+.unit-value, .unit-barrier { color:var(--value-ink); }
+.unit-cond { color:var(--condition-ink); }
 .unit-load { color:#92e7ed; }
 .unit-offload { color:#dfafff; }
 .unit-debt { color:#ffb897; }
@@ -48,17 +57,17 @@ body:not(.offline) .credit .symbol svg { visibility:hidden; }
 }
 #app > .gauge .vital { position:relative; display:block; width:100%; height:100%; cursor:pointer;
   background:none; border:0; padding:0; pointer-events:auto; border-radius:50%; }
-.vital > .unit-value { width:45%; height:45%; position:absolute; top:27.5%; left:27.5%; color:#ffb782;
-  filter:drop-shadow(0 0 15px #ff8951); }
-body:not(.offline) .testing .vital > .unit-value { display:none; }
+.vital > .unit-value { width:45%; height:45%; position:absolute; top:27.5%; left:27.5%;
+  filter:drop-shadow(0 1px 3px #151127); }
+body:not(.offline) .testing .vital > .unit-value { width:14%; height:14%; top:79%; left:43%; }
 .crescent { display:block; width:100%; height:100%; fill:none; stroke-width:8; filter:drop-shadow(0 2px 3px #0e0615); }
 .crescent .brass { stroke:#ffce85; stroke-width:11; }
 .crescent .groove { stroke:#301b29; }
 .crescent .surplus { stroke:#285451; }
-.crescent .enamel { stroke:#f48257; stroke-width:7; }
-.gauge:has(.teeth) .crescent .enamel { filter:drop-shadow(0 0 3px #ffa872); }
+.crescent .enamel { stroke:var(--value-ink); stroke-width:7; }
+.gauge:has(.teeth) .crescent .enamel { filter:drop-shadow(0 0 3px #145852); }
 .crescent .future { stroke:#9bffe4; stroke-dasharray:3 3; }
-.crescent .loss { stroke:#351732; stroke-dasharray:2 3; }
+.crescent .loss { stroke:#682438; stroke-dasharray:2 3; }
 .crescent .end { stroke:#a1ffe8; fill:#1d1730; stroke-width:2.5; }
 .crescent .tick, .crescent .fork, .crescent .overflow { stroke:white; stroke-width:2.5; }
 .crescent .teeth { fill:#ffdc91; stroke:#472333; stroke-width:1.2; }
@@ -90,10 +99,13 @@ body:not(.offline) .testing .vital > .unit-value { display:none; }
 #app .rig .instrument .value { display:none; }
 #app .rig .instrument:has(.swap-total) .value { display:inline; }
 #app .rig .instrument:has(.swap-total) .val { display:none; }
-#app .rig .instrument .hearts { display:flex; gap:7px; }
-#app .rig .heart { width:9px; height:9px; position:relative; border:1px solid #ffc9ae; transform:rotate(45deg) skew(9deg,9deg); }
-#app .rig .heart.on { background:linear-gradient(135deg,#ffd09b 0 48%,#fa735f 50%); }
-#app .rig .heart.crack::before { content:''; position:absolute; inset:-2px; background:#230e20; clip-path:polygon(14% 0,78% 42%,48% 55%,98% 100%,19% 62%,52% 43%); }
+#app .rig .instrument .hearts { display:flex; gap:1px; }
+#app .rig .heart { width:15px; height:15px; position:relative; border:0; transform:none; background:none; box-shadow:none; }
+#app .heart .unit-cond { display:block; width:100%; height:100%; filter:drop-shadow(0 1px 2px #300b1b); }
+#app .heart:not(.on) .unit-cond { fill:none; stroke-width:1.5; opacity:.6; }
+.pieces i .unit-cond { width:85%; height:85%; }
+#app .face.disc .pieces i { font-size:1.35em; }
+#app .rig .heart.crack::after { content:''; position:absolute; inset:1px; background:#230e20; clip-path:polygon(14% 0,78% 42%,48% 55%,98% 100%,19% 62%,52% 43%); }
 #app .rig .available .socket::after { border-color:#ffda95bf; box-shadow:0 0 10px #ffd89066; }
 #app .rig .lit .socket { outline:2px solid #fff5db; outline-offset:3px; }
 #app .rig .broken.kept .name { opacity:1; color:#ffe79e; }
@@ -109,14 +121,23 @@ body:not(.offline) .testing .vital > .unit-value { display:none; }
 #app .face.blocked::after { content:''; position:absolute; bottom:0; width:94%; height:30%; border:solid #89ffe3;
   border-width:0 0 4px; border-radius:0 0 50% 50%; filter:drop-shadow(0 1px 4px #072439); }
 #app :is(.face.veiled,.gauge .face,.face.flat) span, .offline #app .face span {
-  display:grid; place-items:center; width:88%; height:88%; border:2px solid #ffda85; border-radius:50%;
-  background:radial-gradient(#267d75,#0c2a38 70%); box-shadow:0 0 0 2px #261221,0 0 12px #88ffdc73;
+  display:flex; width:94%; height:94%; font-size:calc(1.55em / var(--cols));
 }
-#app .face.stone span { background:linear-gradient(130deg,#e9706b,#641128 65%); border-radius:0; border:none;
+.pieces { display:inline-flex; align-content:center; align-items:center; justify-content:center; flex-wrap:wrap; vertical-align:middle; }
+.pieces i { width:calc(96% / var(--cols)); aspect-ratio:1; flex:none; display:grid; place-items:center;
+  font:700 1em/1 var(--title); color:#fff9df; box-sizing:border-box; border:1px solid #69ffdb; border-radius:50%;
+  background:radial-gradient(#267d75,#0c2a38 70%); box-shadow:0 0 5px #88ffdc73; }
+[data-label^="−"] .pieces i, .down .pieces i { background:#392034; border-color:var(--value-ink); }
+.disc .pieces i, .roll-example .pieces i, .btn .pieces i { color:var(--value-ink); }
+[data-label="0"] .pieces i, .rolltoken.flat .pieces i { background:#38210c; border-color:#ffdc8e; color:#ffdc8e; }
+.btn .pieces { width:2.45em; }
+.fly:has(.pieces) { width:40px; height:40px; background:none; box-shadow:none; border:none; padding:0; }
+.fly .pieces { width:100%; height:100%; font-size:calc(22px / var(--cols)); }
+#app .face.stone .pieces i, .checktoken .pieces i { background:linear-gradient(130deg,#e9706b,#641128 65%); border-radius:0; border:none;
   clip-path:polygon(50% 0,100% 24%,89% 70%,50% 100%,11% 70%,0 24%); }
 #app .face.parked span { transform:scaleX(.16); font-size:0; }
 #app > .gauge .face { top:76%; }
-#app .face.veiled span { background:#302337; border-color:#987aaf; }
+#app .face.veiled .pieces i { background:#302337; border-color:#987aaf; }
 #app .face[data-tip]::before, #app .vital[data-tip]::after, #app .beacon [data-tip]::after {
   content:attr(data-tip); display:block; position:absolute; bottom:100%; left:50%; transform:translateX(-50%); text-shadow:0 1px 4px #180e1e;
   width:max-content; max-width:220px; padding:4px 7px; border-radius:9px; color:#fff6db; background:#201225db; font:550 14px/1.15 var(--title); pointer-events:none;
@@ -144,11 +165,15 @@ body:not(.offline) .testing .vital > .unit-value { display:none; }
 .part-reading::after { content:' ⓘ'; color:var(--gold); font-size:.8em; }
 #app .insight:not(.exact) :is(.card-top,.part-stats,.flags,.change,.part-breakdown), #app .insight.offers-action:not(.exact) .text,
 #app .insight:not(.exact):has(.trigger) .text, #app .insight.exact :is(.card-actions,.trigger) { display:none; }
+#app .insight .preview-role { display:inline-block; margin-left:.6em; color:var(--gold); font-size:.75em; }
+#app .insight.exact .preview-role { display:none; }
 #app .insight.exact .card-top { display:flex; }
 #app .insight.exact .text { margin:.5em 0; }
 #app .insight.exact .part-stats { color:var(--gold); }
 #app .insight .trigger { font-size:14px; color:#92ffe6; }
-.trigger::before { content:'⚡ '; }
+#app .insight .card-actions :is(.routes,.btn)[hidden] { display:none; }
+#app .insight .routes .choice-label { font-size:14px; }
+#app .insight .routes .btn:last-child:nth-child(even) { grid-column:1/-1; }
 #app .insight .card-actions { margin:0; }
 #app .insight .card-actions:empty { display:none; }
 #app .insight .card-actions .btn, #app .service .operate, #app .service .btn {
@@ -159,7 +184,7 @@ body:not(.offline) .testing .vital > .unit-value { display:none; }
 #app .insight .btn[data-free] { background:none; }
 #app .insight .btn:hover { background:#88556a; }
 #app .insight .btn.fatal, #app .ends { background:#8d203d; color:white; }
-#app .insight .btn .cost, #app .service .cost, #app .service .operate .verb { display:inline; font:inherit; margin:0; padding:0; background:none; color:inherit; }
+#app .lesson .trade .cost, #app .insight .btn .cost, #app .service .cost, #app .service .operate .verb { display:inline; font:inherit; margin:0; padding:0; background:none; color:inherit; }
 #app .service .operate .quantity { display:inline-flex; }
 #app .threshold { flex-basis:100%; display:block; font:500 13px/1.2 var(--title); color:#ffdbad; }
 #app .service .routes .choice-label { font-size:14px; }
@@ -202,6 +227,23 @@ body:not(.offline) .testing .vital > .unit-value { display:none; }
   #app .insight .card-actions .btn { font-size:15px; }
   #app.testing .rig .active:has(:nth-child(4)) .face { width:calc(var(--pitch)/2); height:38px; top:-46px; font-size:12px; }
 }
+@media(min-width:940px) {
+  /* The three bill rows occupy the upper left through 212px. */
+  .spatial #app.testing .stage > .cue:has(.test-guide) {
+    position:fixed; top:220px; left:var(--margin); width:min(27vw,290px); margin:0;
+  }
+}
+@media(max-width:939px) and (min-height:511px) {
+  /* Leave the meter row and every turn bar unobstructed during setup. */
+  .spatial #app.testing .stage > .cue:has(.test-guide) {
+    position:fixed; top:calc(var(--dial-y) + var(--dial)*.5 + 12px);
+    left:50%; transform:translateX(-50%); width:min(92vw,260px); margin:0;
+  }
+  .spatial #app.testing .stage .test-guide { margin:auto; }
+  .spatial #app.testing:has(.insight:not([hidden]),.pickbar) .stage > .cue:has(.test-guide) {
+    visibility:hidden;
+  }
+}
 @media(max-width:939px) and (max-height:700px) {
   #app.testing { --dial:clamp(110px,21svh,146px); --flow:57px; }
   #app.testing:has(.rack.hand,.rack.reserve) { --wing:57px; }
@@ -209,8 +251,7 @@ body:not(.offline) .testing .vital > .unit-value { display:none; }
   #app.testing .rig .instrument .name { margin-top:3px; font-size:12px; }
   #app.testing .rig .rack:is(.hand,.reserve) { --size:32px; }
   #app.testing .rig :is(.reserve,.hand) .name { display:none; }
-  #app.testing .rig .heart { width:7px; height:7px; }
-  #app.testing .rig .hearts { gap:4px; }
+  #app.testing .rig .heart { width:12px; height:12px; }
   #app.testing .insight .card-actions .btn { font-size:14px; padding:4px 6px; }
   #app.testing .insight .part-reading { font-size:16px; min-height:34px; }
   .spatial #app.testing > .insight { padding:0 7px 5px; }
@@ -227,6 +268,11 @@ body:not(.offline) .testing .vital > .unit-value { display:none; }
   #app.testing .rig .rack.hand { left:51%; }
   #app.testing .rig .rack.reserve { right:4px; }
   #app.testing .face { top:-44px; }
+  .spatial #app.testing .stage > .cue:has(.test-guide) {
+    position:fixed; top:44%; left:75%; width:min(46vw,260px); transform:translateX(-50%); margin:0;
+  }
+  .spatial #app.testing .stage .test-guide { margin:auto; }
+  .spatial #app.testing:has(.insight:not([hidden]),.pickbar) .stage > .cue:has(.test-guide) { visibility:hidden; }
 }
 .spatial #app.testing:has(.test-head) .beacon:not(:has([data-key=leave])) { top:auto; }
 #app .face span { box-sizing:border-box; min-width:0; min-height:0; }
@@ -244,7 +290,6 @@ body:not(.offline) .testing .vital > .unit-value { display:none; }
 #app .vital svg, #app .face span { pointer-events:none; }
 #app:not(.testing) > .gauge { --dial:clamp(62px,13svh,116px); --dial-y:calc(93px + var(--dial)*.5); }
 #app:not(.testing) .gauge .seams:empty { display:none; }
-#app:not(.testing) .gauge .vital > .unit-value { color:#ffad8f; }
 @media(min-width:940px) {
   #app:not(.testing) > .gauge { --dial-y:calc(10px + var(--dial)*.5); }
 }
@@ -260,4 +305,45 @@ body:not(.offline) .testing .vital > .unit-value { display:none; }
 @media (max-width:939px) and (min-height:511px) {
   #app:not(.testing):has(.rack.offer) > .gauge { --dial-y:calc(84px + var(--dial)*.5); }
   #app:not(.testing):has(.rack.offer) .insight:not([hidden]) { padding-block:0 4px; }
+}
+
+/* A small contribution meter shares the color and shape of Value.
+   Solid segments are current, striped segments belong to the preview. */
+#app .rig .part-meter {
+  display:flex; align-items:center; gap:3px; margin:4px auto 0;
+  width:min(90%,var(--pitch) * .86,94px); height:14px;
+}
+.part-meter .unit-value { flex:none; width:14px; height:14px; }
+.part-meter .rail {
+  flex:1; height:7px; position:relative; background:#301c2b; border-radius:3px;
+  box-shadow:0 0 0 1px #cead9380,0 1px 3px #190a20; overflow:hidden;
+}
+.part-meter .rail i, .part-meter .rail b, .part-meter .rail::after { position:absolute; inset:0; }
+.part-meter .rail i { width:calc(100% * var(--worth) / var(--scale)); background:linear-gradient(var(--value-ink),#59cdbd); }
+.part-meter .rail b { left:calc(100% * var(--start) / var(--scale)); width:calc(100% * var(--change) / var(--scale));
+  background:repeating-linear-gradient(120deg,#a9ffe1 0 2px,#205656 2px 4px); }
+.part-meter.decline .rail b { background:repeating-linear-gradient(120deg,var(--value-ink) 0 2px,#682438 2px 4px); }
+.part-meter.changing .rail::before { content:''; position:absolute; height:100%; width:2px; background:white;
+  z-index:1; left:clamp(0px,calc(100% * var(--next) / var(--scale) - 1px),100% - 2px); }
+.part-meter .rail::after { content:''; background:linear-gradient(90deg,#180b20 1px,transparent 1px) 0 0 / calc(100% / var(--scale)) 100%; }
+#app .trade[data-tip]::after { content:attr(data-tip); flex-basis:100%; font:500 13px/1.1 var(--title); color:#ffe0b4; }
+#app .stitch.now::before { height:8px; border-color:white; }
+@media(max-width:939px) {
+  #app .rig .part-meter { height:12px; margin-top:3px; }
+  .part-meter .unit-value { width:12px; height:12px; }
+  .part-meter .rail { height:6px; }
+}
+
+/* Keep the part's actual Value on its rail. The mirrored arc is score only. */
+.crescent .mirror { stroke:#fff3ca; stroke-width:6; stroke-dasharray:2 3; }
+#app [data-mirrored] .part-meter .rail { box-shadow:0 3px 0 #ffe6a5; }
+#app [data-dodge] .socket { outline:1px dashed #90ffe9; border-radius:50%; }
+#app [data-collected] .socket { outline:2px dotted var(--gold); border-radius:50%; }
+#app .insight:not(.exact) .change.boon-hint { display:block; margin:0 0 5px; font:500 14px/1.25 var(--title); color:#ffe0a7; }
+#app .insight.exact .boon-hint { display:none; }
+#app .burst-left { padding:4px 9px; max-width:10em; text-align:center; text-wrap:balance;
+  color:#b0fff0; background:#1f1129; border-radius:12px; font:600 14px/1.2 var(--title); }
+@media(max-width:650px) {
+  #app .burst-left { max-width:8em; padding:4px; }
+  .spatial #app.testing .beacon:has(.burst-left) button.btn { padding:6px 10px; }
 }

@@ -243,7 +243,7 @@
     worn:'Condition and Value are separate. A part can work until its Condition runs out.',
     passed:'The last check settled before the comparison with the target.',
     missed:'Only the final Value counts. Reaching the target earlier is temporary.',
-    crossing:'Work and market changes last for the test. The road uses lasting Value.',
+    crossing:'Production and market changes last for the test. The road uses lasting Value.',
     lost:'A part that breaks on the last check can drop out before the final count.',
     taken:'Harvest measures what remains after collection.',
     escaped:'The remaining Value met the last target. No further assessment is due.'

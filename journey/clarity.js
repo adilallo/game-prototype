@@ -17,9 +17,25 @@
   const signed = n => (n < 0 ? '−' : n > 0 ? '+' : '') + Math.abs(n);
   const short = name => name.split(' ').at(-1);
   const times = p => D.BOONS[p?.boon]?.kind === 'twice' ? 2 : 1;
+  const roleVerb = role => ({producer:'Produce',defender:'Defend',support:'Support'})[role];
+  // The signed public reading stays intact for inspection. Only visible,
+  // known points produce pieces. A flat roll and a hidden roll are distinct.
+  function tokenFace(label, check) {
+    const match = /^(?:(\d+)×)?([+−-]?)(\d+)$/.exec(label);
+    const n = match ? Number(match[1] || 1) * Number(match[3]) : 0;
+    const glyph = label==='harvest' ? '✶' : !match ? '?' : !n ? '=' : check ? '♦' : match[2]==='+' ? '+' : '−';
+    const count = n || 1;
+    const cols = Math.ceil(Math.sqrt(count)), rows = Math.ceil(count/cols);
+    return {glyph,count,cols,rows};
+  }
+  function faceInk(label,check) {
+    const {glyph,count,cols,rows} = tokenFace(label,check);
+    const ink = glyph==='♦' ? mark('cond') : glyph;
+    return `<span class="pieces" aria-hidden="true" style="--cols:${cols};--rows:${rows}">${('<i>'+ink+'</i>').repeat(count)}</span>`;
+  }
   function quantity(key, amount, owner) {
     const label = signed(amount) + ' ' + names[key];
-    return `<span class="quantity" data-unit="${key}" data-change="${amount}"${owner ? ' data-owner="'+owner+'"' : ''} aria-label="${label}">${signed(amount)}${mark(key)}<span class="unit-name">${names[key]}</span></span>`;
+    return `<span class="quantity" data-unit="${key}" data-change="${amount}"${owner ? ' data-owner="'+owner+'"' : ''} role="img" aria-label="${label}"><span class="tokens" aria-hidden="true">${amount ? mark(key).repeat(Math.abs(amount)) : '='}</span><span class="unit-name">${names[key]}</span></span>`;
   }
   function units(key,n,limit) {
     return Array.from({length:limit},(_,i) =>
@@ -49,6 +65,7 @@
       }
       if (cost.credit) rows.push(quantity('credit',-cost.credit));
     }
+    if (cost.value) rows.push(quantity('value',-cost.value,actor?.uid));
     if (cost.cond) rows.push((valve ? short(E.def(actor).name) + ' ' : '') + quantity('cond',-cost.cond,actor?.uid));
     if (valve) {
       const wear = E.def(valve).trigger.wear;
@@ -58,58 +75,95 @@
     return rows.join(' ') + warnings.map(w => `<span class="threshold">${w}</span>`).join('');
   }
   const actionPrice = (s,a) => price(E.priceOf(s,a),s,E.byUid(s,a.uid));
-  function effect(s,p) {
-    const d = E.def(p), left = times(p) - p.fired;
-    if (!E.working(p)) return E.counts(s,p) ? 'Broken · Still counts' : 'Broken';
-    if (d.trigger?.type === 'restore') return left ? (left>1?'First two losses blocked':'First loss blocked') : 'Used';
-    if (d.trigger?.type === 'refuse') return !left ? 'Used' : (p.armed ? 'Armed' : 'Refuse next payment') + ' · ' + quantity('cond',-d.trigger.wear,p.uid) + (p.cond<=d.trigger.wear?' · Valve breaks.':'');
-    if (d.free?.type === 'prime') return p.echo>=d.passive.max ? 'Used' : quantity('value',d.passive.gain*times(p))+' per other use';
-    if (d.passive?.type === 'rest') return p.once ? 'Used' : 'Hold & heal when damaged';
-    if (d.passive?.type === 'keepdose') return left ? 'Keeps the next dose' : 'Used';
-    if (d.passive?.type === 'keep') return p.once ? 'Used' : 'Hold banks an action';
-    return p.once ? 'Used' : '';
+  // The compact card shows either a use or its current state, never both.
+  function effect(s,p,reason) {
+    const d=E.def(p), left=times(p)-p.fired;
+    const verb=roleVerb(d.role)+' · ';
+    if (p.collected) return 'Collected · Cannot heal';
+    if (!E.working(p)) return verb+(E.counts(s,p) ? 'Broken · Still counts' : 'Broken');
+    if (s.test.marketShields?.[0] === p.uid) return verb+'Market and check covered';
+    if (d.act?.type==='lock' && s.test.cortex) return verb+'Part rolls +2 this test';
+    if (E.availableCharge(p)) {
+      if (d.act.type==='restore') return verb+(left>1?'Next two losses blocked':'Next loss blocked');
+      if (d.act.type==='refuse') return verb+(left>1?'Next two payments covered':'Next payment covered');
+      if (d.act.type==='keepdose') return verb+(left>1?'Next two doses kept':'Next dose kept');
+    }
+    if (p.primed && p.echo<d.passive.max)
+      return verb+quantity('value',d.passive.gain*times(p))+' per other use';
+    if (d.act?.type==='bank' && p.once && s.test.banked>0)
+      return verb+(s.test.turn===s.test.bankTurn ? 'Action saved' : 'Extra action available');
+    return verb+(reason || (s.test.played?'No action left':'No eligible target'));
   }
   // Pricing, timing and spoken names come from the very same fragments.
-  const plain = html => html.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+  const plain = html => html.replace(/<span class="pieces".*?<\/span>/g,'')
+    .replace(/<span class="unit-name">[^<]*<\/span>/g,'')
+    .replace(/<span class="quantity"[^>]*aria-label="([^"]+)">/g,' $1 ')
+    .replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
   function exchange(s,a,fatal,esc) {
     const p = E.byUid(s,a.uid), d = p && E.def(p), dose = s.doses[a.i];
-    const again = a.again ? ' again' : '';
+    const role = roleVerb(d?.role);
     const val = n => quantity('value',n*times(p));
     const barrier = mark('barrier');
-    const free = s.phase === 'act' && ['prime','arm','aim','dose','show','transit','shunt','rebid'].includes(a.type);
+    const free = s.phase === 'act' && ['dose','show'].includes(a.type);
     let verb = esc(a.label), gain = '', note = '', speech = '';
     switch (a.type) {
-      case 'work': verb = 'Work'+again; gain=val(d.work.gain); break;
+      case 'work': verb=role; gain=val(d.work.gain); break;
       case 'act':
-        verb = ({guard:'Guard',shield:'Intercept',name:'Set roll',share:'Share',insulate:'Protect',inherit:'Destroy'})[a.kind]+again;
+        verb=role;
+        if (a.kind==='rest') {
+          const missing=s.parts.reduce((sum,q)=>sum+(q.collected?0:q.max-q.cond),0);
+          const n=Math.min(missing,d.passive.heal*times(p));
+          gain=(n>1?'up to ':'')+quantity('cond',n);
+          break;
+        }
+        if (a.kind==='restore') {
+          const twice=times(p)>1 && s.test.turn<s.test.turns;
+          gain=barrier+' Market losses + checks';
+          speech='Block market losses and checks this turn';
+          if (twice) note='This turn and next';
+        }
+        if (a.kind==='refuse') {
+          gain=val(1)+(times(p)>1?' · Skip next two payments':' · Skip next payment');
+          note='Valve pays '+quantity('cond',-d.trigger.wear)+(times(p)>1?' each':'')+
+            (p.cond<=d.trigger.wear?' · Breaks on payment':'');
+        }
+        if (a.kind==='keepdose') gain=times(p)>1?'Keep two doses · No Load':'Keep next dose · No Load';
+        if (a.kind==='prime') gain=val(d.passive.gain)+' now + per other use';
+        if (a.kind==='bank') gain=(times(p)>1?'Save two actions':'Save action')+' · No repeat wear';
+        if (a.kind==='aim') gain='Take Value · Redirect check';
+        if (a.kind==='lock') {
+          gain='Part rolls '+faceInk('+2',false)+' this test';
+          speech='Set part rolls to +2. Hold rolls normally';
+        }
+        if (a.kind==='rebid') gain=quantity('value',1)+(s.test.cortex && s.test.variant!=='open' ? '' : ' · Keep better roll');
+        if (a.kind==='refresh') gain='Ready a used part';
+        if (a.kind==='inherit') {
+          note='Destroy a part · Gain lasts this body';
+        }
+        if (a.kind==='shield') note='Takes the check';
         if (d.act.gain) gain=val(d.act.gain);
         if (a.kind==='guard' || a.kind==='insulate') { gain+=' '+barrier; speech=names.barrier; }
         if (a.kind==='insulate' && d.act.heal) gain+=' up to '+quantity('cond',d.act.heal*times(p));
         if (a.kind==='share') gain+=' each other';
-        if (a.kind==='name') {
-          if (!s.test.settled || s.test.variant==='falling') verb+=' '+signed(a.face);
-          else verb='Gain'+again;
+        if (a.kind==='name' && (!s.test.settled || s.test.variant==='falling')) {
+          gain+=' · Set roll '+faceInk(signed(a.face),false);
+          speech='Set roll to '+signed(a.face);
         }
         break;
-      case 'hold':
-        if (a.heal) { verb='Hold & heal'; gain='up to '+quantity('cond',d.passive.heal); }
-        else speech='skip this action';
-        break;
+      case 'hold': speech='skip this action'; break;
       case 'end-turn': verb='End turn'; break;
-      case 'arm': verb=p.armed?'Switch off':'Arm'; break;
-      case 'aim': verb='Redirect check'; break;
-      case 'rebid': verb='Reroll'; break;
       case 'dose':
         verb='Take';
-        if (dose==='insulation') { gain=barrier; speech=names.barrier; }
+        if (dose==='insulation') { gain=barrier; speech='Blocks all checks this turn. Once per test'; note='Once per test'; }
         if (dose==='recovery') gain='up to '+quantity('cond',2);
         if (dose==='minute') gain='Extra action';
         if (dose==='absolution') gain='';
         if (dose==='redline') {
           const on = E.byUid(s,s.test.landed);
-          gain=!s.test.settled ? '+2 roll' : on ? quantity('value',2*(E.def(on).market||1)) : 'No recipient';
+          if (!s.test.settled) { gain='Roll '+faceInk('+2',false); speech='Add 2 to roll'; }
+          else gain=on ? quantity('value',2*(E.def(on).market||1)) : 'No recipient';
         }
-        if (s.parts.some(q=>q.shown && E.working(q) && E.def(q).passive?.type==='keepdose' && q.fired<times(q))) note='Dose kept';
+        if (E.keepingDose(s)) note=dose==='insulation'?'Kept for next test · No Load':'Dose kept · No Load';
         break;
       case 'borrow': verb='Borrow'; gain=quantity('credit',D.STOPS.lender.give); break;
       case 'repay': verb='Repay'; gain=quantity(a.bill,-1); break;
@@ -121,24 +175,37 @@
     }
     const cost = a.cost ? actionPrice(s,a) : '';
     const [paid,warning] = cost.split(/(?=<span class="threshold">)/);
+    if (a.type==='act' && d.act.limited && !note) {
+      const extra=['rebid','aim'].includes(a.kind) && times(p)>1;
+      note=extra ? (p.frees?'One use left':'Two uses this test') : 'Once per test';
+    }
     if (fatal) { gain=''; note='Ends this run'; speech=''; }
     const timing = free ? a.type==='dose' ? 'Dose. Keeps remaining actions' : 'Free action' :
       ['act','work','hold'].includes(a.type) && a.key!=='hold' ? 'Uses action' : '';
-    const html = `<span class="verb">${verb}${free?' ↩':''}</span>${paid?' <span class="cost">'+paid+'</span>':''}${paid&&gain?' →':''} ${gain}${warning||''}${note?'<span class="threshold">'+note+'</span>':''}`;
-    const label = [plain(verb),timing,plain(paid),plain(gain),speech,plain(warning||''),note].filter(Boolean).join('. ');
+    const trade = paid && gain ? `<span class="trade"><span class="cost">${paid}</span> → <span class="benefit">${gain}</span></span>` :
+      paid ? `<span class="cost">${paid}</span>` : gain;
+    const separator = a.type==='act' && !paid && /^[A-Za-z]/.test(gain) ? ' · ' : ' ';
+    const html = `<span class="verb">${verb}${free?' ↩':''}</span>${separator}${trade}${warning||''}${note?'<span class="threshold">'+note+'</span>':''}`;
+    const label = [plain(verb),timing,plain(paid),a.kind==='lock'?'':plain(gain),speech,plain(warning||''),plain(note)].filter(Boolean).join('. ');
     return {html,label,free};
   }
 
   // Do not forecast a draw, or return a sample of a hidden tie-break.
   function forecast(s,a) {
-    if (!a || s.phase !== 'act' || s.over || !E.sees(s) || a.fatal || a.type === 'rebid') return;
-    if (!['act','work','hold','end-turn','dose','prime','arm','aim','show','transit','shunt'].includes(a.type)) return;
-    if (s.test.variant==='open' && ['transit','show'].includes(a.type)) return;
+    if (!a || s.phase !== 'act' || s.over || !E.sees(s) || a.fatal) return;
+    if (a.kind==='rebid' && (!s.test.cortex || s.test.variant==='open')) return;
+    if (!['act','work','hold','end-turn','dose','show'].includes(a.type)) return;
+    if (s.test.variant==='open' && a.type==='show') return;
     if (a.kind === 'inherit' && R.glitchGlandDestroys > 1 && times(E.byUid(s,a.uid)) > 1) return;
     const sim = E.clone(s), t = sim.test;
     if (a.type !== 'end-turn') E.apply(sim,a);
     if (sim.over) return;
-    const out = {now:E.quote(sim)};
+    const contributions = () => Object.fromEntries(s.parts.filter(p=>p.shown).map(p=>{
+      const q=E.byUid(sim,p.uid);
+      return [p.uid,q ? E.partValue(sim,q) : 0];
+    }));
+    const out = {now:E.quote(sim),parts:contributions()};
+    if (!s.test.settled && t.marketShields?.[0]) out.marketShield=true;
     if (!t.settled && a.type==='dose' && s.doses[a.i]==='redline') {
       out.redline={};
       for (const p of sim.parts.filter(q=>q.shown && E.working(q))) {
@@ -157,13 +224,18 @@
     sim.fx = [];
     E.settleTurn(sim);
     out.hits = sim.fx.filter(x=>x.kind==='check').map(({uid,lost,removed,hit})=>({uid,lost:lost||0,removed:!!removed,blocked:!hit}));
-    if (t.played) out.end = t.quotes[s.test.turn];
+    if (t.played) {
+      out.end = t.quotes[s.test.turn];
+      out.parts = contributions();
+    }
     out.check = t.last.hits.map(hit => {
+      if (hit.dodged) return 'Ghost · Misses '+hit.name;
+      if (hit.collected) return hit.name+' collected · Still counts';
       if (hit.removed) return hit.name + ' taken';
       if (!hit.lost) return 'Check blocked';
       return hit.name + ' −' + hit.lost + ' Condition';
     }).join(' · ') || 'No hit';
     return out;
   }
-  window.PLEB_CLARITY = {mark,quantity,price,actionPrice,rule,effect,forecast,exchange,units,names,short,signed};
+  window.PLEB_CLARITY = {mark,condPath:paths.cond,quantity,roleVerb,tokenFace,faceInk,price,actionPrice,rule,effect,forecast,exchange,units,names,short,signed};
 })();

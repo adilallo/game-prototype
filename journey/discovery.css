@@ -59,7 +59,7 @@
 .instrument-copy.done.occult .machine::before { position:absolute; content:''; width:42px; height:4px; background:#90ffe0 }
 #app .instrument-copy.occult .face { left:1% }
 #app .instrument-copy.ghost.done .face { left:calc(50% + 72px); opacity:.6 }
-.instrument-copy.ghost.done .seal { text-decoration:line-through; color:#efa8ac }
+.instrument-copy.ghost.done .seal { color:#b0fff0 }
 .instrument-copy details p { text-align:left; max-width:42ch; margin:10px auto; color:#e0d7f5 }
 @media (prefers-reduced-motion:no-preference) {
   .playing.glitch .payment { animation:paid-once .48s ease-in-out both }

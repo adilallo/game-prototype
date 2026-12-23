@@ -1,15 +1,18 @@
 // Rule illustrations use public rules and visible parts only. Sample rolls
 // illustrate the comparison and never come from the player's market.
 const heading = (text) => `<span class="guide-heading">${text}</span>`;
-const check = (amount) => `<span class="check-stone">${amount === null ? '?' : '−' + amount}</span>`;
+const check = amount => amount===null ? '<span class="check-stone">?</span>' :
+  `<span class="guide-pieces" aria-label="−${amount} Condition">${'<span class="check-stone">♦</span>'.repeat(amount)}</span>`;
 const arrow = '<span class="guide-arrow"></span>';
 const fork = `<svg viewBox="0 0 24 80" preserveAspectRatio="none">
   <path d="M0 40H4 C16 40 8 20 20 20H24 M4 40 C16 40 8 60 20 60H24"/>
 </svg>`;
 function coin(value) {
   const tone = value > 0 ? 'gain' : value < 0 ? 'loss' : 'flat';
-  const sign = value > 0 ? '+' : value < 0 ? '−' : '';
-  return `<span class="guide-coin ${tone}">${sign}${value === null ? '?' : Math.abs(value)}</span>`;
+  if (value===null) return '<span class="guide-coin flat">?</span>';
+  const sign = value > 0 ? '+' : value < 0 ? '−' : '=';
+  const piece = `<span class="guide-coin ${tone}">${sign}</span>`;
+  return `<span class="guide-pieces" aria-label="Roll ${sign}${Math.abs(value)}">${piece.repeat(Math.abs(value)||1)}</span>`;
 }
 
 function stress() {
@@ -86,7 +89,7 @@ function falling() {
   };
 }
 
-function harvest({turns}, icon) {
+function harvest(turns, icon) {
   return {
     diagram: `${heading(turns + ' turns · After market')}
       <div class="guide-fork">
@@ -97,7 +100,7 @@ function harvest({turns}, icon) {
   };
 }
 
-export function testGuide(id, tests, parts, icon) {
+export function testGuide(id, tests, parts, icon, turns) {
   const rule = tests[id];
   switch (id) {
     case 'stress':
@@ -113,6 +116,6 @@ export function testGuide(id, tests, parts, icon) {
     case 'falling':
       return falling();
     case 'harvest':
-      return harvest(rule, icon);
+      return harvest(turns ?? rule.turns, icon);
   }
 }

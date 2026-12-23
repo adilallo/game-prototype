@@ -70,18 +70,28 @@
   const see = (s, key) => { if (!s.seen.includes(key)) s.seen.push(key); };
   const passive = (s, type) => s.parts.find(q => isShown(q) && def(q).passive && def(q).passive.type === type && working(q));
   // A part that steps in by itself does so once a test: twice, if it does things twice, the repeat waiting for the next such thing.
-  const defender = (s, type) => s.parts.find(q => isShown(q) && def(q).trigger && def(q).trigger.type === type && working(q) && q.fired < times(q));
+  // Old saves can have a pending Valve or one remaining Glitch charge.
+  const availableCharge = q => (def(q).trigger || def(q).passive?.type === 'keepdose') &&
+    isShown(q) && working(q) && q.fired < times(q) &&
+    (!def(q).act?.limited || q.armed || q.fired > 0);
+  const defender = (s, type) => s.parts.find(q => def(q).trigger?.type === type && availableCharge(q));
+  const keepingDose = s => s.parts.find(q => def(q).passive?.type === 'keepdose' && availableCharge(q));
   function fire(s, q) {
     q.fired += 1;
     if (q.fired >= times(q)) q.spent = true;
     if (q.fired > 1) s.fx.push({kind: 'twice', uid: q.uid});
-    tally(s, q.id, 'used');
-    evidence(s, q);
+    // A delayed effect is part of the original use. Older automatic
+    // activations have no recorded part action and still count here.
+    if (!def(q).act?.limited || !q.once) {
+      tally(s, q.id, 'used');
+      evidence(s, q);
+    }
   }
   function costText(c) {
     const out = [];
     for (const b of BILLS) if (c[b]) out.push(`+${c[b]} ${BILL_NAMES[b]}`);
     if (c.credit) out.push(`${c.credit} Credit`);
+    if (c.value) out.push(`−${c.value} Value`);
     if (c.cond) out.push(`${c.cond} Condition`);
     return out.join(' · ');
   }
@@ -161,12 +171,13 @@
     say(s, `${def(p).name} loses ${took} Condition${why ? ' (' + why + ')' : ''}.${p.cond === 0 ? ' It is broken.' : ''}`, 'hurt');
     if (p.cond === 0) tally(s, p.id, 'broke');
   }
-  function heal(p, n) { const before = p.cond; p.cond = Math.min(p.max, p.cond + n); return p.cond - before; }
+  const repairable = p => !p.collected && p.cond < p.max;
+  function heal(p, n) { if (p.collected) return 0; const before = p.cond; p.cond = Math.min(p.max, p.cond + n); return p.cond - before; }
   function healMostDamaged(s, n) {
     let done = 0;
     for (let i = 0; i < n; i++) {
       let worst = null;
-      for (const p of s.parts) if (p.cond < p.max && (!worst || p.max - p.cond > worst.max - worst.cond)) worst = p;
+      for (const p of s.parts) if (repairable(p) && (!worst || p.max - p.cond > worst.max - worst.cond)) worst = p;
       if (!worst) break;
       done += heal(worst, 1);
     }
@@ -192,7 +203,17 @@
   // Stops (including saved stops) may still hold the previous turn's
   // adjustments. They belong only to that test and its result.
   const partValue = (s, p) => counts(s, p) ? Math.max(0, standing(p) + (s.test ? p.temp : 0)) : 0;
-  const quote = s => s.parts.reduce((n, p) => n + partValue(s, p), 0);
+  // Only the score gets the second copy. Harvest still aims at actual Value.
+  const maskActive = (s,p) => Boolean(s.test && p.played && boonKind(p)==='score');
+  const contribution = (s,p) => partValue(s,p) * (maskActive(s,p) ? 2 : 1);
+  const quote = s => s.parts.reduce((n, p) => n + contribution(s, p), 0);
+  const dodges = (s,p) => boonKind(p)==='dodge' && !s.test.dodged;
+  function grantBurst(s,p) {
+    if (boonKind(p)!=='burst' || s.test.refunded || p.played) return;
+    s.test.refunded = true;
+    s.test.extra += 2;
+    s.fx.push({kind:'burst',uid:p.uid});
+  }
   // The System only learns from parts it can see doing something.
   const evidence = (s, p) => {
     if (!isShown(p)) return;
@@ -200,7 +221,7 @@
     const f = def(p).family;
     s.evidence[f] = (s.evidence[f] || 0) + 1;
     // Keep the actual example, including parts that stepped in on their own.
-    if (D.identity && !s.practice) (s.lastUse ??= {})[f] = R.nameMarks && boonKind(p) === 'unseen' ? null : p.id;
+    if (D.identity && !s.practice) (s.lastUse ??= {})[f] = R.nameMarks && p.boon === 'ghost' ? null : p.id;
   };
   function gain(s, p, n, why) {
     if (!isShown(p)) return;
@@ -475,16 +496,25 @@
     if (!R.certifiedKept) for (const id of Object.keys(s.kept)) s.kept[id].changes = s.kept[id].changes.filter(c => c !== 'certified');
     const ids = Object.keys(PARTS).filter(id => arrived(s, id));
     const pool = s.deferHeap ? firstParts : staged(s) ? ids.filter(id => broader.includes(id) || PARTS[id].late) : ids;
-    const of = role => pool.filter(id => PARTS[id].role === role);
-    const usable = id => Boolean(PARTS[id].work || (PARTS[id].act && PARTS[id].act.type !== 'inherit'));
+    // Keep the flexible third slot open to the Gland as a second producer.
+    // Its action changes role without disturbing previously seeded trios.
+    const of = slot => pool.filter(id => slot === 'flex'
+      ? PARTS[id].role === 'support' || PARTS[id].act?.type === 'inherit'
+      : PARTS[id].role === slot);
+    // Keep the seeded deal groups stable as action limits change. Governor can
+    // pair with any support, and Cortex remains a guaranteed opening action.
+    const usable = id => {
+      const {work,act} = PARTS[id];
+      return work || (act && act.type !== 'inherit' && (!act.limited || ['guard','lock'].includes(act.type)));
+    };
     // Waking deals at most one part of a sign that carries a boon.
     const start = [];
     const fits = id => !(R.onePerBoon && s.way.boons[PARTS[id].family] && start.some(x => PARTS[x].family === PARTS[id].family));
     const from = (role, also) => { const all = of(role).filter(id => !also || also(id)), ok = all.filter(fits); return pick(s, ok.length ? ok : all); };
-    start.push(from('producer'));
+    start.push(from('producer', id => !!PARTS[id].work));
     start.push(from('defender'));
-    // With only one part to use, a three-part test plays itself: a defender that acts by itself comes with a support you can use.
-    start.push(from('support', usable(start[1]) ? null : usable));
+    // Keep a usable support with Plate or Valve.
+    start.push(from('flex', usable(start[1]) ? null : usable));
     const rest = shuffle(s, ids.filter(id => !start.includes(id)));
     while (start.length < R.startParts && rest.length) { const id = rest.pop(); if (fits(id)) start.push(id); }
     for (const id of start.slice(0, Math.max(1, R.startParts))) {
@@ -569,7 +599,7 @@
   }
 
   // ---------- a stop: one thing is there. Use it, pay to replace it, or move on.
-  const supplyUseful = (s, id) => (id === 'clinic' ? s.parts.some(p => p.cond < p.max)
+  const supplyUseful = (s, id) => (id === 'clinic' ? s.parts.some(repairable)
     : id === 'dispensary' ? s.doses.length < R.doseMax || s.bills.load > 0
     : id === 'desk' ? s.bills.offload > 0 || (R.deskChoice && canRoute(s)) : id === 'certifier' ? s.parts.some(p => !has(p, 'certified') && certifiable(p)) : true);
   function drawSupply(s, had) {
@@ -619,7 +649,7 @@
     while (step < STEPS && heapAt(s, step)) step += 1;
     return step;
   }
-  const canRoute = s => !s.route && !s.stop.routed && nextServiceStep(s) < STEPS;
+  const canRoute = s => !s.route && !s.stop?.routed && nextServiceStep(s) < STEPS;
   const routeNotice = s => `Your stop at step ${(s.stop?.preliminary ? s.step : nextServiceStep(s)) + 1} is the ${STOPS[s.route].name}.`;
   function makeStop(s, preliminary = false) {
     s.stop = {looks: 0, die: null, thing: null, had: [], routed: false};
@@ -636,7 +666,7 @@
     const st = s.stop, th = st.thing, out = [];
     if (th.kind === 'supply') {
       const d = STOPS[th.id];
-      if (th.id === 'clinic') for (const p of s.parts) if (p.cond < p.max && s.credit >= d.price) out.push({type: 'heal', uid: p.uid, key: 'heal:' + p.uid, at: 'part', label: 'Heal 1', cost: `${d.price} Credit`});
+      if (th.id === 'clinic') for (const p of s.parts) if (repairable(p) && s.credit >= d.price) out.push({type: 'heal', uid: p.uid, key: 'heal:' + p.uid, at: 'part', label: 'Heal 1', cost: `${d.price} Credit`});
       if (th.id === 'lender') out.push({type: 'borrow', key: 'borrow', at: 'stop', label: `Borrow ${d.give} Credit`, cost: '+1 Debt', fatal: fatalBill(s, 'debt', 1)});
       if (d.pays && s.bills[d.pays] > 0 && s.credit >= d.repay) out.push({type: 'repay', bill: d.pays, key: 'repay:' + d.pays, at: 'stop', label: `Pay off 1 ${BILL_NAMES[d.pays]}`, cost: `${d.repay} Credit`});
       if (th.id === 'dispensary' && !th.done) th.offers.forEach((id, i) => { if (id && s.credit >= d.price && s.doses.length < R.doseMax) out.push({type: 'buy', i, key: 'buy:' + i, at: 'offer', label: 'Buy', cost: `${d.price} Credit`}); });
@@ -736,7 +766,7 @@
   // An unbound part that can bind, then any other unbound part, both in view. One bond a part. It lasts the body.
   function arrangeActions(s) {
     const out = [], open = shownCount(s) < slotsOf(s);
-    for (const p of s.parts) if (boonKind(p) === 'bind' && !p.bind && p.shown) for (const q of s.parts) {
+    for (const p of s.parts) if (p.boon === 'occult' && !p.bind && p.shown) for (const q of s.parts) {
       if (q !== p && !q.bind && q.shown) out.push({type: 'bind', uid: p.uid, target: q.uid, pick: true, key: 'bind:' + p.uid, at: 'part', label: 'Bind'});
     }
     for (const c of s.parts) {
@@ -825,13 +855,13 @@
       incoming:incoming?.id, work:s.lastUse?.[focus], focus, step:s.step};
   }
   function refreshName(s, stream = s) {
-    const r = readSigns(s), own = kindFamily(s, 'worth');
+    const r = readSigns(s), own = kindFamily(s, BOONS.mask.kind);
     const worn = Boolean(own && s.parts.some(p => isShown(p) && def(p).family === own));
     // A name of your own: one piece from each row, dealt the first moment a part of that family is in view, kept for the body.
     if (worn && !s.maskName) s.maskName = MASKNAME.slice(0, Math.max(1, R.maskNameSlots)).map(row => pick(stream, row));
     // A word is a list of pieces, so the two words of a bound pair can be run together as one.
     const live = s.parts.filter(p => isShown(p) && working(p)), words = [], done = [];
-    const piece = p => ({id: p.id, gap: R.nameMarks && boonKind(p) === 'unseen', twice: R.nameMarks && boonKind(p) === 'twice'});
+    const piece = p => ({id: p.id, gap: R.nameMarks && p.boon === 'ghost', twice: R.nameMarks && p.boon === 'glitch'});
     for (const p of live) {
       if (done.includes(p.uid)) continue;
       const q = R.nameMarks ? mate(s, p) : null, both = Boolean(q && live.includes(q));
@@ -861,13 +891,26 @@
   const nameText = s => tagText(nameTag(s));
 
   // ---------- tests
+  function readyPart(p) {
+    p.spent = false;
+    p.once = false;
+    p.frees = p.fired = p.echo = 0;
+    p.primed = p.armed = false;
+  }
   function startTest(s) {
-    for (const p of s.parts) { p.temp = 0; p.spent = false; p.played = false; p.echo = 0; p.once = false; p.frees = 0; p.fired = 0; p.primed = false; p.armed = false; p.learned = false; }
+    for (const p of s.parts) {
+      readyPart(p);
+      p.temp = 0;
+      p.played = p.learned = false;
+    }
     // nameNext, guardNext: what a part that does things twice has set up for the turn after this one.
     const variant = isBig(s) ? s.schedule[Math.floor(s.step / 2)] : null;
+    // Snapshot the places this body can use here. Empty places, collection,
+    // breakage and subsequent unlocks must never move the last turn.
+    const turns = root.PLEB_JOURNEY ? slotsAt(s, s.step) : (D.TESTS[variant]?.turns ?? R.turns);
     // Keep the empty rolls list and null result dice in the version 50 save format.
     const t = s.test = {big: isBig(s), variant, strength: 1, second: null, standing: null, previous: null,
-      field: {}, pair: null, namedUid: null, settled: false, target: targetOf(s.step), turns: D.TESTS[variant]?.turns ?? R.turns, turn: 0, quotes: [], market: [], face: 0, aim: null, guard: null, named: null, mod: 0,
+      field: {}, pair: null, namedUid: null, settled: false, target: targetOf(s.step), turns, turn: 0, quotes: [], market: [], face: 0, aim: null, guard: null, named: null, mod: 0,
       nameNext: null, guardNext: null, played: false, extra: 0, banked: 0, bankTurn: 0, landed: null, blind: false, stops: [], holds: 0, billed: false, blocked: false, last: null, name: null, rolls: [], swing: 1,
       result: null};
     s.stop = null;
@@ -901,15 +944,18 @@
   const needsCredit = (s, c) => c.credit && s.credit < c.credit && !coveringValve(s, c);
   // Keep the full price for pay() so the Valve fires only on commitment.
   // A part already used this test can be used again by paying Condition (RULES.strain) on top of its usual cost.
-  function partPrice(p, base) {
+  const bankAvailable = t => t?.played && t.banked > 0 && t.turn > t.bankTurn;
+  function partPrice(s, p, base) {
     const c = Object.assign({}, base);
+    if (def(p).act?.limited || (root.PLEB_JOURNEY && bankAvailable(s.test) && !s.test.extra)) return c;
     if (p.spent) { if (!R.strain) return null; c.cond = (c.cond || 0) + R.strain; }
     return c;
   }
   function useCost(s, p, base) {
-    const c = partPrice(p, base);
+    const c = partPrice(s, p, base);
     if (!c || needsCredit(s, c)) return null;
     if (c.cond && p.cond <= c.cond) return null;
+    if (c.value && partValue(s,p) < c.value) return null;
     return c;
   }
   // Optional earlier Shunt rule. The playable uses the aim action.
@@ -919,10 +965,40 @@
   }
   // Destroying this part would end the run: too few working parts left, or a bill limit drops below what you owe.
   const destroyEnds = (s, q) => s.parts.filter(p => p !== q && working(p)).length < MIN_WORKING || losingEnds(s, q);
+  function canRefresh(s, q) {
+    if (s.test.cortex && q.id === 'cortex') return false;
+    if (!isShown(q) || !working(q) || !q.spent || q.id === 'transit') return false;
+    // A pending refusal, retained dose or Lung echo must resolve first.
+    if (q.armed && !q.fired) return false;
+    return !q.primed || q.echo >= def(q).passive.max;
+  }
+  function limitedReason(s, p) {
+    const t = s.test, kind = def(p).act.type;
+    if (p.once || p.primed || p.armed || p.fired > 0) return 'Used this test';
+    // A resumed test may predate the once-per-test flags.
+    if ((kind === 'guard' || kind === 'lock') && p.spent) return 'Used this test';
+    if (kind === 'guard' && activeGuard(s)) return 'Guard already active';
+    if (kind === 'lock' && t.cortex) return 'Part rolls locked at +2';
+    if (kind === 'lock' && t.settled) return 'Roll already landed';
+    if (kind === 'bank' && t.turn >= t.turns) return 'No later turn';
+    if (kind === 'rest' && !s.parts.some(repairable)) return 'No damage to heal';
+    if (kind === 'keepdose' && !s.doses.length) return 'Needs a dose';
+    if (kind === 'rebid' && t.settled) return 'Roll already landed';
+    if (kind === 'aim' && turnStop(s)) return 'Check already blocked';
+    if (kind === 'aim' && !s.parts.some(canAimAt)) return 'No eligible target';
+    if (kind === 'refresh') {
+      if (partValue(s,p) < def(p).act.cost.value) return `Needs ${def(p).act.cost.value} Value`;
+      if (!s.parts.some(q=>canRefresh(s,q))) return 'Needs a used part';
+    }
+    return '';
+  }
+  const canAimAt = q => isShown(q) && working(q) && boonKind(q) !== 'unseen';
   function whyNot(s, p) {
     const w = def(p).work || def(p).act;
     if (!w || !s.test || s.phase !== 'act' || !isShown(p)) return '';
+    if (p.collected) return 'Collected · Cannot heal';
     if (!working(p)) return 'Broken';
+    if (w.limited) return limitedReason(s, p);
     if (useCost(s, p, w.cost)) return '';
     if (needsCredit(s, w.cost)) return `Needs ${w.cost.credit} Credit`;
     return p.spent ? 'Too worn to use again' : 'Too worn to use';
@@ -934,6 +1010,7 @@
       else { s.credit -= c.credit; say(s, `You pay ${c.credit} Credit (${why}).`, 'bill'); }
     }
     // A price you choose to pay. useCost has already made sure it cannot break the part.
+    if (c.value) { p.temp -= c.value; say(s, `${def(p).name} spends ${c.value} Value this test.`, 'info'); }
     if (c.cond) { p.cond -= c.cond; say(s, `${def(p).name} pays ${c.cond} Condition.`, 'hurt'); }
     for (const b of BILLS) if (c[b]) addBill(s, b, c[b], why);
   }
@@ -941,15 +1018,16 @@
     const t = s.test;
     if (!t.played) t.played = true; else if (t.extra > 0) t.extra -= 1; else t.banked -= 1;
     if (!p) return;
-    if (p.spent) see(s, 'again');
+    if (p.spent && !def(p).act?.limited) see(s, 'again');
     p.spent = true;
+    grantBurst(s,p);
     p.played = true;
     tally(s, p.id, 'used');
     // One use, however many times the part did its thing: the System sees one, and other parts answer one.
     evidence(s, p);
     for (const q of s.parts) {
       const pv = def(q).passive;
-      if (q !== p && pv && pv.type === 'echo' && (pv.always || q.primed) && working(q) && isShown(q) && q.echo < pv.max) { q.echo += 1; tally(s, q.id, 'used'); again(s, q, () => gain(s, q, pv.gain, 'another part was used')); learn(s, q); }
+      if (q !== p && pv && pv.type === 'echo' && (pv.always || q.primed) && working(q) && isShown(q) && q.echo < pv.max) { q.echo += 1; if (!def(q).act?.limited) tally(s, q.id, 'used'); again(s, q, () => gain(s, q, pv.gain, 'another part was used')); learn(s, q); }
     }
   }
   function doWork(s, p) {
@@ -998,6 +1076,11 @@
     s.fx.push(event);
     if (by > 0) gain(s, p, by, 'the market roll');
     else if (by < 0) {
+      if (s.test.marketShields?.[0]) {
+        event.blocker = s.test.marketShields[0];
+        say(s, `Archive Plate blocks the market loss on ${def(p).name}.`, 'good');
+        return;
+      }
       const plate = lose(s, p, -by, 'the market roll');
       if (plate) event.blocker = plate.uid;
     }
@@ -1026,11 +1109,17 @@
     s.test.receipt.lines.push(text);
     say(s, text, 'market');
   }
-  function land(s, p) {
+  function land(s, p, hold = false) {
     const t = s.test;
     if (!R.rollOnUsedPart || t.settled) return;
     t.settled = true;
     t.landed = p ? p.uid : null;
+    // The lock belongs to this test. Only the acting part gets it in Open Market.
+    if (t.cortex && p && !hold) {
+      t.named = 2;
+      t.namedUid = p.uid;
+      if (t.variant === 'falling') t.standing = 2;
+    }
     if (t.variant === 'open') {
       const live = s.parts.filter(q => isShown(q) && working(q) && t.field[q.uid] !== undefined);
       t.field = Object.fromEntries(live.map(q => [q.uid, t.field[q.uid]]));
@@ -1040,19 +1129,35 @@
     for (const move of moves.sort((a, b) => a.by - b.by)) landOne(s, move.p, move.by);
     for (const event of s.log.slice(from)) if (event.kind === 'good') t.receipt.lines.push(event.text);
   }
+  function mend(s, bud, targets) {
+    bud.once = true;
+    again(s, bud, () => {
+      for (const uid of targets) {
+        const q = byUid(s, uid), n = q ? heal(q, 1) : 0;
+        if (n) say(s, `${def(bud).name} mends ${def(q).name} ${n} Condition.`, 'good');
+      }
+    });
+  }
+  function bankAction(s, clutch) {
+    const t = s.test;
+    clutch.once = true;
+    t.banked += times(clutch);
+    t.bankTurn = t.turn;
+    if (times(clutch) > 1) s.fx.push({kind:'twice', uid:clutch.uid});
+    say(s, `${def(clutch).name} saves an action for a later turn.`, 'good');
+  }
   function doHold(s, a) {
     say(s, 'You hold.', 'info');
     s.test.holds += 1;
     // Hold uses the aim before settlement. Harvest can move after the roll.
     if (R.holdRollOnAim) {
       const q = s.test.aim === null ? null : byUid(s, s.test.aim);
-      land(s, q && isShown(q) && working(q) ? q : null);
+      land(s, q && isShown(q) && working(q) ? q : null, true);
     }
-    const bud = passive(s, 'rest');
+    const bud = !root.PLEB_JOURNEY && passive(s, 'rest');
     if (bud && R.budChosen) {
       if (a && a.heal && !bud.once) {
-        bud.once = true;
-        again(s, bud, () => { for (const uid of a.heal) { const q = byUid(s, uid), n = q ? heal(q, 1) : 0; if (n) say(s, `${def(bud).name} mends ${def(q).name} ${n} Condition.`, 'good'); } });
+        mend(s, bud, a.heal);
         evidence(s, bud); tally(s, bud.id, 'used');
       }
     } else if (bud) {
@@ -1063,13 +1168,9 @@
     // A held turn is kept, once a test: one more part on a later turn. Held on the last turn there is no later turn.
     const clutch = passive(s, 'keep'), t = s.test;
     if (clutch && !clutch.once && t.turn < t.turns) {
-      clutch.once = true;
-      t.banked += times(clutch);
-      t.bankTurn = t.turn;
-      if (times(clutch) > 1) s.fx.push({kind: 'twice', uid: clutch.uid});
+      bankAction(s, clutch);
       tally(s, clutch.id, 'used');
       evidence(s, clutch);
-      say(s, `${def(clutch).name} keeps this turn.`, 'good');
     }
     afterPlay(s, null);
   }
@@ -1147,14 +1248,15 @@
     return s.test.stops[0] || (guard && s.test.guard.kind === 'guard' && def(guard).name);
   }
   const dosePrice = Object.freeze({load: 1});
+  const doseCost = s => root.PLEB_JOURNEY && keepingDose(s) ? {} : dosePrice;
   // The same price before affordability checks, including repeat strain.
   // Keep the historical action strings for saves, logs and the card grid.
   function priceOf(s, a) {
-    if (a.type === 'dose') return dosePrice;
+    if (a.type === 'dose') return doseCost(s);
     if (a.type === 'prime') return def(byUid(s,a.uid)).free.cost;
     if (a.type === 'work' || a.type === 'act') {
       const p = byUid(s,a.uid);
-      return partPrice(p, def(p)[a.type].cost);
+      return partPrice(s, p, def(p)[a.type].cost);
     }
     if (a.type === 'borrow') return {debt:1};
     if (a.type === 'route' && a.cost) return {offload:1};
@@ -1164,10 +1266,36 @@
     if (a.type === 'buy' || a.type === 'heal') return {credit:STOPS[s.stop.thing.id].price};
     return {};
   }
+  // List two-point choices first so the first target can open a second
+  // pick, while retaining the one-point option and existing control key.
+  function healingActions(s, bud, out, action) {
+    const hurt = s.parts.filter(repairable), n = def(bud).passive.heal;
+    const offer = heal => out.push({...action, uid:bud.uid, heal, target:heal[0], pick:true, key:'rest:'+bud.uid, at:'part'});
+    for (const p of hurt) {
+      if (n > 1) for (const q of hurt) if (q !== p || p.max - p.cond > 1) offer([p.uid,q.uid]);
+      offer([p.uid]);
+    }
+  }
+  function limitedActions(s, p, out, base) {
+    if (limitedReason(s,p)) return;
+    base.label = def(p).role === 'defender' ? 'Defend' : 'Support';
+    base.again = false;
+    switch (base.kind) {
+      case 'rest': return healingActions(s,p,out,base);
+      case 'aim':
+        // Do not filter out the current aim. It may be hidden.
+        for (const q of s.parts.filter(canAimAt)) out.push({...base,target:q.uid,pick:true});
+        break;
+      case 'refresh':
+        for (const q of s.parts.filter(q=>canRefresh(s,q))) out.push({...base,target:q.uid,pick:true});
+        break;
+      default: out.push(base);
+    }
+  }
   function actActions(s) {
     const t = s.test, out = [], guard = activeGuard(s);
-    // A kept turn: a second part, on a turn after the one that was held.
-    const kept = t.played && t.banked > 0 && t.turn > t.bankTurn;
+    // Clutch can only release a saved action on a later turn.
+    const kept = bankAvailable(t);
     const canPlay = !t.played || t.extra > 0 || kept;
     for (const p of s.parts) {
       if (!isShown(p) || !canPlay || !working(p)) continue;
@@ -1179,6 +1307,7 @@
       const c = pd.act ? useCost(s, p, pd.act.cost) : null;
       if (!c) continue;
       const base = {type: 'act', kind: pd.act.type, uid: p.uid, key: 'act:' + p.uid, at: 'part', cost: actionCost(s, c), fatal: fatalCost(s, c), again: p.spent};
+      if (pd.act.limited) { limitedActions(s,p,out,base); continue; }
       if (pd.act.type === 'name') {
         const label = !t.settled ? 'Set roll to +2' : t.variant === 'falling' ? 'Set standing price to +2' : `Gain +${pd.act.gain * times(p)}`;
         out.push({...base, face: 2, label: label + again});
@@ -1205,30 +1334,22 @@
       }
       if (R.valveChosen) for (const p of s.parts) {
         const tr = def(p).trigger;
-        if (tr && tr.type === 'refuse' && isShown(p) && working(p) && p.fired < times(p)) out.push({type: 'arm', uid: p.uid, key: 'free:' + p.uid, at: 'part', label: p.armed ? 'Do not refuse' : 'Refuse'});
+        if (!def(p).act && tr && tr.type === 'refuse' && isShown(p) && working(p) && p.fired < times(p)) out.push({type: 'arm', uid: p.uid, key: 'free:' + p.uid, at: 'part', label: p.armed ? 'Do not refuse' : 'Refuse'});
       }
       // A place left open during a test (a part destroyed or taken away) can be filled before you act.
       if (shownCount(s) < slotsOf(s)) for (const c of s.parts) if (!c.shown && !signFull(s, def(c).family)) out.push({type: 'show', uid: c.uid, key: 'show:' + c.uid, at: 'part', label: 'Bring out'});
     }
-    if (!t.played || t.extra > 0) {
-      out.push({type: 'hold', key: 'hold', at: 'flow', label: 'Hold'});
-      const bud = R.budChosen ? passive(s, 'rest') : null;
-      // The first point may finish the action. List two-point choices first
-      // so selecting a target can still offer the second point.
-      if (bud && !bud.once) {
-        const hurt = s.parts.filter(p => p.cond < p.max), n = def(bud).passive.heal;
-        const offer = heal => out.push({type: 'hold', uid: bud.uid, heal, target: heal[0], pick: true, key: 'rest:' + bud.uid, at: 'part', label: `Hold and heal up to ${n}`});
-        for (const p of hurt) {
-          const next = n > 1 ? hurt.filter(q => q !== p || p.max - p.cond > 1) : [];
-          for (const q of next) offer([p.uid, q.uid]);
-          offer([p.uid]);
-        }
-      }
-    }
+    const canHold = !t.played || t.extra > 0;
+    if (canHold) out.push({type: 'hold', key: 'hold', at: 'flow', label: 'Hold'});
+    const bud = canHold && R.budChosen && passive(s, 'rest');
+    if (bud && !def(bud).act && !bud.once)
+      healingActions(s,bud,out,{type:'hold',label:`Hold and heal up to ${def(bud).passive.heal}`});
     s.doses.forEach((id, i) => {
+      if (DOSES[id].once && t.dosed) return;
       if (id === 'insulation' && turnStop(s)) return;
-      const dd = DOSES[id], base = {type: 'dose', i, key: 'dose:' + i, at: 'hand', label: 'Take', cost: actionCost(s, dosePrice), fatal: fatalCost(s, dosePrice)};
-      if (dd.target === 'damaged') { for (const p of s.parts) if (p.cond < p.max) out.push(Object.assign({target: p.uid, pick: true}, base)); }
+      const cost = doseCost(s);
+      const dd = DOSES[id], base = {type: 'dose', i, key: 'dose:' + i, at: 'hand', label: 'Take', cost: actionCost(s, cost), fatal: fatalCost(s, cost)};
+      if (dd.target === 'damaged') { for (const p of s.parts) if (repairable(p)) out.push(Object.assign({target: p.uid, pick: true}, base)); }
       else if (dd.choose) { for (const b of dd.choose) if (s.bills[b] > 0) out.push(Object.assign({bill: b, choice: BILL_NAMES[b]}, base)); }
       else out.push(base);
     });
@@ -1244,6 +1365,7 @@
     const blocker = t.stops[0] ? t.stopSources?.[0] : t.guard?.uid;
     t.stops.shift();
     t.stopSources?.shift();
+    t.marketShields?.shift();
     let damaged = false;
     for (const uid of checkAims(t)) {
       if (stopped) {
@@ -1265,7 +1387,13 @@
     const event = {kind: 'check', uid: target.uid, n: t.strength, hit: false};
     if (passed) event.intercepted = uid;
     s.fx.push(event);
-    // No check can land on such a part, however it got there: aimed, or passed on. The check is lost.
+    // Spend the dodge on the part that would actually be hit, after blocks and interception.
+    if (dodges(s,target)) {
+      t.dodged = true;
+      event.dodged = true;
+      t.blocked = true;
+      return say(s, 'Ghost · The first hit misses ' + def(target).name + '.', 'check');
+    }
     if (boonKind(target) === 'unseen') {
       t.blocked = true;
       return say(s, passed ? `${taken}, and it cannot land there.` : `The check is aimed at ${def(target).name}. It cannot land there.`, 'check');
@@ -1273,6 +1401,24 @@
     say(s, passed ? `${taken} instead.` : `The check lands on ${def(target).name}.`, 'check');
     // Held by Andy: whether a Membrane that does things twice takes the wear of the second check it covers (RULES.glitchMembraneWearsBoth).
     if (passed && t.guard.free) return;
+    // A collected bond stays in its seat but can no longer be repaired.
+    // Ordinary breaks elsewhere are still reversible.
+    if (t.variant === 'harvest' && BOONS.occult.kind==='bond' && target.bind) {
+      const partner = mate(s,target);
+      if (partner?.shown && working(partner)) {
+        const plate = damage(s,target,was,'the check');
+        if (plate) { event.blocker = plate.uid; return false; }
+        target.collected = true;
+        event.hit = event.broke = event.collected = true;
+        event.lost = was;
+        t.collectedPart = target.id;
+        say(s, 'Occult · ' + def(partner).name + ' keeps ' + def(target).name + ' in the count.', 'check');
+        return true;
+      }
+      // Collecting the last working partner ends the bond.
+      if (partner) partner.bind = null;
+      target.bind = null;
+    }
     if (t.variant === 'harvest' && !target.bind) {
       const plate = defender(s, 'restore');
       if (plate) {
@@ -1330,7 +1476,7 @@
     t.last.hits = s.fx.slice(beforeCheck).filter(e => e.kind === 'check').map(e => {
       const part = byUid(s, e.uid);
       if (e.removed) return {name: e.removed, removed: true};
-      return {name: part ? def(part).name : '', lost: e.lost || 0};
+      return {name: part ? def(part).name : '', lost: e.lost || 0, ...(e.collected ? {collected:true} : e.dodged ? {dodged:true} : {})};
     });
   }
   function resolve(s) {
@@ -1384,6 +1530,100 @@
     else evidence(s, p);
     tally(s, p.id, 'used');
   }
+  function redirect(s, p, q) {
+    const t = s.test;
+    if (t.second === q.uid) t.second = t.aim;
+    t.aim = q.uid;
+    if (t.variant === 'harvest') t.redirected = true;
+    say(s, `${def(p).name} aims this turn’s check at ${def(q).name}.`, 'info');
+  }
+  // Compare the effective public prices, before any Redline modifier.
+  // Keep the winning pair or standing price for the receipt and next turn.
+  function betterRoll(s) {
+    const t = s.test;
+    const named = t.named, old = named ?? t.face, pair = t.pair, previous = t.previous, incoming = t.incoming;
+    const field = {...t.field};
+    if (t.namedUid != null) field[t.namedUid] = t.named;
+    t.named = t.namedUid = null;
+    drawMarket(s,true);
+    if (t.variant === 'open') {
+      for (const uid of Object.keys(t.field)) t.field[uid] = Math.max(field[uid] ?? -Infinity, t.field[uid]);
+    } else if (old >= t.face) {
+      t.face = old;
+      t.named = named;
+      if (t.variant === 'unfavourable') t.pair = pair;
+      if (t.variant === 'falling') Object.assign(t,{standing:old, previous, incoming});
+    }
+  }
+  function coverTurns(s, p, count, market = false) {
+    const t = s.test;
+    const turns = Math.min(count, t.turns - t.turn + 1);
+    for (let i = 0; i < turns; i++) {
+      if (t.stops[i] == null) {
+        t.stops[i] = def(p).name;
+        (t.stopSources ??= [])[i] = p.uid;
+      }
+      if (market) (t.marketShields ??= [])[i] = p.uid;
+    }
+    return turns;
+  }
+  function transferValue(s, shunt, target) {
+    if (target === shunt) return;
+    // Move actual Value before the market. Mask only multiplies the final score.
+    const n = partValue(s,target);
+    target.temp -= n;
+    gain(s,shunt,n,def(target).name);
+  }
+  function activateLimited(s, p, a) {
+    const kind = def(p).act.type;
+    p.once = true;
+    // Keep the historical free-use counter for resumed bodies.
+    if (kind === 'aim' || kind === 'rebid') {
+      p.frees = (p.frees || 0) + 1;
+      p.once = p.frees >= times(p);
+      if (p.frees > 1) s.fx.push({kind:'twice',uid:p.uid});
+    }
+    switch (kind) {
+      case 'rest': mend(s,p,a.heal); break;
+      case 'restore':
+        coverTurns(s,p,times(p),true);
+        say(s, 'Archive Plate covers market losses and checks.', 'good');
+        break;
+      case 'refuse': case 'keepdose':
+        if (kind === 'refuse') again(s,p,()=>gain(s,p,1));
+        p.armed = true;
+        say(s, `${def(p).name} is ready.`, 'info');
+        break;
+      case 'prime':
+        p.primed = true;
+        again(s,p,()=>gain(s,p,1));
+        say(s, `${def(p).name} starts.`, 'info');
+        break;
+      case 'lock':
+        s.test.cortex = true;
+        say(s, 'Compliance Cortex sets part rolls to +2 this test.', 'market');
+        break;
+      case 'bank': bankAction(s,p); break;
+      case 'aim': {
+        const target = byUid(s,a.target);
+        redirect(s,p,target);
+        transferValue(s,p,target);
+        break;
+      }
+      case 'rebid':
+        gain(s,p,1);
+        betterRoll(s);
+        say(s, `${def(p).name} keeps the better market roll.`, 'market');
+        break;
+      case 'refresh': {
+        const q = byUid(s,a.target);
+        // Restore availability only. Keep use history, active cover, bonds and test-wide limits.
+        readyPart(q);
+        say(s, `${def(p).name} readies ${def(q).name}.`, 'good');
+        break;
+      }
+    }
+  }
   function applyTest(s, a) {
     const t = s.test;
     if (s.phase === 'act' && t.settled && !t.receipt) recordMarket(s);
@@ -1405,6 +1645,7 @@
         const p = byUid(s, a.uid), ad = def(p).act;
         pay(s, p, useCost(s, p, ad.cost), def(p).name);
         if (s.over) break;
+        if (ad.limited) activateLimited(s, p, a);
         if (ad.type === 'name') {
           const price = signedText(a.face);
           const line = `${def(p).name} sets ${t.variant === 'open' ? 'its own' : 'this turn’s'} market roll to ${price}.`;
@@ -1428,11 +1669,7 @@
         }
         if (ad.type === 'insulate') {
           // Index zero covers this whole turn. Only an explicit repeat reaches ahead.
-          const turns = Math.min(ad.count * times(p), t.turns - t.turn + 1);
-          for (let i = 0; i < turns; i++) if (t.stops[i] == null) {
-            t.stops[i] = def(p).name;
-            (t.stopSources ??= [])[i] = p.uid;
-          }
+          const turns = coverTurns(s,p,ad.count * times(p));
           say(s, turns === 1 ? `${def(p).name} covers this turn.` : `${def(p).name} covers ${turns} turns including this one.`, 'good');
           again(s, p, () => {
             const n = ad.heal ? healMostDamaged(s, ad.heal) : 0;
@@ -1481,10 +1718,7 @@
       case 'aim': {
         const p = byUid(s, a.uid), q = byUid(s, a.target);
         freed(s, p);
-        if (t.second === q.uid) t.second = t.aim;
-        t.aim = q.uid;
-        if (t.variant === 'harvest') t.redirected = true;
-        say(s, `${def(p).name} aims this turn’s check at ${def(q).name}.`, 'info');
+        redirect(s,p,q);
         break;
       }
       case 'shunt': {
@@ -1506,11 +1740,11 @@
       }
       case 'dose': {
         const id = s.doses[a.i];
-        // The first dose of a test is not used up while a part that keeps doses works in view.
-        const vault = s.parts.find(q => isShown(q) && working(q) && def(q).passive && def(q).passive.type === 'keepdose' && q.fired < times(q));
+        const cost = doseCost(s), vault = keepingDose(s);
         if (vault) { fire(s, vault); say(s, `You take ${DOSES[id].name}. ${def(vault).name} keeps it.`, 'good'); }
         else { s.doses.splice(a.i, 1); say(s, `You take ${DOSES[id].name}.`, 'info'); }
-        addBill(s, 'load', dosePrice.load, DOSES[id].name);
+        if (DOSES[id].once) t.dosed = true;
+        if (cost.load) addBill(s, 'load', cost.load, DOSES[id].name);
         if (s.over) break;
         if (id === 'redline') {
           if (!t.settled) t.mod += 2;
@@ -1590,7 +1824,7 @@
     const specimen = (id,uid) => ({id,uid,shown:true,cond:Math.max(2,PARTS[id].cond),temp:0,
       changes:[],bonus:0,fired:2,bind:null,boon:null});
     const p = specimen(part,1);
-    const sample = {parts:[p],way:{count:{}},fx:[],log:[],test:{strength:1}};
+    const sample = {parts:[p],way:{count:{}},fx:[],log:[],test:{strength:1,extra:0}};
     const body = experiment ? experiment.fall.body : responding ? earlier.body : s.run;
     const result = {part,track,enabled,resolved,body,sign:def(p).family,
       source:responding ? earlier.source : ids.includes(part) ? body : earlier?.body ?? body};
@@ -1601,13 +1835,16 @@
     }
     if (enabled) p.boon = track;
     if (track === 'mask') {
-      result.value = printed(p);
+      if (enabled) p.played = true;
+      result.value = contribution(sample,p);
       result.base = def(p).value;
       if (enabled) result.name = MASKNAME.slice(0,R.maskNameSlots).map((row,i)=>row[(result.body+i)%row.length]).join(' ');
     } else if (track === 'glitch') {
       let effects = 0;
       again(sample,p,()=>effects++);
       result.effects = effects;
+      grantBurst(sample,p);
+      if (root.PLEB_JOURNEY) result.actions = sample.test.extra;
       result.gain = def(p).work?.gain || def(p).act?.gain;
       if (experiment) {
         const price = def(p).work.cost;
@@ -1692,8 +1929,11 @@
     // stale last-turn input. Its posted result must stay unique.
     if (root.PLEB_CONNECTED && s.phase==='result' && a.type!=='continue') return s;
     // Reject duplicate and stale staged actions before settling a second time.
-    if (s.opening && !roadActions(s).some(x => x.type === a.type && x.uid === a.uid &&
-      x.target === a.target && x.i === a.i && x.to === a.to && x.dose === a.dose && x.bill === a.bill &&
+    // An old free-action button must not bypass Journey's action budget.
+    const partMove = root.PLEB_JOURNEY && (a.type==='act' || a.type==='work' || a.type==='dose' || a.heal ||
+      ['arm','prime','rebid','aim','transit','shunt'].includes(a.type) || (a.type==='route' && a.uid));
+    if ((s.opening || partMove) && !roadActions(s).some(x => x.type === a.type && x.uid === a.uid &&
+      (!a.kind || x.kind === a.kind) && x.target === a.target && x.i === a.i && x.to === a.to && x.dose === a.dose && x.bill === a.bill &&
       x.bring === a.bring && x.face === a.face && JSON.stringify(x.heal) === JSON.stringify(a.heal))) return s;
     // Stale legacy buttons must never skip the next screen or pick twice.
     if (['turning','sign'].includes(s.phase) || /^(t-|sign-)/.test(a.type)) {
@@ -1733,7 +1973,7 @@
     }
     return s;
   }
-  const ENGINE = {forcedTurnAction, line:C.line, boonTrial, newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText, priceOf, harvestPool, settleTurn, coveringValve, routeNotice,
+  const ENGINE = {availableCharge,keepingDose,forcedTurnAction, line:C.line, boonTrial, newRun, resume, practice, legalActions, apply, giveUp, quote, partValue, maskActive, contribution, dodges, repairable, baseValue: standing, printed, billLimit, demandStatus, slotsOf, room, canSwap, costText, priceOf, harvestPool, settleTurn, coveringValve, routeNotice,
     sees, activeGuard, turnStop, checkAims, fieldRoll, rollNow, isShown, inPlay: isShown, working, counts, has, def, clone, whyNot, isOpen, bodyHere, canTake, signFull, slotsAt, ceiling, arrived, standardDoses, byUid, isBig, keptChanges, level: (s, id) => levelOf(s.kept[id]), BILL_NAMES, STEPS,
     newWay, wayWith, turningAt, offerNow, assignmentPreview, nameOf, nameTag, nameText, floorHeld, certifiable, targetOf, signsOpen, TRACK_IDS, FAMILY_IDS};
   if (typeof module !== 'undefined' && module.exports) module.exports = ENGINE;

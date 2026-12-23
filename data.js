@@ -17,7 +17,7 @@
 
   // Only BIG is shuffled. Harvest uses the ordinary market with a changing aim.
   const TESTS = {...BIG, harvest: {name: 'Harvest', turns: 4,
-    cue: 'Four turns. After actions and market changes, the System targets the most valuable working part in view it can hit. Ties favor certified parts. An unblocked hit takes the part or drops a bound part to 0 Condition.'}};
+    cue: (root.PLEB_JOURNEY ? '' : 'Four turns. ') + 'After actions and market changes, the System targets the most valuable working part in view it can hit. Ties favor certified parts. An unblocked hit takes the part or drops a bound part to 0 Condition.'}};
 
   const RULES = {
     turns: 3,                 // turns in a test
@@ -88,7 +88,7 @@
     worthTrial: true,         // worth 3, 4 or 5 by part (see PARTS)
     conditionTrial: true,     // Condition 2 if you press it, 3 if it works by itself, 4 if its own use costs it Condition
     eyeDouble: false,         // Leveraged Eye counts the market roll double. false = the roll lands on it as on any part
-    budChosen: true,          // Resting Bud heals once a test, on a hold, on the part you choose. false = every hold, the most damaged part
+    budChosen: true,          // Choose healing once per test (Support in Journey, Hold in the card game). false = every hold, most damaged part
     holdRollOnAim: true,      // a turn you hold takes the market roll on the part the check is aimed at. false = a hold takes no roll
     valveChosen: true,        // Refusal Valve refuses only once you switch it on. false = it refuses the first cost of each test by itself
     newValve: true,           // Refusal Valve: refuses Credit as well as a bill, and each refusal costs it 1 Condition
@@ -151,6 +151,32 @@
                act: {type: 'inherit', gain: 3, cost: {}}, text: 'Destroy another part in view or in reserve. This part gains 3 value for this body.'},
   };
   applyPartVariants();
+  // In Journey every part has one deliberate test action. A trigger can
+  // resolve later, but only after the player has spent that action.
+  if (root.PLEB_JOURNEY) {
+    function limited(id, type, text, cost = {}) {
+      const part = PARTS[id];
+      part.act = {type, cost, limited:true};
+      delete part.free;
+      part.text = 'Once per test. ' + text;
+    }
+    PARTS.governor.act.limited = true;
+    PARTS.governor.text = 'Once per test. Stop this turn’s checks and gain 1 Value.';
+    limited('cortex', 'lock', 'Part actions roll +2 for the rest of this test. Hold rolls normally.', PARTS.cortex.act.cost);
+    limited('plate', 'restore', 'Block market losses and checks this turn, including collection.');
+    limited('valve', 'refuse', 'Gain 1 Value. Cancel the next Credit cost or bill increase for 1 Condition.');
+    limited('lung', 'prime', 'Gain 1 Value now and 1 each time you use another part, up to three more times.', PARTS.lung.free.cost);
+    limited('clutch', 'bank', 'Save this action for a later turn. That action skips repeat wear. Normal costs still apply.');
+    limited('vault', 'keepdose', 'Keep the next dose and skip its Load. Comes with a dose if you have room.');
+    limited('tender', 'rebid', 'Gain 1 Value and reroll. Keep the better roll for each part.');
+    limited('shunt', 'aim', 'Choose a part. Shunt takes its Value for this test. The chosen part takes the check.');
+    limited('transit', 'refresh', 'Spend 2 of this part’s Value to ready another used part. Its next action still pays normal costs.', {value:2});
+    limited('bud', 'rest', 'Heal up to 2 Condition across one or two parts.');
+    PARTS.testament.role = 'producer';
+    PARTS.testament.text = 'Destroy another part for 3 Value that lasts this body. A broken or reserve part can pay the cost.';
+    delete PARTS.clutch.passive;
+    delete PARTS.transit.passive;
+  }
 
   // The six families (IDEOLOGICAL_FAMILIES.md §3). The journey reveals a sign when two different members share a body.
   // The System's name for you, one a body, from waking:
@@ -208,6 +234,15 @@
     glitch: {kind: 'twice',  text: 'Repeats the part’s benefit. Pay once to activate it. A route stays a single choice.'},
     occult: {kind: 'bind',   text: 'It can bind to one other part. At 0 it still counts if both are in view and the other works.'},
   };
+  if (root.PLEB_JOURNEY) {
+    BOONS.mask = {kind:'score', text:'Use this part to count its final Value twice this test.'};
+    BOONS.ghost = {kind:'dodge', text:'The first hit on this part misses each test.'};
+    BOONS.glitch = {kind:'burst', text:'First use each test gives two more actions this turn. Normal costs apply.'};
+    BOONS.occult = {kind:'bond', text:'Bind two parts in view. While one works, both count. Harvest leaves an unhealable outline.'};
+    RULES.ghostNoCertify = false;
+    DOSES.insulation.text = 'Block this turn’s checks. Once per test.';
+    DOSES.insulation.once = true;
+  }
   // The pieces a name of your own is dealt from, in rows by slot: one piece from each row, a new deal each body.
   // PLACEHOLDERS: Andy writes them. No piece may use a word from FAMILIES or a part's word (see tests/rules.test.js).
   const MASKNAME = ['A', 'B', 'C'].map(row => [1, 2, 3, 4, 5, 6].map(n => `[persona piece ${row}${n}]`));
@@ -355,7 +390,7 @@
   const KNOW = {
     look:  {group: 'stops',  name: 'Replace stop', text: `From step ${OPENS.look.step}, pay ${RULES.lookPrice} Credit per replacement, up to ${RULES.looks} times per step. You leave the old place and may find nothing.`},
     carry: {group: 'body',   name: 'Carried parts', text: `Carried parts give no value or abilities. Take up to ${RULES.carryMax} in reserve. Swap between tests. If a part leaves during a test, fill the vacancy before acting on a later turn.`},
-    grow:  {group: 'body',   name: 'A bigger body', text: 'When a new place opens, a scrap heap follows.'},
+    grow:  {group: 'body',   name: 'A bigger body', text: root.PLEB_JOURNEY ? 'Each open place gives you one turn per test. A new place also brings a scrap heap.' : 'When a new place opens, a scrap heap follows.'},
     level: {group: 'body',   name: 'Parts grow', text: 'A part you use grows. It is worth more in every run.'},
     again: {group: 'test',   name: 'Using a part again', text: `Each extra use in the same test costs ${RULES.strain} extra Condition. You must leave at least 1 after paying.`},
     ask:   {group: 'test',   name: 'The ask', text: `At every second test the System asks one thing. Pass and do it: +${RULES.askBonus} Credit.`},  // only with nameAsks on

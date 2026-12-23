@@ -4,9 +4,9 @@
     icon = window.PLEB_ICON;
   const clarity = window.PLEB_CLARITY;
   const signed = (n) => (n < 0 ? '−' : n > 0 ? '+' : '') + Math.abs(n);
-  const coin = (n) => `<span class="guide-coin ${n > 0 ? 'gain' : n < 0 ? 'loss' : ''}">${signed(n)}</span>`;
-  const arrow = '<span class="guide-arrow"></span>';
+  const coin = n => `<span class="roll-example" data-label="${signed(n)}" role="img" aria-label="Roll ${signed(n)}">${clarity.faceInk(signed(n),false)}</span>`;
   const delta = (n) => `<b class="${n < 0 ? 'minus' : n > 0 ? 'plus' : ''}">${signed(n)} value</b>`;
+  const arrow = '<span class="guide-arrow"></span>';
   // The sample uses ordinary actions, with only the first face and aim fixed.
   const E = window.PLEB_ENGINE, R = D.RULES;
   function lesson() {
@@ -47,18 +47,20 @@
         const roll = sample.fx.find(x => x.kind === 'roll');
         const hit = t.last.hits[0];
         const work = choice.type === 'work';
-        summary = '<b>Value ' + t.quotes[0] + ' → ' + t.quotes[1] + '</b><br>' +
-          (work ? 'Work added ' + (t.quotes[1] - t.quotes[0] - roll.n) + ' for ' + sample.bills.debt + ' Debt. ' : 'Hold spent nothing. ') +
-          'Roll ' + signed(roll.n) + ' went to ' + E.def(E.byUid(sample,roll.uid)).name + '. ' +
-          hit.name + ' lost ' + hit.lost + ' Condition.';
+        const gain=t.quotes[1]-t.quotes[0]-roll.n;
+        const recipient=E.def(E.byUid(sample,roll.uid)).name;
+        const moveLine=work ? `Produce <span class="trade"><span class="cost">${clarity.quantity('debt',sample.bills.debt)}</span> → <span class="benefit">${clarity.quantity('value',gain)}</span></span>` : 'Hold · Nothing spent';
+        summary = `<b>${clarity.mark('value')} Value ${t.quotes[0]} → ${t.quotes[1]}</b><br>
+          ${moveLine}<br>Roll on ${clarity.short(recipient)} ${coin(roll.n)} ·
+          <span role="img" aria-label="${hit.name} lost ${hit.lost} Condition">${clarity.short(hit.name)} ${clarity.quantity('cond',-hit.lost)}</span>`;
         step = 'finish';
       }
       return true;
     }
     function prompt() {
       const text = step === 'finish' ? summary : step === 'resolve' ? 'End the turn to see the check.' : step === 'goal' ?
-        'Finish turn ' + t.turns + ' with at least <b>' + t.target + ' Value</b>. Try the first turn.' :
-        'Select <b>Leveraged Eye</b> to work, or choose <b>Hold</b>.';
+        'Each part’s Value fills the arc. Finish turn ' + t.turns + ' at the gold arrows or higher.' :
+        `Use one action to <b>Produce</b> with <b>Eye</b>.<br>${clarity.mark('debt')} Debt → ${clarity.mark('value').repeat(3)} Value<br><b>Hold</b> skips your action.`;
       return `<aside class="lesson" aria-live="polite"><p>${text}</p>
         ${step === 'finish' ? '<button data-ui="heap">Return</button><button data-ui="again">Try the other choice</button>' : ''}</aside>
         ${step === 'finish' ? '' : '<button class="leave-lesson" data-ui="heap">Skip practice</button>'}`;
@@ -79,7 +81,7 @@
     if (!memory || s.practice) return;
     const ids = {get:'heap',heal:'clinic',change:'certifier',borrow:'lender',buy:'dispensary',
       route:a.cost && 'desk',look:'look',repay:'repay:' + a.bill,show:'show',swap:'swap',
-      work:'work',dose:'dose',hold:a.heal ? 'bud' : 'hold','end-turn':'optional-end'};
+      work:'work',dose:'dose',act:a.kind==='rest' && 'bud',hold:'hold','end-turn':'optional-end'};
     const topics = memory.topics;
     if (ids[a.type]) topics[ids[a.type]] = true;
     if (a.again) topics.again = true;
@@ -126,7 +128,10 @@
       `<div class="turn-event">${id ? icon(id, broken ? 'shattered' : '') : ''}<span>${label}</span></div>`;
     const moves = r.moves.map((m) => {
       if (m.type === 'hold') return event(r.on, r.on ? 'Hold · Roll on ' + part(r.on) : 'Hold');
-      const label = m.type === 'work' ? 'Work · ' : '';
+      const label = D.PARTS[m.id] ? clarity.roleVerb(D.PARTS[m.id].role) + ' · ' : '';
+      if (m.transfer) return event(m.id, part(m.id) + ' took ' + m.transfer + ' Value from ' + part(m.from));
+      if (m.lock) return event(m.id, part(m.id) + ' set part rolls to +2');
+      if (m.readied) return event(m.id, part(m.id) + ' readied ' + part(m.readied));
       return event(m.id, label + part(m.id)) + (m.spent ? event(m.spent, part(m.spent) + ' spent', true) : '');
     });
     const checks = r.hits.map((h) => {
@@ -134,7 +139,7 @@
         const source = Object.entries({...D.PARTS, ...D.DOSES}).find(([, item]) => item.name === h.blocker);
         return event(source?.[0], 'Blocked by ' + esc(h.blocker));
       }
-      const effect = h.removed ? 'taken' : h.counted ? 'broke · still counts' : h.broke ? 'broke' : h.lost ? 'lost Condition' : 'unharmed';
+      const effect = h.dodged ? 'dodged' : h.collected ? 'collected · still counts' : h.removed ? 'taken' : h.counted ? 'broke · still counts' : h.broke ? 'broke' : h.lost ? 'lost Condition' : 'unharmed';
       return event(h.id, part(h.id) + ' ' + effect, h.removed || h.broke);
     });
     for (const id of r.lost) {
@@ -294,7 +299,7 @@
     const notices = (s.practice ? [] : s.test?.earnedParts || []).filter(id => D.PARTS[id]).map(id =>
       D.PARTS[id].name + ' earned for future deals');
     if (place) notices.unshift((place.count === 4 ? 'Fourth' : 'Fifth') + ' place ' +
-      (place.usable ? 'open now' : 'earned for a later body'));
+      (place.usable ? 'open · ' + place.count + ' turns next test' : 'and turn earned for a later body'));
     const review = past.length || t.quotes.length > 1 || cut>0 ?
       `<details><summary>Review turns</summary>${cut>0?'<p>Debt reduced your payout by '+cut+' Credit.</p>':''}
         ${why ? '<p>'+why+'</p>' : ''}<div class="assistant-review"></div></details>` : '';
