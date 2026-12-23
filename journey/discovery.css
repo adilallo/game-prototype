@@ -1,10 +1,29 @@
-/* The stamp and signs share the road's exact reading. */
+/* The engraving shares the dial centre. The transparent centre preserves
+   the score, turn buttons and all their original hit areas. */
 #app .filed-name {
-  position:fixed; z-index:4; left:50%; top:9%; transform:translateX(-50%);
-  min-height:44px; max-width:66vw; padding:4px 9px; background:transparent; border:0;
-  font:italic clamp(16px,1.6vw,24px)/1.1 Georgia,serif; text-shadow:0 1px 4px #110920,0 0 12px #110920;
-  color:#ffe3ad; text-wrap:balance;
+  position:absolute; left:50%; top:50%;
+  width:calc(var(--dial,220px)*1.64); aspect-ratio:1; transform:translate(-50%,-50%);
+  pointer-events:none; color:#fff0c8; text-align:center;
 }
+.inscribed-rim {
+  display:block; width:100%; height:100%; background:center / contain no-repeat url('rim.svg');
+  fill:#ffebc3; font:18px Georgia,serif; text-anchor:middle;
+  filter:drop-shadow(0 2px 5px #08081499);
+}
+.filed-name .inscribed-rim { visibility:hidden }
+.filed-name.engraved .inscribed-rim { visibility:visible }
+.filed-name.engraved > span { display:none }
+.filed-name > span {
+  position:absolute; display:block; left:50%; top:84%; transform:translateX(-50%);
+  width:min(86vw,28em); padding:10px 18px; font:clamp(16px,2.1svh,22px)/1.2 Georgia,serif;
+  text-wrap:balance; overflow-wrap:anywhere; text-shadow:0 1px 5px #0b0818;
+  background:linear-gradient(90deg,transparent,#101828f5 12% 88%,transparent);
+}
+.filed-name > span::before,.filed-name > span::after {
+  content:''; position:absolute; left:12%; right:12%; height:1px; top:0;
+  background:linear-gradient(90deg,transparent,#e3b670 35%,#afffee,#e3b670 65%,transparent);
+}
+.filed-name > span::after { top:auto; bottom:0 }
 #app:has(.pickbar,.insight:not([hidden]),.run-menu[open],dialog[open],.road.reading) .filed-name { display:none }
 #app .rig .inspect-sign {
   position:absolute; right:0; bottom:14%; width:44px; height:44px; z-index:2; pointer-events:auto;
@@ -79,7 +98,6 @@
   @keyframes imprint { from { opacity:0; transform:scale(1.35) } }
 }
 @media (max-width:759px) {
-  #app .filed-name { font-size:16px; top:12%; max-width:72vw }
   #app .visitor section { padding:0 5vw max(9px,env(safe-area-inset-bottom)); }
   .offline #app .visitor section { height:auto; max-height:97dvh }
   .visitor section:has(.instrument-copy) h2 { font-size:clamp(19px,5.5vw,24px); margin:6px 0 10px }
@@ -93,17 +111,24 @@
 #app:has(.quiet-end) .book-control { left:calc(var(--margin) + 52px); top:3px }
 #app:has(.quiet-end) .status .meters { display:none }
 #app:has(.quiet-end) .stage { padding-top:12px }
-#app:not(.testing) .filed-name { top:calc(13svh + clamp(39px,7.5svh,75px)); }
-#app:has(.quiet-end) .filed-name { top:46svh }
-#app.testing .filed-name { top:calc(var(--dial-y) + var(--dial)*.48); width:max-content; max-width:75vw }
 #app.testing .reserve .inspect-sign { bottom:calc(100% - 9px); right:calc(50% - 22px) }
 #app.testing .reserve .inspect-sign .sign { transform:translateY(7px) }
 .offline #app.testing .presence.voice { left:82%; top:35% }
 @media (min-width:940px) {
   .offline #app.testing .presence.voice { left:72%; top:40% }
 }
-@media (max-height:510px) {
-  #app.testing .filed-name { left:18%; top:30%; max-width:25vw }
+@media (max-width:939px) and (min-height:511px) {
+  /* Clear all three bill meters, even on a body with every bill open. */
+  #app.testing:has(.filed-name.engraved) {
+    --rim:min(99vw, max(min(305px,49svh),var(--dial)*1.61));
+    --dial-y:calc(91px + var(--rim)*.5);
+  }
+  #app.testing .filed-name.engraved { width:var(--rim) }
+}
+@media (max-width:939px) and (max-height:510px) {
+  #app.testing .filed-name { width:48vw; left:calc(50% + 50vw); top:calc(50% + 17svh); aspect-ratio:auto }
+  #app .filed-name .inscribed-rim { position:absolute; visibility:hidden }
+  #app .filed-name > span { display:block; width:100%; top:50%; transform:translate(-50%,-50%) }
 }
 .visitor .copy-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
 /* On the rendered road the mesh itself is the copy. Place the price or
@@ -127,8 +152,24 @@ body:not(.offline) .instrument-copy summary { margin-top:9px }
 }
 .output-name { display:none }
 .named-units .output-name { display:block; width:100% }
-#app:has(.exact-reading) .filed-name:not(:focus) { visibility:hidden }
+#app:has(.exact-reading) .filed-name { display:none }
 @media (prefers-reduced-motion:no-preference) {
-  .filed-name.imprint { animation:filed .45s both }
-  @keyframes filed { from { opacity:.2; letter-spacing:1px; filter:blur(2px) } }
+  .filed-name.imprint .inscribed-rim { animation:seal-ring .72s cubic-bezier(.2,.7,.18,1) both }
+  .filed-name.imprint text { animation:seal-letter .6s .25s both }
+  @keyframes seal-ring { from { opacity:0; transform:rotate(-14deg) scale(.86) } }
+  @keyframes seal-letter { from { opacity:0; filter:blur(3px) } }
+
 }
+#app .rig [data-part] .handle .name {display:none}
+#app .rig [data-part] .handle .nums {margin-top:10px}
+#app .rig [data-part].broken .socket {opacity:.44}
+#app.testing .insight.organ .part-reading:not(:has(.preview-role)) {position:absolute;left:0;top:0;width:42px;min-height:44px;text-align:center;padding:0}
+#app.testing .insight.organ .part-reading::after {content:'ⓘ';font:21px/1 Georgia,serif}
+#app.testing .insight.organ:not(.exact) {padding:5px 42px;min-height:55px}
+#app.testing .insight.organ.exact {padding-top:40px}
+#app.testing .insight.organ:not(.exact) .card-actions .btn {width:100%}
+#app.testing .insight.organ:not(.exact) .boon-hint {margin:6px 0 10px}
+#app.testing .insight.organ:not(.exact) .trigger {padding-block:10px}
+#app.testing .insight.organ .dismiss,#app.testing .insight.organ .part-reading {top:5px;z-index:1}
+#app .visitor .assignment-part { width:44px; height:44px; vertical-align:middle }
+#app .visitor section > .assignment-part { width:72px; height:72px }

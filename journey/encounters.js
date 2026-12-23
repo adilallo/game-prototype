@@ -173,22 +173,21 @@
     return `<details class="road-options"><summary>${star}Something I noticed on the road</summary>${buttons}</details>`;
   }
   function demonstration(sample,esc,glyph) {
-    const D = window.PLEB_DATA;
     const {part,second,enabled,resolved,track,sign} = sample;
     let reading;
     if (track === 'mask') reading = enabled ?
-      esc(sample.name) + ' · ' + sample.base + ' → ' + sample.value + ' scored after use' :
-      sample.base + ' printed value · Anonymous';
+      sample.base + ' → ' + sample.value + ' scored after use' :
+      sample.base + ' printed value';
     if (track === 'ghost') reading = (!resolved ? 'Check pending' : sample.checked ? 'Checked' : 'Unchecked') +
       ' · ' + sample.value + ' value' + (enabled ? ' · First hit misses' : '');
     if (track === 'glitch') reading = enabled ? '1 use · Two more actions this turn' : 'Use a part';
     if (track === 'occult') reading = sample.condition + ' condition · ' + sample.counted +
       (sample.counted===1 ? ' part counts' : ' parts count') + ' · ' + sample.value + ' value';
-    const pair = second ? ' &amp; ' + esc(D.PARTS[second].name) : '';
+    const icons = [part,second].filter(Boolean).map(id=>window.PLEB_ICON(id,'assignment-part')).join('');
     return `<div class="specimen" data-specimen="${esc(part)}" data-second="${esc(second||'')}"
       data-effect="${enabled ? track : ''}" data-broken="${sample.condition===0}">
       <small>Demonstration · Body ${sample.body+(sample.source!==sample.body ? ' · Earlier sign' : '')}</small>
-      <strong>${glyph(sign,22)}${esc(D.PARTS[part].name)}${pair}</strong>
+      <strong>${glyph(sign,22)}${icons}</strong>
       <span>${reading}</span></div>`;
   }
 

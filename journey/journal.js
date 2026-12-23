@@ -36,10 +36,10 @@
       ((known.questionUpdates ??= {})[id] ??= {}).road = true;
     }
     const unlocked = s.way.channel.unlocked;
-    const watchingTitle = tracking('name') || tracking('record');
+    const watchingTitle = !window.PLEB_NAMING && (tracking('name') || tracking('record'));
     const title = watchingTitle && !s.name.own && E.nameTag(s).title;
     // A later check can take the very part the player was named for.
-    if (a.type === 'begin' && t?.variant === 'harvest') t.collectionName = E.nameTag(s).title;
+    if (!window.PLEB_NAMING && a.type === 'begin' && t?.variant === 'harvest') t.collectionName = E.nameTag(s).title;
     const paid = a.type==='work' && actor?.id==='payroll' && !E.coveringValve(s,E.def(actor).work.cost);
     const credit = s.credit;
     E.apply(s, a);
@@ -79,7 +79,7 @@
         finding('name','same',change + `The assistant still calls me “${title}.”`,part(actor.id));
       }
     }
-    if (s.over?.kind === 'fall') {
+    if (!window.PLEB_NAMING && s.over?.kind === 'fall') {
       const body = s.bodies.at(-1);
       if (body?.run === s.run && body.tag?.title)
         finding('memory','tag',`My body is still here. Its tag reads “${body.tag.title}.”`);
@@ -314,7 +314,10 @@
         heading:b.run == null ? 'A worn tag' : 'Body ' + b.run,
         location:label,
         reason:b.left ? 'You left this body here.' : typeof b.why === 'string' ? b.why : 'This body fell here.',
-        inscription:renderTag(b.tag) || esc(plain) || 'The lettering is gone.'
+        // Older tags can also hold work marks and a risk assessment.
+        // Leave those on the saved record and show just the original title.
+        inscription:typeof b.tag?.title==='string' && b.tag.title ? esc(b.tag.title) :
+          renderTag(b.tag) || esc(plain) || 'The lettering is gone.'
       };
     });
   }

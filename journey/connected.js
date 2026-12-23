@@ -38,7 +38,6 @@
     if (t?.variant === 'harvest' && t.collectedPart) {
       facts.greeting = 'fall.taken';
       facts.taken = t.collectedPart;
-      facts.partName = window.PLEB_DATA.PARTS[t.collectedPart]?.name;
     } else if (r && r.pass === false && Number.isFinite(r.quote) && Number.isFinite(r.target) &&
         r.target > r.quote && r.quote === t.quotes?.[t.turns] && r.target === t.target) {
       facts.greeting = 'fall.missed';
@@ -119,10 +118,6 @@
     for (const id of [a.id,next].filter(Boolean)) {
       const n = lines[id];
       let text = display(n);
-      if (id==='fall.taken') {
-        const name = d.fall.partName || window.PLEB_DATA.PARTS[d.fall.taken]?.name;
-        text = name ? text.replace('{part}',name) : display(lines['fall.unknown']);
-      }
       if (id==='v.keep') text = text.replace('{boon}',lines[next].boon);
       const entry = append(s,id,id===a.id ? menu : [],text);
       if (n.trial) {

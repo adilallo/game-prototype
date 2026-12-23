@@ -3,7 +3,7 @@ import {metal, surface} from './materials.js';
 import {position, restingPlace} from './route.js';
 
 // A split casing, its seed gone dark. The brass spine, empty ribs and the
-// little tag on a wire are shared by every body, regardless of its parts.
+// lens nested between the ribs are shared by every body, regardless of its parts.
 function hull() {
   const root = new T.Group();
   const gilt = metal(1);
@@ -18,7 +18,11 @@ function hull() {
     vec3 c=rock*.5+vec3(.08,.025,.025)+edge*light*.6;
     gl_FragColor=vec4(mix(c,air(c),.34),1.);
   `);
-  const paper = surface('gl_FragColor=vec4(vec3(1.25,1.03,.73),1.);');
+  const pearl = surface(`
+    float shine=pow(sat(dot(N,normalize(V+vec3(-.5,.8,.2)))),20.);
+    vec3 glass=mix(vec3(.06,.32,.38),vec3(.43,1.,.87),sat(dot(V,N)));
+    gl_FragColor=vec4(glass + .55*shine + .055*sin(tm*1.7),1.);
+  `);
   const bead = new T.SphereGeometry(1, 20, 12);
   function add(parent, geo, mat, x = 0, y = 0, z = 0) {
     const m = new T.Mesh(geo, mat);
@@ -46,15 +50,18 @@ function hull() {
   for (const z of [-.18,.11,.32]) {
     wire([[-.72,.06,z],[-1.15,.4,z],[-1.47,.28,z],[-1.69,-.16,z]],.018,gilt);
   }
-  wire([[.7,.4,.1],[.94,.96,.16],[1.07,.95,.36],[1.01,.73,.51]],.015,gilt);
-  const tag = new T.Group();
-  root.add(tag);
-  tag.position.set(1.01,.52,.53);
-  tag.rotation.z = -.36;
-  add(tag, new T.BoxGeometry(.36,.53,.04), paper);
-  add(tag, bead, black,0,.18,.021).scale.set(.037,.037,.01);
-  for (let i = 0; i < 3; i++)
-    add(tag,new T.BoxGeometry(i === 2 ? .13 : .24,.024,.014),black,0,.04-i*.08,.021);
+  // The same glass eye as the two bearings on the measuring ring.
+  const eye = new T.Group();
+  root.add(eye);
+  eye.position.set(.24,.24,.54);
+  eye.rotation.set(-.19,-.24,.09);
+  add(eye,bead,black).scale.set(.39,.28,.13);
+  add(eye,new T.TorusGeometry(.238,.04,10,48),gilt,0,0,.085);
+  add(eye,bead,pearl,0,0,.09).scale.set(.202,.202,.146);
+  add(eye,bead,black,0,0,.232).scale.set(.038,.14,.013);
+  for (const side of [-1,1]) {
+    wire([[-.23,.23,.49],[.2,.24+side*.31,.57],[.73,.29,.51]],.021,gilt);
+  }
   // Thin wavelets at the waterline help the casing read against the bank.
   const foam = surface('gl_FragColor=vec4(light, .5);', {transparent:true, depthWrite:false});
   for (const radius of [1.49,1.73]) {
@@ -69,28 +76,38 @@ function inspect(button, records, travel) {
   travel?.pause();
   const dialog = document.createElement('dialog');
   dialog.className = 'body-tag';
-  dialog.setAttribute('aria-labelledby','tag-title');
-  dialog.innerHTML = `<article><header><span></span><button aria-label="Close tag" autofocus>×</button></header>
-    <h2 id="tag-title"></h2><div class="inscription"></div><p></p>
-    <footer><button>Next tag →</button><button>Put back</button></footer></article>`;
+  dialog.setAttribute('aria-labelledby','inscribed-name');
+  dialog.setAttribute('aria-describedby','tag-context');
+  dialog.innerHTML = `<article>
+    <div class="inscribed-rim" aria-hidden="true"></div>
+    <div class="record" aria-live="polite" aria-atomic="true">
+      <h2 class="inscription" id="inscribed-name"></h2>
+      <span id="tag-context"></span>
+    </div>
+    <footer>
+      <button aria-label="Next body">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12H20M13 5L20 12L13 19"/></svg>
+      </button>
+      <button aria-label="Close" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M6 18L18 6"/></svg>
+      </button>
+    </footer>
+  </article>`;
   let index = 0;
-  const step = dialog.querySelector('header span');
-  const next = dialog.querySelector('footer button');
+  const [next,close] = dialog.querySelectorAll('button');
   next.hidden = records.length < 2;
   function show() {
     const tag = records[index];
-    step.textContent = tag.location;
-    dialog.querySelector('h2').textContent = tag.heading;
+    dialog.querySelector('.record').scrollTop=0;
     dialog.querySelector('.inscription').innerHTML = tag.inscription;
-    dialog.querySelector('p').textContent = tag.reason;
+    dialog.querySelector('#tag-context').textContent = [tag.heading,tag.location,tag.reason].join(' · ');
   }
   next.onclick = () => {
     index = (index + 1) % records.length;
     show();
   };
   show();
-  dialog.querySelector('header button').onclick = dialog.querySelector('footer button:last-child').onclick =
-    () => dialog.close();
+  close.onclick = () => dialog.close();
   dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
   dialog.onclose = () => {
     dialog.remove();
@@ -125,7 +142,7 @@ export function carcasses(scene, hud, travel) {
       button.type = 'button';
       button.className = 'carcass';
       button.hidden = true;
-      button.setAttribute('aria-label','Read tag · ' + tag.heading);
+      button.setAttribute('aria-label','Inspect remains · ' + tag.heading);
       button.setAttribute('aria-haspopup','dialog');
       button.onclick = () => inspect(button, records, travel);
       app.append(button);
@@ -159,7 +176,9 @@ export function carcasses(scene, hud, travel) {
       const {point, side, button} = group;
       // Leave room for Hold, the roll and the check on short phone screens.
       const compact = innerHeight < 680 && camera.aspect < .85;
-      const z = -point - (compact ? 11.6 : 9.8);
+      // A wreck at the current turn needs to sit above the part controls.
+      const atTest = group.records.some(r=>['setup','act','result'].includes(r.phase));
+      const z = -point - (atTest ? 14.8 : compact ? 11.6 : 9.8);
       const depth = camera.position.z-z;
       if (depth < 3 || depth > 32) {
         button.hidden = true;

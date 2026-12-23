@@ -160,8 +160,6 @@
   function applyChannel(action) {
     recordConversation(k => {
       E.apply(state,action);
-      if (discovery && action.type==='assign' && state.name.own && state.way.channel.connected?.intro?.learned==='mask')
-        state.way.channel.connected.intro.witnessed=true;
       if (action.type === 'reply') {
         const next = window.PLEB_CONNECTED?.followup(state.way.channel);
         if (next) E.apply(state,next);
@@ -175,15 +173,17 @@
   }
   // A boon can arrive before the player recognises any signs. Use one
   // familiar part as the target without listing its undiscovered relatives.
-  function representative(family) {
+  function representativeId(family) {
     const here = state.parts.find(p => E.def(p).family === family);
     const id = here?.id || Object.keys(state.way.count).find(id =>
       D.PARTS[id]?.family === family && (state.way.count[id].taken || state.way.count[id].offered));
-    return D.PARTS[id]?.name;
+    return id;
   }
+  const representative = f => D.PARTS[representativeId(f)]?.name;
+  const assignmentIcon = id => id ? window.PLEB_ICON(id,'assignment-part') : '';
   function confirmAssignment(a) {
     const f = E.FAMILY_IDS[a.i], track = wording(E.TRACK_IDS[a.track] + '.topic');
-    const target = knows(f) ? 'the ' + (discovery ? f+' family · ' : '') + D.SIGNS[f].shape + ' sign' : 'the family of ' + representative(f);
+    const target = knows(f) ? 'the ' + (discovery ? f+' family · ' : '') + D.SIGNS[f].shape + ' sign' : discovery ? 'this family' : 'the family of ' + representative(f);
     const lines = [`Permanently assign ${track} to ${target}?`,
       'This applies to the entire family in every future body. Only one matching part can be in view.'];
     const preview = E.assignmentPreview(state, a);
@@ -195,7 +195,8 @@
       if (preview.carried > R.carryMax) lines.push(`You would carry ${preview.carried} parts, over the usual limit of ${R.carryMax}.`);
     }
     if (discovery) {
-      assignment={key:a.key,lines};
+      const icon = knows(f) ? glyph(f,32) : assignmentIcon(representativeId(f));
+      assignment={key:a.key,lines,icon};
       render();
       return false;
     }
@@ -584,9 +585,11 @@
     const piece = word => word === null ? '<span class="gap" role="img" aria-label="blank"></span>' : esc(word);
     const groups = tag.words.map(group => `<span class="nw">${group.map(piece).join('')}</span>`);
     const main = [esc(tag.title), ...groups].filter(Boolean).join(' · ');
+    if (!tag.standing) return main;
     return (main ? main + '. ' : '') + '<span class="standing">' + esc(tag.standing) + '</span>';
   }
   function nameRow(dealt) {
+    if (window.PLEB_NAMING) return '';
     return `<div class="namebox${dealt ? ' dealt' : ''}"><span class="k">${mark('system')}The System calls you</span><span class="nm">${renderTag(E.nameTag(state))}</span></div>`;
   }
   // Development only. The player channel never shows scores or layout controls.
@@ -647,7 +650,7 @@
       p.boon==='mask' ? (mirrored ? 'Mask · Scores '+E.contribution(state,p) : 'Mask · Use to score twice') :
       p.boon==='ghost' ? (state.test.dodged ? 'Ghost · Dodge spent' : 'Ghost · First hit misses') :
       p.boon==='glitch' ? (state.test.refunded || p.played ? 'Glitch · Used' : 'Glitch · Two extra actions') :
-      p.bind && E.byUid(state,p.bind) ? 'Occult · Bound to '+E.def(E.byUid(state,p.bind)).name : '';
+      p.bind && E.byUid(state,p.bind) ? (discovery ? 'Occult · Bound pair' : 'Occult · Bound to '+E.def(E.byUid(state,p.bind)).name) : '';
     let unavailable = testing && E.whyNot(state,p);
     if (clarity && unavailable && E.working(p)) {
       const price = E.priceOf(state,{type:d.work ? 'work' : 'act',uid:p.uid});
@@ -991,11 +994,11 @@
   function awards(c,only) {
     let html = '';
     const active = assignedSign && state.way.boons[assignedSign];
-    const target = f => knows(f) ? f : representative(f) || 'Chosen family';
+    const target = f => knows(f) ? esc(f) : discovery ? assignmentIcon(representativeId(f)) : esc(representative(f) || 'Chosen family');
     if (active) {
       const present = state.parts.find(p=>p.shown && p.boon===active);
-      const status = present ? 'Active · '+E.def(present).name : 'Assigned · No matching part in view';
-      html += `<p class="boon-receipt" role="status">${glyph(assignedSign,22)}
+      const status = present ? discovery ? 'Active' : 'Active · '+E.def(present).name : 'Assigned · No matching part in view';
+      html += `<p class="boon-receipt" role="status">${glyph(assignedSign,22) || (discovery ? assignmentIcon(representativeId(assignedSign)) : '')}
         <span><b>${esc(wording(active+'.topic'))} · ${esc(status)}</b><br>${esc(D.BOONS[active].text)}</span></p>`;
     }
     for (const [track, t] of E.TRACK_IDS.entries()) {
@@ -1012,10 +1015,11 @@
           const f = E.FAMILY_IDS[a.i], parts = state.parts.filter(p => E.def(p).family === f).map(p => E.def(p).name);
           const label = !families ? parts.join(', ') || D.SIGNS[f].shape :
             knows(f) ? [f, ...parts].join(' · ') : representative(f);
-          return `<button class="btn" data-key="${a.key}" aria-label="Assign to ${esc(families ? label : D.SIGNS[f].shape)}">${glyph(f, 22)} ${esc(label)}</button>`;
+          const visible = !discovery ? esc(label) : knows(f) ? esc(f) : assignmentIcon(representativeId(f));
+          return `<button class="btn" data-key="${a.key}" aria-label="Assign to ${esc(families ? label : D.SIGNS[f].shape)}">${glyph(f, 22)} ${visible}</button>`;
         }).join('')}</details>`;
     }
-    for (const [f,t] of Object.entries(c.assignments)) if (!only || only===t) html += `<p role="status">${glyph(f)} ${esc(wording(t+'.topic'))} · ${esc(target(f))} · ${state.over || state.step === E.STEPS - 1 ? 'From the next body' : 'From the next step'} · ${esc(D.BOONS[t].text)}</p>`;
+    for (const [f,t] of Object.entries(c.assignments)) if (!only || only===t) html += `<p role="status">${glyph(f)} ${esc(wording(t+'.topic'))} · ${target(f)} · ${state.over || state.step === E.STEPS - 1 ? 'From the next body' : 'From the next step'} · ${esc(D.BOONS[t].text)}</p>`;
     return html;
   }
   const visibleNotice = m => m.id !== 'escape' && !m.id?.startsWith('wake.');

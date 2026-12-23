@@ -25,10 +25,10 @@
     const c=s.way.channel;
     const rows=[];
     const item=(label,text)=>rows.push(`<details class="example"><summary>${esc(label)}</summary><p>${esc(text)}</p></details>`);
-    if (s.stamp || s.pastTests?.length || s.test?.review?.some(Boolean)) {
-      item('Why did I keep my name?',s.name.own ? 'The chosen part provides your name while it stays in view.' :
+    if (s.stamp || s.pastTests?.length || Object.values(s.test?.review || {}).some(Boolean)) {
+      if (!window.PLEB_NAMING) item('Why did I keep my name?',s.name.own ? 'The chosen part provides your name while it stays in view.' :
         'The System keeps the two leading kinds of work until one leaves view or another leads it by two uses.');
-      if (s.renaming?.from && !s.name.own) {
+      if (!window.PLEB_NAMING && s.renaming?.from && !s.name.own) {
         const {head,lead}=s.renaming.from;
         item('What changed?',E.nameOf(head,lead)+' → '+E.nameTag(s).title);
       }
@@ -61,7 +61,7 @@
     const {topics = [], last = {}, latest, articles, trail} = notes || {};
     const now = topics.find(t => t.id === latest);
     const questions = topics.filter(t => t.id !== 'guide');
-    const title = E.nameTag(s).title;
+    const title = window.PLEB_NAMING ? '' : E.nameTag(s).title;
     const places = E.slotsOf(s);
     const visible = s.parts.filter(E.isShown);
     const pins = Array.isArray(k.pins) ? k.pins : [];

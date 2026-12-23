@@ -209,9 +209,9 @@
       fact('checks','break','Breakage','At 0 Condition a part breaks. It still takes a place.');
     }
     if (!opening || s.test || root.PLEB_ENCOUNTERS) {
-      add('system','The System gives you a name and measures your value.',
+      add('system',root.PLEB_NAMING ? 'The System measures your value.' : 'The System gives you a name and measures your value.',
         seen.has('big:harvest') ? 'Why help me build what it takes away?' : 'What does it want me to be worth?');
-      add('name', tag.title ? '“' + tag.title + '”' : 'The System has left the name blank.',
+      if (!root.PLEB_NAMING) add('name', tag.title ? '“' + tag.title + '”' : 'The System has left the name blank.',
         'Is it naming me or the parts I wear?');
     }
     if (fallen) {

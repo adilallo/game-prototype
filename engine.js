@@ -10,6 +10,7 @@
   const C = typeof module !== 'undefined' ? require('./channel.js') : root.PLEB_CHANNEL;
   const R = D.RULES, PARTS = D.PARTS, FAMILIES = D.FAMILIES, DOSES = D.DOSES, STOPS = D.STOPS,
     CHANGES = D.CHANGES, OPENS = D.OPENS, TRACKS = D.TRACKS, TALK = D.TALK, BOONS = D.BOONS, MASKNAME = D.MASKNAME;
+  const naming = root.PLEB_NAMING;
   const TRACK_IDS = Object.keys(TRACKS);
   // The order the signs are drawn in. A sign is known to the screen by its place in this list, never by its family's name.
   const FAMILY_IDS = Object.keys(D.SIGNS);
@@ -107,7 +108,8 @@
   const billLimit = s => { const vault = passive(s, 'carry'); return R.billMax + (vault ? times(vault) : 0); };
   // A fall or counted departure leaves a tag at the step where the body ended.
   function leaveBody(s, why) {
-    const tag = nameTag(s);
+    naming?.freeze(s);
+    const tag = s.bodyTitle ? {title:s.bodyTitle, words:[], standing:''} : nameTag(s);
     s.bodies.push({id: `r${s.run}-${s.seed}`, run: s.run, step: s.step, ...(s.over.kind === 'left' ? {left:true} : {}), name: tagText(tag), tag, why, read: false});
     while (s.bodies.length > R.bodiesMax) s.bodies.shift();
   }
@@ -217,6 +219,7 @@
   // The System only learns from parts it can see doing something.
   const evidence = (s, p) => {
     if (!isShown(p)) return;
+    naming?.used(s,p);
     learn(s, p);
     const f = def(p).family;
     s.evidence[f] = (s.evidence[f] || 0) + 1;
@@ -247,6 +250,7 @@
     // A boon is on the family, so every part that wears the sign has it, in every body.
     p.boon = s.way.boons[d.family] || null;
     s.parts.push(p);
+    naming?.observe(s);
     tally(s, id, 'taken');
     meet(s, d.family);
     if (!p.shown) see(s, 'carry');
@@ -289,6 +293,7 @@
     see(s, 'change:certified');
   }
   function removePart(s, p) {
+    naming?.removed(s,p);
     // P: a bound part that is destroyed is simply gone. The other is unbound, and may bind again.
     const q = mate(s, p);
     if (q) { q.bind = null; q.lapsed = false; }
@@ -533,6 +538,7 @@
   function resume(s) {
     s.way = newWay(s.way);
     C.migrate(s);
+    naming?.resume(s);
     if (s.meet) delete s.meet.pieces;
     if (!s.over && !(s.step === STEPS - 1 && s.test)) {
       s.schedule[2] = 'harvest';
@@ -546,6 +552,7 @@
   function practice(seed, id, rng, boon, partIndex = 0) {
     const s = newRun(seed);
     s.practice = true;
+    delete s.bodyHistory;
     if (id === 'harvest') {
       s.step = STEPS - 1;
       s.run = 5;
@@ -855,9 +862,19 @@
       incoming:incoming?.id, work:s.lastUse?.[focus], focus, step:s.step};
   }
   function refreshName(s, stream = s) {
-    const r = readSigns(s), own = kindFamily(s, BOONS.mask.kind);
+    const own = kindFamily(s, BOONS.mask.kind);
     const worn = Boolean(own && s.parts.some(p => isShown(p) && def(p).family === own));
-    // A name of your own: one piece from each row, dealt the first moment a part of that family is in view, kept for the body.
+    // Keep the old Mask draws at the same point in the deal, even when
+    // the Journey has no live persona. Save only that the draw happened.
+    if (naming && !R.nameAsks && !s.practice) {
+      if (worn && !s.maskName) {
+        for (const row of MASKNAME.slice(0, Math.max(1,R.maskNameSlots))) pick(stream,row);
+        s.maskName = [];
+      }
+      s.name = {words:[],standing:''};
+      return;
+    }
+    const r = readSigns(s);
     if (worn && !s.maskName) s.maskName = MASKNAME.slice(0, Math.max(1, R.maskNameSlots)).map(row => pick(stream, row));
     // A word is a list of pieces, so the two words of a bound pair can be run together as one.
     const live = s.parts.filter(p => isShown(p) && working(p)), words = [], done = [];
@@ -874,6 +891,10 @@
   }
   // Freeze only what can be read. A gap has no underlying word and the persona replaces the whole headline.
   function nameTag(s) {
+    if (naming && !s.practice) {
+      const reveal = !s.over && s.test?.variant==='harvest' && s.test.turn===1 && !s.test.played;
+      return {title:reveal ? s.bodyTitle || '' : '', words:[], standing:''};
+    }
     const n = s.name;
     const piece = x => {
       if (x.gap) return null;
@@ -886,7 +907,7 @@
   function tagText(tag) {
     const groups = tag.words.map(group => group.map(word => word ?? '____').join(''));
     const main = [tag.title, ...groups].filter(Boolean).join(' · ');
-    return (main ? main + '. ' : '') + tag.standing;
+    return tag.standing ? (main ? main + '. ' : '') + tag.standing : main;
   }
   const nameText = s => tagText(nameTag(s));
 
@@ -1629,6 +1650,7 @@
     if (s.phase === 'act' && t.settled && !t.receipt) recordMarket(s);
     switch (a.type) {
       case 'begin': {
+        if (t.variant==='harvest') naming?.freeze(s);
         for (const p of s.parts) if (isShown(p)) tally(s, p.id, 'shown');
         // Load's hold: at the mark, one part loses Condition as each test begins. A part that prevents a loss may step in.
         if (R.loadWear && s.bills.load >= R.billActsAt) {
@@ -1838,7 +1860,7 @@
       if (enabled) p.played = true;
       result.value = contribution(sample,p);
       result.base = def(p).value;
-      if (enabled) result.name = MASKNAME.slice(0,R.maskNameSlots).map((row,i)=>row[(result.body+i)%row.length]).join(' ');
+      if (enabled && !naming) result.name = MASKNAME.slice(0,R.maskNameSlots).map((row,i)=>row[(result.body+i)%row.length]).join(' ');
     } else if (track === 'glitch') {
       let effects = 0;
       again(sample,p,()=>effects++);
@@ -1919,6 +1941,7 @@
         s.way.channel.assignments[FAMILY_IDS[action.i]] = TRACK_IDS[action.track];
         if (!s.over && !s.test) {
           activateAwards(s);
+          naming?.observe(s);
           refreshName(s, {rng:s.seed ^ 0x4d41534b});
         }
       }
@@ -1951,6 +1974,7 @@
       if (s.test.variant === 'open' && !s.test.played) fillField(s);
       refreshHarvestAim(s);
     }
+    naming?.observe(s);
     checkEnd(s);
     settle(s);
     if (root.PLEB_JOURNEY && s.test) C.earnParts(s,true);

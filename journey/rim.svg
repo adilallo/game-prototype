@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-200 -200 400 400" fill="none">
+  <defs>
+    <linearGradient id="gold" x2=".32" y2="1">
+      <stop stop-color="#f6dfab"/><stop offset=".28" stop-color="#a17a55"/><stop offset=".5" stop-color="#ffecb3"/>
+      <stop offset=".8" stop-color="#97684c"/><stop offset="1" stop-color="#eab672"/>
+    </linearGradient>
+    <radialGradient id="enamel">
+      <stop offset=".73" stop-color="#0b1021" stop-opacity=".35"/>
+      <stop offset=".8" stop-color="#0b1425" stop-opacity=".97"/>
+      <stop offset=".96" stop-color="#152433" stop-opacity=".96"/>
+      <stop offset="1" stop-color="#060d19"/>
+    </radialGradient>
+    <radialGradient id="pearl" cx=".34" cy=".23" r=".75">
+      <stop stop-color="#fffbea"/><stop offset=".36" stop-color="#aafbe4"/>
+      <stop offset=".75" stop-color="#42cabb"/><stop offset="1" stop-color="#185265"/>
+    </radialGradient>
+    <g id="lens">
+      <path d="M-22 0Q0 -19 22 0Q0 19 -22 0Z" fill="#101d29" stroke="#dfb46c" stroke-width="1.4"/>
+      <circle r="9" fill="#2e1b24" stroke="url(#gold)" stroke-width="2"/>
+      <circle r="6.8" fill="url(#pearl)"/>
+      <path d="M0 -5Q3 0 0 5Q-3 0 0 -5" fill="#1e2636"/>
+      <path d="M0 -13V-29M0 13V29" stroke="#fbdfa3"/>
+      <circle cy="-31" r="1.6" fill="#fbdfa3"/><circle cy="31" r="1.6" fill="#fbdfa3"/>
+    </g>
+  </defs>
+  <circle r="165" stroke="url(#enamel)" stroke-width="37"/>
+  <g stroke="url(#gold)">
+    <circle r="184" stroke-width="1.6"/>
+    <circle r="180.5" opacity=".45"/>
+    <circle r="146" stroke-width="1.15"/>
+    <circle r="142.5" stroke-width=".8" opacity=".62"/>
+    <circle r="189" stroke-width="4" stroke-dasharray=".9 5.697" opacity=".67"/>
+    <circle r="190" stroke-width="9" stroke-dasharray="1.8 47.942"/>
+  </g>
+  <use href="#lens" x="-165"/><use href="#lens" x="165"/>
+</svg>

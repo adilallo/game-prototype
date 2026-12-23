@@ -15,7 +15,7 @@
   position: absolute;
   inset: 4%;
   border-radius: inherit;
-  box-shadow: 0 0 20px #ffdb8d69, inset 0 0 18px #ffcd7133;
+  box-shadow: 0 0 20px #86ffe869, inset 0 0 18px #86ffe833;
   opacity: 0;
   transition: opacity .22s;
 }
@@ -29,61 +29,54 @@
   background: center / contain no-repeat url('carcass.svg');
   filter: drop-shadow(0 4px 6px #140f1b);
 }
+/* Looking into a spent casing brings its measuring ring back into focus. */
 #app dialog.body-tag {
-  --ink: #372436;
-  inset: 0;
-  margin: auto;
-  width: min(370px,88vw);
-  padding: 0;
-  border: 0;
-  max-height: 90svh;
-  background: none;
-  color: var(--ink);
-  filter: drop-shadow(0 14px 35px #070513c2);
+  --ink:#ffedcd; --diameter:min(540px,98vw,90svh);
+  inset:0; margin:auto; width:var(--diameter); padding:0;
+  max-width:none; max-height:98svh; background:none; border:0; box-shadow:none;
+  color:var(--ink); text-align:center; overflow:auto;
 }
-.body-tag::backdrop {
-  background: #100b1c94;
-  backdrop-filter: blur(3px);
-}
+.body-tag::backdrop { background:#080d1bb0; backdrop-filter:blur(5px) }
 .body-tag article {
-  padding: 28px 26px 18px;
-  background: linear-gradient(123deg,#eed7ad,#fff3d6 60%,#e8c89e);
-  clip-path: polygon(27px 0,calc(100% - 27px) 0,100% 27px,100% 100%,0 100%,0 27px);
+  display:grid; place-items:center; position:relative; width:100%; aspect-ratio:1;
+  background:radial-gradient(circle,#142537f5 0%,#0b1727fa 44%,#0e1423fa 62%,transparent 67%);
 }
-.body-tag article::before {
-  content: '';
-  display: block;
-  margin: -12px auto 8px;
-  width: 12px;
-  height: 12px;
-  border: 4px solid #a97443;
-  background: #190f24;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px #6f4025, 0 2px 1px #fffcee;
+.body-tag .inscribed-rim { position:absolute; inset:0 }
+.body-tag .inscribed-rim::before {
+  content:''; position:absolute; left:50%; top:8.75%;
+  width:2.4%; aspect-ratio:1; transform:translate(-50%,-50%) rotate(45deg);
+  background:#a8f6dd; border:2px solid #24353b;
+  box-shadow:0 0 0 1px #c89c63,0 0 16px #95efcf70;
 }
-.body-tag :is(header,footer) {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  border-bottom: 1px solid #48213955;
+.body-tag .record {
+  position:relative; width:65%; max-height:calc(var(--diameter)*.54);
+  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#ac885d transparent;
 }
-.body-tag header { font: 600 12px/1.4 var(--mono); letter-spacing: .04em; text-transform: uppercase; }
+.body-tag #tag-context {
+  position:absolute; top:0; left:0; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0;
+}
+.body-tag .inscription {
+  margin:0; font:400 clamp(19px,min(5.3vw,4.1svh),28px)/1.18 Georgia,serif;
+  text-wrap:balance; overflow-wrap:anywhere; color:#fff1ce;
+}
+.body-tag .gap { display:inline-block; width:3em; border-bottom:1px solid }
+.body-tag .standing { display:none }
+.body-tag footer {
+  position:absolute; left:50%; top:91.25%; transform:translate(-50%,-50%);
+  display:flex; align-items:center; gap:4px;
+}
 .body-tag button {
-  color: inherit;
-  background: none;
-  padding: 0;
-  min-height: 44px;
-  cursor: pointer;
-  border: none;
-  font: 600 15px var(--title);
+  display:grid; place-items:center; width:44px; height:44px; padding:0;
+  cursor:pointer; background:none; color:#f6d79e; border:none; border-radius:50%;
 }
-.body-tag button:hover { text-decoration: underline; }
-.body-tag header button { font-size: 26px; min-width: 40px; margin-right:-10px; }
-.body-tag h2 { font: 400 39px/1.1 Georgia,serif; letter-spacing: -.04em; margin: 21px 0 13px; color: inherit; }
-.body-tag .inscription { font: 500 19px/1.45 var(--title); overflow-wrap: anywhere; }
-.body-tag .gap { display:inline-block; width: 3em; border-bottom: 1px solid; }
-.body-tag .standing { display: block; font-size: 15px; margin-top: 10px; color: #754122; }
-.body-tag p { margin: 16px 0 24px; font: italic 19px/1.38 Georgia,serif; }
-.body-tag footer { border-top: 1px solid #48213955; border-bottom: none; padding-top: 6px; }
-.body-tag footer button:last-child { margin-left:auto; }
+.body-tag button[hidden] { display:none }
+.body-tag button svg {
+  width:clamp(18px,calc(var(--diameter)*.047),25px); fill:none;
+  stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round;
+}
+.body-tag button:is(:hover,:focus-visible) { color:#a7f6e1; filter:drop-shadow(0 0 5px #94ffe8) }
+.body-tag button:focus-visible { outline:1px solid currentColor; outline-offset:-5px }
+@media (prefers-reduced-motion:no-preference) {
+  .body-tag[open] article { animation:record-focus .42s ease-out }
+  @keyframes record-focus { from { transform:scale(.89); opacity:0; filter:blur(5px) } }
+}

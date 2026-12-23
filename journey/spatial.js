@@ -239,7 +239,9 @@ export function spatialHUD(hud, redraw) {
     if (element.querySelector('.ends')) hit.setAttribute('aria-label',hit.getAttribute('aria-label')+'. Ends this run');
     const part = window.PLEB_DATA.PARTS[id];
     if (part) {
-      name.textContent=window.PLEB_CLARITY.short(part.name);
+      info.classList.add('organ');
+      heading.textContent='';
+      name.hidden=true;
       // Before taking or arranging a part, show the same verb as in a test.
       if (!info.querySelector('.trigger,[data-key^="work:"],[data-key^="act:"],[data-key^="rest:"]'))
         heading.append(make('span','preview-role',window.PLEB_CLARITY.roleVerb(part.role)));

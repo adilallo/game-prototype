@@ -27,6 +27,12 @@ export function turnDisplay(app,hud,slots,anchor) {
   const {turn,turns,test,phase} = hud.current;
   const gauge = app.querySelector(':scope > .gauge'), box = app.querySelector(':scope > .turnbox');
   const vital = gauge?.querySelector('.vital');
+  // Keep the inscription centred as the player steers the vessel.
+  const stamp = app.querySelector('.filed-name:has(.inscribed-rim)');
+  if (gauge && stamp) {
+    gauge.append(stamp);
+    window.PLEB_DISCOVERY.engrave(stamp);
+  }
   const parts = slots.filter(x=>x.place==='active');
   const C = window.PLEB_CLARITY;
   let last,resting,tip,pairShown=false;
